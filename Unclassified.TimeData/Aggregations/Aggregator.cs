@@ -200,6 +200,66 @@ public abstract class Aggregator : IDisposable
 	}
 
 	/// <summary>
+	/// Recalculates the aggregated data from a specific point in time by replaying all available
+	/// source data from that interval onwards. Destination records from that interval are deleted
+	/// and regenerated. The aggregator remains live-ready after completion.
+	/// </summary>
+	/// <param name="fromTime">The point in time from which to recalculate. The interval
+	///   containing this time and all later intervals are recalculated.</param>
+	public void Recalculate(DateTime fromTime)
+	{
+		source.RecordAdded -= OnSourceRecordAdded;
+		source.BufferedRecordsStart -= OnSourceBufferedRecordsStart;
+		source.BufferedRecordsEnd -= OnSourceBufferedRecordsEnd;
+
+		try
+		{
+			DateTime fromTimeUtc;
+			lock (locker)
+			{
+				destination.AdaptTimeZone(ref fromTime);
+				var intervalStartLocal = destination.Config.Interval.Floor(fromTime);
+				fromTimeUtc = intervalStartLocal;
+				destination.AdaptTimeZone(ref fromTimeUtc, useUniversalTime: true);
+
+				foreach (var record in destination.GetRange(fromTimeUtc, DateTime.MaxValue).ToList())
+					destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
+
+				IntervalStart = default;
+				IntervalEnd = default;
+				intervalStartUtc = default;
+				intervalEndUtc = default;
+				LastAddRecordTime = default;
+				LastSourceRecordTime = default;
+
+				destinationBufferedOverride = true;
+				destination.BufferRecordAddedEvent = true;
+			}
+
+			var sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
+			try
+			{
+				foreach (var record in sourceRecords)
+					Add(record);
+			}
+			finally
+			{
+				lock (locker)
+				{
+					destinationBufferedOverride = false;
+					destination.BufferRecordAddedEvent = false;
+				}
+			}
+		}
+		finally
+		{
+			source.RecordAdded += OnSourceRecordAdded;
+			source.BufferedRecordsStart += OnSourceBufferedRecordsStart;
+			source.BufferedRecordsEnd += OnSourceBufferedRecordsEnd;
+		}
+	}
+
+	/// <summary>
 	/// Adds a new source record to the aggregation.
 	/// </summary>
 	/// <param name="record">The source record to aggregate.</param>
