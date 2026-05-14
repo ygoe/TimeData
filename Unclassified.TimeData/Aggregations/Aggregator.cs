@@ -1,0 +1,410 @@
+using System.Diagnostics;
+using Unclassified.TimeData.Storage;
+
+namespace Unclassified.TimeData.Aggregations;
+
+public abstract class Aggregator : IDisposable
+{
+	private readonly Lock locker = new();
+
+	protected readonly TimeSeries source;
+	protected readonly FixedTimeSeries destination;
+	protected bool isInitialized;
+
+	private bool destinationBufferedOverride;
+
+	protected Aggregator(TimeSeries source, FixedTimeSeries destination)
+	{
+		this.source = source;
+		this.destination = destination;
+	}
+
+	public void Initialize()
+	{
+		bool destIsEmpty = !destination.GetLatest(DateTime.MaxValue, 1).Any();
+		if (destIsEmpty)
+		{
+			// The destination time series is empty, load all existing source data into the
+			// aggregation. This allows creating an aggregation after source data has already been
+			// collected, but of course only as far back as the source data is still available.
+			foreach (var record in source.GetRange(DateTime.UtcNow - destination.Config.Length, DateTime.MaxValue).ToList())
+			{
+				Add(record);
+			}
+		}
+
+		var lastRecord = UpdateLastSourceRecordTime(TimeValue.Empty);
+
+		source.BufferedRecordsStart += OnSourceBufferedRecordsStart;
+		source.BufferedRecordsEnd += OnSourceBufferedRecordsEnd;
+		source.RecordAdded += OnSourceRecordAdded;
+
+		if (LastSourceRecordTime != default)
+		{
+			// An existing record was found. Restart the state from that interval to seamlessly
+			// continue after a restart of the application.
+			// (See the Add method below for further comments on this check.)
+			var sourceStartTime = source.StartTime;
+			source.AdaptTimeZone(ref sourceStartTime, useUniversalTime: true);
+			if (lastRecord.Time >= destination.Config.Interval.Ceiling(sourceStartTime))
+			{
+				SetIntervalFromTime(lastRecord.Time);
+				Start(lastRecord);
+			}
+		}
+
+		isInitialized = true;
+	}
+
+	public void Dispose()
+	{
+		source.RecordAdded -= OnSourceRecordAdded;
+		source.BufferedRecordsStart -= OnSourceBufferedRecordsStart;
+		source.BufferedRecordsEnd -= OnSourceBufferedRecordsEnd;
+		GC.SuppressFinalize(this);
+	}
+
+	private void OnSourceBufferedRecordsStart(object? sender, EventArgs args)
+	{
+		destination.BufferRecordAddedEvent = true;
+		destinationBufferedOverride = true;
+	}
+
+	private void OnSourceBufferedRecordsEnd(object? sender, EventArgs args)
+	{
+		destination.BufferRecordAddedEvent = false;
+		destinationBufferedOverride = false;
+	}
+
+	private void OnSourceRecordAdded(object? sender, TimeValue record)
+	{
+		string senderName = "";
+		if (sender is TimeSeries timeSeries)
+			senderName = Path.GetFileName(timeSeries.Directory) + "/" + timeSeries.FileNamePrefix;
+		Log($"OnSourceRecordAdded from {senderName}: {record} -> Add");
+		Add(record);
+	}
+
+	public Aggregator? RawSourceAggregator { get; set; }
+
+	public bool IsRawSourceAggregator { get; set; }
+
+	[Conditional("DEBUG")]
+	protected void Log(string message)
+	{
+		//if (destination.Config.Interval == Duration.FromMinutes(5))
+		//Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{destination.Config.Interval}] {message}");
+	}
+
+	#region Aggregator state data
+
+	/// <summary>
+	/// Gets or sets the time of the last record that exists in the entire source series, in UTC.
+	/// </summary>
+	public DateTime LastSourceRecordTime { get; protected internal set; }
+
+	/// <summary>
+	/// Gets or sets the time of the last record that exists in the current interval in the source
+	/// series, in UTC. This is the current time of the aggregator state.
+	/// </summary>
+	public DateTime LastAddRecordTime { get; protected set; }
+
+	/// <summary>
+	/// Gets the start time of the current aggregation interval, in the time zone used by the
+	/// destination series.
+	/// </summary>
+	public DateTime IntervalStart { get; private set; }
+
+	/// <summary>
+	/// Gets the <see cref="IntervalStart"/>, in UTC.
+	/// </summary>
+	public DateTime IntervalStartUtc => intervalStartUtc;
+	private DateTime intervalStartUtc;
+
+	/// <summary>
+	/// Gets the end time of the current aggregation interval, in the time zone used by the
+	/// destination series.
+	/// </summary>
+	public DateTime IntervalEnd { get; private set; }
+
+	/// <summary>
+	/// Gets the <see cref="IntervalEnd"/>, in UTC.
+	/// </summary>
+	public DateTime IntervalEndUtc => intervalEndUtc;
+	private DateTime intervalEndUtc;
+
+	#endregion Aggregator state data
+
+	#region Aggregator state operations
+
+	/// <summary>
+	/// Starts a new interval and updates the aggregator state from a new record within the new
+	/// interval. This resets the aggregator state for a new interval.
+	/// </summary>
+	/// <param name="record">The new record in the new interval, with UTC time.</param>
+	/// <remarks>
+	/// The implementation can write one or more records to the <see cref="destination"/> series as
+	/// appropriate. It must also set <see cref="LastAddRecordTime"/> to the record's time.
+	/// </remarks>
+	protected abstract void Start(TimeValue record);
+
+	/// <summary>
+	/// Updates the aggregator state from a new latest non-empty record within the current interval.
+	/// </summary>
+	/// <param name="record">The new record with a time later than the previous records, with UTC
+	///   time.</param>
+	/// <remarks>
+	/// The implementation can write one or more records to the <see cref="destination"/> series as
+	/// appropriate. It must also set <see cref="LastAddRecordTime"/> to the record's time.
+	/// </remarks>
+	protected abstract void Update(TimeValue record);
+
+	/// <summary>
+	/// Finishes the current interval. This is called to indicate the presence of newer data and
+	/// that the interval to be finished is now complete and the whole time up to the end of the
+	/// interval should be considered, not just to the last seen record.
+	/// </summary>
+	/// <remarks>
+	/// The implementation can write one or more records to the <see cref="destination"/> series as
+	/// appropriate.
+	/// </remarks>
+	protected abstract void Finish();
+
+	#endregion Aggregator state operations
+
+	#region Public methods
+
+	/// <summary>
+	/// Finishes the current interval and updates the destination as if a new source record was
+	/// added. This can be called at startup or with the beginning of a new aggregation interval to
+	/// have current records in the destination series. If not called, empty intervals will be
+	/// missing and only generated as the next record comes in.
+	/// </summary>
+	/// <param name="currentTime">The time of the interval to start. If this time is still within
+	///   the current interval or earlier, this method does nothing.</param>
+	public void FinishInterval(DateTime currentTime)
+	{
+		// TODO: This causes a lot of work for abandoned source metrics (in Debug build). If the destination is already at a newer interval than the last source record, continue from there.
+
+		lock (locker)
+		{
+			// Make sure we can only go into the intended branch of the Add method.
+			// If initialization wasn't done or the specified time is not beyond the current interval,
+			// there's nothing to do for this method.
+			if (IntervalStart != default && currentTime >= IntervalEndUtc)
+			{
+				Log($"FinishInterval: {currentTime:s} -> Add");
+				Add(TimeValue.EmptyFor(currentTime), true);
+			}
+		}
+	}
+
+	/// <summary>
+	/// Adds a new source record to the aggregation.
+	/// </summary>
+	/// <param name="record">The source record to aggregate.</param>
+	public void Add(TimeValue record)
+	{
+		//Log($"Add -> Add");
+		Add(record, false);
+	}
+
+	private void Add(TimeValue record, bool finishIntervalOnly)
+	{
+		record.Validate();
+		destination.AdaptTimeZone(ref record, useUniversalTime: true);
+
+		lock (locker)
+		{
+			try
+			{
+				// Send added record events only after all records have been written, possibly
+				// overwriting previously written records
+				if (!destinationBufferedOverride)
+					destination.BufferRecordAddedEvent = true;
+
+				if (IntervalStart == default)
+				{
+					// Start interval for record time (only happens once per runtime)
+					SetIntervalFromTime(record.Time);
+					Log($"Add (first): {record} -> Start");
+					Start(record);
+				}
+				else if (record.Time >= IntervalEndUtc)
+				{
+					// Finish previous interval and start new interval (second-most common case)
+					Finish();
+					var finishedIntervalStartUtc = IntervalStartUtc;
+					var prevIntervalEndUtc = IntervalEndUtc;
+					SetIntervalFromTime(record.Time);
+					if (IntervalStartUtc > prevIntervalEndUtc)
+					{
+						// We skipped one or more intervals, may need to fill those
+						var targetIntervalStartUtc = IntervalStartUtc;
+						SetIntervalFromTime(LastSourceRecordTime);
+						if (IntervalStartUtc == finishedIntervalStartUtc)
+						{
+							// That interval has just been finished, don't do it again
+							SetNextInterval();
+						}
+						while (IntervalStartUtc < targetIntervalStartUtc)
+						{
+							Log($"Add (skipped): {record} -> Start");
+							Start(finishIntervalOnly ? default : record);
+							Finish();
+							SetNextInterval();
+						}
+					}
+					Log($"Add (skipped last): {record} -> Start");
+					Start(finishIntervalOnly ? default : record);
+				}
+				else if (record.Time < IntervalStartUtc)
+				{
+					// Switch to an earlier interval and continue there, if the record is within an interval
+					// that is still completely available in the source series (incomplete intervals could
+					// not be processed so these old changes must be ignored)
+					var sourceStartTime = source.StartTime;
+					source.AdaptTimeZone(ref sourceStartTime, useUniversalTime: true);
+					if (record.Time >= destination.Config.Interval.Ceiling(sourceStartTime))
+					{
+						SetIntervalFromTime(record.Time);
+						Log($"Add (back): {record} -> Start");
+						Start(record);
+					}
+				}
+				else if (record.Time > LastAddRecordTime)
+				{
+					// Update state with new latest record within the current interval (most common case)
+					if (!record.IsEmpty)
+					{
+						Update(record);
+					}
+					// Ignore deletions, they would delete something that wasn't even there
+				}
+				else
+				{
+					// Restart the current interval for records added at or before the latest record time
+					Log($"Add (restart): {record} -> Start");
+					Start(record);
+				}
+			}
+			finally
+			{
+				if (!destinationBufferedOverride)
+					destination.BufferRecordAddedEvent = false;
+			}
+		}
+	}
+
+	#endregion Public methods
+
+	#region Helper methods
+
+	private void SetIntervalFromTime(DateTime time)
+	{
+		destination.AdaptTimeZone(ref time);
+		IntervalStart = destination.Config.Interval.Floor(time);
+		SetIntervalInternal();
+	}
+
+	private void SetNextInterval()
+	{
+		IntervalStart = IntervalEnd;
+		SetIntervalInternal();
+	}
+
+	private void SetIntervalInternal()
+	{
+		IntervalEnd = IntervalStart + destination.Config.Interval;
+
+		intervalStartUtc = IntervalStart;
+		intervalEndUtc = IntervalEnd;
+		destination.AdaptTimeZone(ref intervalStartUtc, useUniversalTime: true);
+		destination.AdaptTimeZone(ref intervalEndUtc, useUniversalTime: true);
+	}
+
+	protected TimeValue UpdateLastSourceRecordTime(TimeValue record)
+	{
+		if (!record.IsEmpty && record.Time > LastSourceRecordTime)
+		{
+			// A new last record was found: remember its time
+			LastSourceRecordTime = record.Time;
+		}
+		else if (record.IsEmpty && record.Time == LastSourceRecordTime)
+		{
+			// The last record was deleted (or initialization call): find the (new) last record
+			var lastRecord = source.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
+			LastSourceRecordTime = lastRecord.Time;
+
+			// Delete destination records after the new LastSourceRecordTime, there is no reason to
+			// exist for those anymore
+			var excessRecords = destination.GetRange(LastSourceRecordTime.AddTicks(1), DateTime.MaxValue).ToList();
+			foreach (var excessRecord in excessRecords)
+			{
+				destination.AddOrUpdate(TimeValue.EmptyFor(excessRecord.Time));
+			}
+			record = lastRecord;
+		}
+		return record;
+	}
+
+	protected List<TimeValue> GetRecords(int withLatestBeforeInterval, int withFirstAfterInterval)
+	{
+		var sourceRecords = source.GetRange(IntervalStart, IntervalEnd.AddTicks(-1));
+		if (withLatestBeforeInterval > 0)
+		{
+			var earlierRecords = source.GetLatest(IntervalStart.AddTicks(-1), withLatestBeforeInterval);
+			sourceRecords = [.. earlierRecords, .. sourceRecords];
+		}
+		if (withFirstAfterInterval > 0)
+		{
+			var laterRecords = source.GetFirst(IntervalEnd, withFirstAfterInterval);
+			sourceRecords = [.. sourceRecords, .. laterRecords];
+		}
+		return sourceRecords.ToList();
+	}
+
+	protected void UpdateMinMax(ref double min, ref double max, TimeValue record)
+	{
+		if (record.IsMissing)
+			return;
+		double recordMin = source.Config.HasMinMaxValues ? record.MinValue : record.Value;
+		double recordMax = source.Config.HasMinMaxValues ? record.MaxValue : record.Value;
+		if (recordMin < min) min = recordMin;
+		if (recordMax > max) max = recordMax;
+	}
+
+	protected static void UpdateFlags(ref TimeValueFlags flags, TimeValueFlags newFlags)
+	{
+		var rating = flags & TimeValueFlags.RatingMask;
+		bool implausible = flags.HasFlag(TimeValueFlags.Implausible);
+		bool incomplete = flags.HasFlag(TimeValueFlags.Incomplete);
+
+		var newRating = newFlags & TimeValueFlags.RatingMask;
+		bool newImplausible = newFlags.HasFlag(TimeValueFlags.Implausible);
+		bool newIncomplete = newFlags.HasFlag(TimeValueFlags.Incomplete);
+
+		if (newRating == TimeValueFlags.Missing)
+			incomplete = true;
+		else if (newRating > rating)
+			rating = newRating;
+		else if (rating == TimeValueFlags.Missing)
+		{
+			rating = newRating;
+			incomplete = true;
+		}
+		if (newImplausible)
+			implausible = true;
+		if (newIncomplete)
+			incomplete = true;
+
+		flags = rating;
+		if (flags != TimeValueFlags.Missing)
+		{
+			if (implausible) flags |= TimeValueFlags.Implausible;
+			if (incomplete) flags |= TimeValueFlags.Incomplete;
+		}
+	}
+
+	#endregion Helper methods
+}

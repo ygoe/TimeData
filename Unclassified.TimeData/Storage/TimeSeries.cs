@@ -1,0 +1,276 @@
+﻿namespace Unclassified.TimeData.Storage;
+
+public abstract class TimeSeries : IDisposable
+{
+	#region Constructors
+
+	public TimeSeries(string directory, string fileNamePrefix)
+	{
+		Directory = directory;
+		FileNamePrefix = fileNamePrefix;
+	}
+
+	#endregion Constructors
+
+	#region Properties
+
+	public string Directory { get; }
+
+	public string FileNamePrefix { get; }
+
+	public TimeSeriesConfig Config { get; protected set; } = TimeSeriesConfig.Default;
+
+	public abstract DateTime StartTime { get; }
+
+	#endregion Properties
+
+	#region Events
+
+	/// <summary>
+	/// Notifies of a new record that was added to the time series.
+	/// </summary>
+	public event EventHandler<TimeValue>? RecordAdded;
+
+	/// <summary>
+	/// Notifies that multiple buffered <see cref="RecordAdded"/> events will be raised and event
+	/// handlers may buffer their operations as well.
+	/// </summary>
+	public event EventHandler? BufferedRecordsStart;
+
+	/// <summary>
+	/// Notifies that all buffered <see cref="RecordAdded"/> events have been raised and event
+	/// handlers may finish their operation.
+	/// </summary>
+	public event EventHandler? BufferedRecordsEnd;
+
+	private readonly List<TimeValue> bufferedRecords = [];
+
+	protected virtual void RaiseRecordAdded(TimeValue record)
+	{
+		if (BufferRecordAddedEvent)
+		{
+			// Add the record to the buffer, but replace any buffered record at the same time as it
+			// would overwrite its effects anyway. This reduces sending duplicate events for the
+			// same record time, wasting the effects of the formerly added record.
+			for (int i = 0; i < bufferedRecords.Count; i++)
+			{
+				if (bufferedRecords[i].Time == record.Time)
+				{
+					bufferedRecords[i] = record;
+					return;
+				}
+			}
+			bufferedRecords.Add(record);
+			return;
+		}
+
+		RecordAdded?.Invoke(this, record);
+	}
+
+	private bool bufferRecordAddedEvent;
+	public bool BufferRecordAddedEvent
+	{
+		get
+		{
+			return bufferRecordAddedEvent;
+		}
+		set
+		{
+			if (value != bufferRecordAddedEvent)
+			{
+				bufferRecordAddedEvent = value;
+				if (!bufferRecordAddedEvent)
+				{
+					if (bufferedRecords.Count == 1)
+					{
+						RecordAdded?.Invoke(this, bufferedRecords[0]);
+					}
+					else if (bufferedRecords.Count > 1)
+					{
+						try
+						{
+							BufferedRecordsStart?.Invoke(this, EventArgs.Empty);
+							foreach (var record in bufferedRecords)
+							{
+								RecordAdded?.Invoke(this, record);
+							}
+						}
+						finally
+						{
+							BufferedRecordsEnd?.Invoke(this, EventArgs.Empty);
+						}
+					}
+					bufferedRecords.Clear();
+				}
+			}
+		}
+	}
+
+	#endregion Events
+
+	#region Data access
+
+	/// <summary>
+	/// Adds or updates a record in the series.
+	/// </summary>
+	/// <param name="record">The record to add. Any existing record with the same time will be
+	///   overwritten.</param>
+	/// <remarks>
+	/// To delete a record at a specific time, pass a record created with
+	/// <see cref="TimeValue.EmptyFor(DateTime)"/>. There is no separate "Delete" method for records
+	/// because technically, records can only be updated in a fixed time series, or added in a
+	/// flexible time series (only the last record in a file can be updated if it has the same time).
+	/// </remarks>
+	public abstract void AddOrUpdate(TimeValue record);
+
+	/// <summary>
+	/// Gets a record at the specified time.
+	/// </summary>
+	/// <param name="time">The time of the record to retrieve. The time will be interpreted as
+	///   universal time (UTC) if its <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Utc"/>,
+	///   otherwise it will be interpreted as local time subject to the time zone configured for the
+	///   series.</param>
+	/// <returns>The record at the specified time. If no record was found, the
+	///   <see cref="TimeValue.Empty"/> record is returned.</returns>
+	public abstract TimeValue Get(DateTime time);
+
+	/// <summary>
+	/// Gets all non-empty records in the specified time range, ordered by time.
+	/// </summary>
+	/// <param name="startTime">The start time of the range to retrieve. The time will be
+	///   interpreted as universal time (UTC) if its <see cref="DateTime.Kind"/> is
+	///   <see cref="DateTimeKind.Utc"/>, otherwise it will be interpreted as local time subject to
+	///   the time zone configured for the series.</param>
+	/// <param name="endTime">The end time of the range to retrieve. A record at exactly this time
+	///   is included in the result. The time will be interpreted as universal time (UTC) if its
+	///   <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Utc"/>, otherwise it will be
+	///   interpreted as local time subject to the time zone configured for the series.</param>
+	/// <returns>The records in the specified time range, ordered by time. If no records were found,
+	///   the sequence is empty.</returns>
+	public abstract IEnumerable<TimeValue> GetRange(DateTime startTime, DateTime endTime);
+
+	/// <summary>
+	/// Gets the latest <paramref name="count"/> records up to (including) the specified time.
+	/// </summary>
+	/// <param name="upToTime">The last time of records to retrieve. The time will be interpreted as
+	///   universal time (UTC) if its <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Utc"/>,
+	///   otherwise it will be interpreted as local time subject to the time zone configured for the
+	///   series.</param>
+	/// <param name="count">The maximum number of records to retrieve.</param>
+	/// <returns>The records before the specified time, ordered by time. If no records were found,
+	///   the sequence is empty.</returns>
+	public abstract IEnumerable<TimeValue> GetLatest(DateTime upToTime, int count);
+
+	/// <summary>
+	/// Gets the first <paramref name="count"/> records from (including) the specified time on.
+	/// </summary>
+	/// <param name="upToTime">The first time of records to retrieve. The time will be interpreted
+	///   as universal time (UTC) if its <see cref="DateTime.Kind"/> is
+	///   <see cref="DateTimeKind.Utc"/>, otherwise it will be interpreted as local time subject to
+	///   the time zone configured for the series.</param>
+	/// <param name="count">The maximum number of records to retrieve.</param>
+	/// <returns>The records from the specified time on, ordered by time. If no records were found,
+	///   the sequence is empty.</returns>
+	public abstract IEnumerable<TimeValue> GetFirst(DateTime fromTime, int count);
+
+	/// <summary>
+	/// Writes all buffered changes to the storage files.
+	/// </summary>
+	public abstract void Flush();
+
+	/// <summary>
+	/// Sets the configuration to a new length. The file will be rewritten accordingly if necessary.
+	/// </summary>
+	/// <param name="newLength">The new length value.</param>
+	public abstract void ChangeLength(Duration newLength);
+
+	/// <summary>
+	/// Deletes the files of the time series. The files must be closed before, e.g. by calling
+	/// <see cref="Dispose"/>.
+	/// </summary>
+	public abstract void Delete();
+
+	/// <summary>
+	/// Unloads all file cache pages that haven't been used since the last call of this method to
+	/// free unused memory. This method may be called from time to time, possibly depending on the
+	/// total used cache pages (from <see cref="UsedCachePages"/>) of all time series instances.
+	/// </summary>
+	public abstract void ReleaseUnusedCachePages();
+
+	/// <summary>
+	/// Gets the number of file cache pages currently allocated for the time series.
+	/// </summary>
+	/// <remarks>
+	/// A page is 4096 bytes large which is the buffer size of a <see cref="FileStream"/>.
+	/// The value is defined in <see cref="TimeSeriesFile.PageSize"/>.
+	/// </remarks>
+	public abstract int UsedCachePages { get; }
+
+	#endregion Data access
+
+	#region Time handling
+
+	public void AdaptTimeZone(ref DateTime time, bool useUniversalTime)
+	{
+		if (time.Kind != DateTimeKind.Utc && useUniversalTime)
+			time = ConvertToUtc(time, Config.TimeZone);
+		if (time.Kind == DateTimeKind.Utc && !useUniversalTime)
+			time = ConvertToLocal(time, Config.TimeZone);
+	}
+
+	public void AdaptTimeZone(ref TimeValue record, bool useUniversalTime)
+	{
+		if (record.Time.Kind != DateTimeKind.Utc && useUniversalTime)
+			record = record.ToUniversalTime(Config.TimeZone);
+		if (record.Time.Kind == DateTimeKind.Utc && !useUniversalTime)
+			record = record.ToLocalTime(Config.TimeZone);
+	}
+
+	private static DateTime ConvertToUtc(DateTime time, TimeZoneInfo timeZone)
+	{
+		// Local is only allowed with the Local time zone, Unspecified is also for all other time zones
+		if (time.Kind == DateTimeKind.Local)
+			time = DateTime.SpecifyKind(time, DateTimeKind.Unspecified);
+		return TimeZoneInfo.ConvertTimeToUtc(time, timeZone);
+	}
+
+	private static DateTime ConvertToLocal(DateTime time, TimeZoneInfo timeZone)
+	{
+		// Local is only allowed with the Local time zone, Unspecified is also for all other time zones
+		if (time.Kind == DateTimeKind.Local)
+			time = DateTime.SpecifyKind(time, DateTimeKind.Unspecified);
+		return TimeZoneInfo.ConvertTimeFromUtc(time, timeZone);
+	}
+
+	#endregion Time handling
+
+	#region IDisposable pattern
+
+	public bool IsDisposed { get; private set; }
+
+	public void Dispose()
+	{
+		Dispose(disposing: true);
+		GC.SuppressFinalize(this);
+	}
+
+	protected virtual void Dispose(bool disposing)
+	{
+		if (!IsDisposed)
+		{
+			if (disposing)
+			{
+				// In derived classes: Clean up managed objects
+			}
+			// In derived classes: Set large fields to null
+			IsDisposed = true;
+		}
+	}
+
+	protected void ThrowIfDisposed()
+	{
+		ObjectDisposedException.ThrowIf(IsDisposed, this);
+	}
+
+	#endregion IDisposable pattern
+}

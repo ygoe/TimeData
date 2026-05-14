@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "TimeDataDump": {
+      "commandName": "Project",
+      //"commandLineArgs": "-flexible -dir C:\\Source\\Elektronik\\Hausgeist\\.local\\metrics\\1 -file src. -interval P1D"
+      "commandLineArgs": "-fixed -dir C:\\Source\\Elektronik\\Hausgeist\\.local\\metrics\\1 -file PT1M"
+    }
+  }
+}
