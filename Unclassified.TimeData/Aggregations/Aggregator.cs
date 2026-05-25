@@ -223,7 +223,9 @@ public abstract class Aggregator : IDisposable
 				destination.AdaptTimeZone(ref fromTimeUtc, useUniversalTime: true);
 
 				foreach (var record in destination.GetRange(fromTimeUtc, DateTime.MaxValue).ToList())
+				{
 					destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
+				}
 
 				IntervalStart = default;
 				IntervalEnd = default;
@@ -240,7 +242,9 @@ public abstract class Aggregator : IDisposable
 			try
 			{
 				foreach (var record in sourceRecords)
+				{
 					Add(record);
+				}
 			}
 			finally
 			{

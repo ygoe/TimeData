@@ -58,7 +58,7 @@ public class DifferenceAggregatorShould
 		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
 		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
 
-		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, null, null);
+		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, false, null, null);
 		aggregator.Initialize();
 		destSeries.RecordAdded += OnRecordAdded;
 
@@ -218,7 +218,7 @@ public class DifferenceAggregatorShould
 		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
 		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
 
-		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, null, null);
+		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, false, null, null);
 		aggregator.Initialize();
 
 		for (int i = 0; i < records.Length; i++)
@@ -336,7 +336,7 @@ public class DifferenceAggregatorShould
 		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
 		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
 
-		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, null, null);
+		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, false, null, null);
 		aggregator.Initialize();
 
 		for (int i = 0; i < records.Length; i++)
@@ -441,7 +441,7 @@ public class DifferenceAggregatorShould
 		}
 
 		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
-		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, null, null);
+		using var aggregator = new DifferenceAggregator(sourceSeries, destSeries, false, null, null);
 		aggregator.Initialize();
 
 		foreach (var record in records)

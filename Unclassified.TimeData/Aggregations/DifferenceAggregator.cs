@@ -24,17 +24,21 @@ public class DifferenceAggregator : Aggregator
 		};
 	}
 
-	private readonly double? maxPositiveChangeRate;
-	private readonly double? maxNegativeChangeRate;
-
 	private State state = new();
 
-	public DifferenceAggregator(TimeSeries source, FixedTimeSeries destination, double? maxPositiveChangeRate, double? maxNegativeChangeRate)
+	public DifferenceAggregator(TimeSeries source, FixedTimeSeries destination, bool negateDifferences, double? maxPositiveChangeRate, double? maxNegativeChangeRate)
 		: base(source, destination)
 	{
-		this.maxPositiveChangeRate = maxPositiveChangeRate;
-		this.maxNegativeChangeRate = maxNegativeChangeRate;
+		NegateDifferences = negateDifferences;
+		MaxPositiveChangeRate = maxPositiveChangeRate;
+		MaxNegativeChangeRate = maxNegativeChangeRate;
 	}
+
+	public bool NegateDifferences { get; set; }
+
+	public double? MaxPositiveChangeRate { get; }
+
+	public double? MaxNegativeChangeRate { get; }
 
 	protected override void Start(TimeValue record)
 	{
@@ -232,9 +236,11 @@ public class DifferenceAggregator : Aggregator
 				throw new InvalidOperationException("Adding same time to state is not allowed.");
 
 			double valueChange = value - state.LastRecord.Value;
-			if (valueChange > 0 && valueChange / secondsPassed > maxPositiveChangeRate)
+			if (NegateDifferences)
+				valueChange = -valueChange;
+			if (valueChange > 0 && valueChange / secondsPassed > MaxPositiveChangeRate)
 				return;
-			if (valueChange < 0 && -valueChange / secondsPassed > maxNegativeChangeRate)
+			if (valueChange < 0 && -valueChange / secondsPassed > MaxNegativeChangeRate)
 				return;
 
 			state.Diff ??= 0;
