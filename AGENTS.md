@@ -1,0 +1,88 @@
+# AGENTS.md
+
+This file provides guidance to AI agents when working with code in this repository.
+
+## Build & test
+
+The solution targets **.NET 9** and uses `Unclassified.TimeData.sln`.
+
+```powershell
+dotnet build Unclassified.TimeData.sln
+dotnet test Unclassified.TimeData.UnitTests
+dotnet test Unclassified.TimeData.UnitTests --filter "FullyQualifiedName~AverageAggregatorShould"
+dotnet run --project TimeDataDump   # AOT-compatible CLI demo, exercises the full pipeline against a temp dir
+dotnet run --project Playground     # Scratch/experimentation entry point
+```
+
+Unit tests use MSTest (`MSTest.TestFramework`). Test classes follow the `XxxShould` naming convention. The library project sets `InternalsVisibleTo` for the unit test assembly, so tests can reach `internal` members directly.
+
+## Library constraints
+
+- **.NET Native AOT compatible** (`IsAotCompatible=true` on the library, `PublishAot=true` on `TimeDataDump`). Do **not** introduce reflection, dynamic code, or anything that breaks trimming.
+- **Goals**: efficient storage of time-series data with fast read/write, **few write operations** (target hardware includes Raspberry Pi – avoid rewriting large files), and minimal disk footprint. Used by the `Hausgeist` and `LogState` applications.
+- Custom binary file format – no third-party database. Fixed record length, numeric data only.
+- Minimal or zero SBOM (besides .NET)
+
+## Architecture
+
+The library has two main layers: **storage** (`Storage/`) and **aggregations** (`Aggregations/`). The core data carrier is the `TimeValue` struct (time + value + optional min/max + flags), packed so the time and `TimeValueFlags` share a single `ulong` (`TimeAndFlags`).
+
+### Storage layer
+
+`TimeSeries` (abstract) is the public surface. Two implementations:
+
+- **`FixedTimeSeries`** – single ring-buffer file (signature `TSDBfi`). Record slot is computed from time, so writes are in-place and bounded. Once created, the configuration (`StorageType`, `StorageFactor`, `Interval`, `Length`, `HasMinMaxValues`, `TimeZone`) is read from the file header; mismatched configs require `allowRecreate: true`.
+- **`FlexibleTimeSeries`** – one file per `Interval` chunk (signature `TSDBfl`). Files are opened lazily, kept in `openFiles`, and closed after a short idle timeout (`fileIdleTimeSpan`, default 10 s). `Interval` here is the *file* size, not the record interval; older files can be deleted via `PurgeFiles()` based on `Config.Length`.
+  - `AddOrUpdate` only inspects the **last** record. If the new time matches it, that record is overwritten in place; if the new time is earlier, the file is marked unsorted and the record is appended. Updates and deletes targeting any *older* record therefore append a duplicate or a tombstone – the file grows. This is intentional: appends minimise write I/O on the target hardware (Raspberry Pi).
+  - Deletes are written as records with `Flags = EmptyRecord` (use `TimeValue.EmptyFor(time)`). `HasEmptyRecords` in the header tracks their presence. From the read API's perspective a tombstone is indistinguishable from "never existed" – gone is gone.
+  - Reads reconcile duplicates and tombstones lazily: unsorted-mode reads load the file into a `Dictionary<DateTime, TimeValue>` so later writes win, then filter out empty records. Sorted-mode reads use binary search (the header flag `IsSorted` tracks whether the file is sorted ascending by time) and assume no duplicates; `AddOrUpdate` always demotes the file to unsorted if that invariant would otherwise be broken.
+  - `Optimize()` is the GC pass: it rewrites each file sorted and without empty records. Hosts are expected to schedule it (e.g. once a file's interval is complete, before the file becomes read-heavy) rather than have it run implicitly on every write.
+
+`TimeSeriesFile` is the low-level paged I/O primitive used by both. Page size is 4096 bytes, max 16 cached pages, backed by a shared `ArrayPool<byte>`. `Stream.Length` is cached because reading it on Windows is a slow kernel call.
+
+`TimeSeriesConfig` is immutable (`init`-only). Use `Validate(isFlexible)` before persisting a new series. `Length` and `Interval` must be of the same `Duration` kind (only-ticks or only-months) for a fixed series.
+
+`Duration` (ISO 8601 P… format, e.g. `"PT5M"`, `"P1D"`, `"P1M"`) keeps months separate from ticks because month length varies. It does **not** handle DST/timezones – convert to UTC first. Use `Duration.Parse(...)` rather than constructing manually.
+
+### Time-zone handling
+
+`TimeValue` and the public API accept both UTC and local times: a `DateTime` with `Kind=Utc` is treated as UTC, anything else as local time in the series' configured `TimeZone`. `TimeSeries.AdaptTimeZone` is the central conversion helper – call it before storing/comparing times across the boundary. The `TimeValueFlags.Local` flag is in-memory only and must never be written to disk.
+
+### Aggregation layer
+
+`Aggregator` (abstract) wires a `source` `TimeSeries` to a `destination` `FixedTimeSeries`, listens to `source.RecordAdded`, and writes aggregated records. The full lifecycle is:
+
+1. `Initialize()` – if destination is empty, replay source records within `destination.Config.Length`; restore in-progress interval state if a partial record exists.
+2. Live: `Add(record)` dispatches to `Start` (new interval), `Update` (newer record in current interval), `Finish` (close interval and move forward), or a restart of the current interval. Skipped intervals are filled with `Start`+`Finish` cycles.
+3. `FinishInterval(currentTime)` lets callers finalize past intervals even without new data (so destination doesn't lag).
+4. `Recalculate(fromTime)` detaches the event handlers, wipes destination records from `fromTime` onward, replays all source records, then re-attaches.
+
+The `BufferRecordAddedEvent` mechanism on `TimeSeries` and the `destinationBufferedOverride` flag on `Aggregator` are how chained aggregators (e.g. 15s → 1min → 5min) avoid emitting one event per intermediate write. When source-buffering starts, destination-buffering is forced on for the duration.
+
+Concrete aggregators: `AverageAggregator`, `SumAggregator`, `MinimumAggregator`, `MaximumAggregator`, `DurationAggregator`, `DifferenceAggregator`.
+
+When implementing a new aggregator, follow the pattern: derive from `Aggregator`, implement `Start`/`Update`/`Finish`, always update `LastAddRecordTime`, and use `UpdateMinMax` / `UpdateFlags` helpers for consistency with rating propagation rules (Missing → Incomplete; max(rating) wins; Implausible/Incomplete are sticky).
+
+### Downsampling vs. statistics
+
+The TODO list (`Zeitreihen-DB-TODO.txt`) draws an important conceptual line – even though both are implemented via the same `Aggregator` base class, they are *not* the same thing:
+
+- **Downsampling** reduces temporal resolution **without changing the meaning** of the data. Raw 1-second samples downsampled to 5-minute averages still represent the same quantity ("indoor temperature"), just at lower resolution. The downsampled series is the same logical metric – the visualization layer is expected to pick the appropriate resolution automatically based on the displayed time range and pixel width, so plotting a year's worth of data doesn't have to read millions of raw points. Allowed functions are `avg` (with `min`/`max` carried alongside so detail isn't lost), and `first`/`last` for counter values. Discrete/state values cannot be downsampled.
+- **Statistics** compute a derived quantity over each interval – `sum`, `count`, `diff`, `duration`, etc. The result is a **new metric with new meaning** ("energy consumed per hour" is not the same thing as "instantaneous power"), so it lives under its own topic and is *not* a substitute for the source at a coarser resolution. Statistics generally run on raw data only; downsampled input would distort the result (`diff` on already-averaged values, `sum` on already-summed values, etc.).
+
+`DownsamplingSourceSelector` exists to make the downsampling case efficient. A typical setup has multiple resolution levels of the *same* downsampling function, e.g. raw → 15 s → 1 min → 5 min → 1 h → 1 d averages. Rather than building every level from the raw source (which would re-read huge ranges of data), the selector picks **the longest already-configured source duration that evenly divides the target duration** (and is shorter than it). So the 1 h average reads from the 5 min average, which reads from the 1 min average, and so on. Each level is cheap to maintain, and adding a new level only needs the next-finer one to exist.
+
+When a host application configures downsampling, each resolution level is still stored as its own `FixedTimeSeries` metric – the UI groups them visually, but the storage and aggregator wiring treat them as independent series joined by the selector.
+
+## Conventions
+
+- The `Calculations/` folder under the library is declared in the csproj but currently empty – reserved for future work.
+
+## C# coding guidelines
+
+- Tabs for indentation in C# (match existing files).
+- File-scoped namespaces.
+- `Nullable` and `ImplicitUsings` are enabled solution-wide.
+- Public API XML doc comments are expected on `TimeSeries`-level classes and aggregators; internal helpers don't need them.
+- Use the explicit language type keyword instead of `var` for simple types (.editorconfig `csharp_style_var_for_built_in_types = false`).
+- You may leave away braces for single-line bodys of conditions, but all other block types (for/foreach/while loops etc.) always need braces for the body.
