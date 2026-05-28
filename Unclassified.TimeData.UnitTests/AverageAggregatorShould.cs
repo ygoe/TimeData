@@ -7,433 +7,371 @@ namespace Unclassified.TimeData.UnitTests;
 [TestClass]
 public class AverageAggregatorShould
 {
-	private object? lastEventSender;
-	private TimeValue lastAddedRecord;
-
-	private void OnRecordAdded(object? sender, TimeValue record)
-	{
-		lastEventSender = sender;
-		lastAddedRecord = record;
-	}
-
 	// TODO: Add a test that aggregates with and without an intermediate level and compare the end result values
+
+	private static TimeValue[] BuildCanonicalRecords(SeriesFixture f) =>
+	[
+		new TimeValue(f.At(0,  6,  0),  1),   // 0
+		new TimeValue(f.At(0,  6,  6),  2),   // 1
+		new TimeValue(f.At(0,  7,  0),  3),   // 2
+		new TimeValue(f.At(0,  7, 30),  4),   // 3
+		new TimeValue(f.At(0,  8,  0),  5),   // 4
+		new TimeValue(f.At(0,  8, 15),  6),   // 5
+		new TimeValue(f.At(0,  8, 30),  7),   // 6
+		new TimeValue(f.At(0,  8, 30),  8),   // 7
+		new TimeValue(f.At(0,  8, 15),  9),   // 8
+		new TimeValue(f.At(0,  8, 45), 10),   // 9
+		new TimeValue(f.At(0,  9, 15), 11),   // 10
+		new TimeValue(f.At(0,  9, 30), 12),   // 11
+		new TimeValue(f.At(0, 13, 30), 13),   // 12
+		new TimeValue(f.At(0, 14,  0), 14),   // 13
+		new TimeValue(f.At(0, 10, 12), 15),   // 14
+		new TimeValue(f.At(0, 15, 45), 16),   // 15
+	];
 
 	[TestMethod]
 	public void Aggregate()
 	{
-		using var tempDir = new TempDirectory();
-		var sourceConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D")
-		};
-		var destConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = true
-		};
-		var today = DateTime.UtcNow.Date;
-		TimeValue[] records = [
-			new TimeValue(GetUtcTime(today, 0, 6, 0), 1),   // 0
-			new TimeValue(GetUtcTime(today, 0, 6, 6), 2),   // 1
-			new TimeValue(GetUtcTime(today, 0, 7, 0), 3),   // 2
-			new TimeValue(GetUtcTime(today, 0, 7, 30), 4),   // 3
-			new TimeValue(GetUtcTime(today, 0, 8, 0), 5),   // 4
-			new TimeValue(GetUtcTime(today, 0, 8, 15), 6),   // 5
-			new TimeValue(GetUtcTime(today, 0, 8, 30), 7),   // 6
-			new TimeValue(GetUtcTime(today, 0, 8, 30), 8),   // 7
-			new TimeValue(GetUtcTime(today, 0, 8, 15), 9),   // 8
-			new TimeValue(GetUtcTime(today, 0, 8, 45), 10),   // 9
-			new TimeValue(GetUtcTime(today, 0, 9, 15), 11),   // 10
-			new TimeValue(GetUtcTime(today, 0, 9, 30), 12),   // 11
-			new TimeValue(GetUtcTime(today, 0, 13, 30), 13),   // 12
-			new TimeValue(GetUtcTime(today, 0, 14, 0), 14),   // 13
-			new TimeValue(GetUtcTime(today, 0, 10, 12), 15),   // 14
-			new TimeValue(GetUtcTime(today, 0, 15, 45), 16),   // 15
-			new TimeValue(GetUtcTime(today, -2, 4, 0), 17),   // 16
-			new TimeValue(GetUtcTime(today, 0, 2, 0), 18),   // 17
-		];
+		using var f = new SeriesFixture();
+		TimeValue[] records = BuildCanonicalRecords(f);
 
-		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
-		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
-
-		using var aggregator = new AverageAggregator(sourceSeries, destSeries);
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
-		destSeries.RecordAdded += OnRecordAdded;
+		f.CaptureDestEvents();
 
-		for (int i = 0; i < records.Length; i++)
+		f.Step(0, records[0], _ =>
 		{
-			sourceSeries.AddOrUpdate(records[i]);
+			Assert.AreEqual(f.At(0, 6, 0), aggregator.IntervalStart);
+			Assert.AreEqual(f.Dest, f.LastEventSender);
+			AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Incomplete));
+		});
+		f.Step(1, records[1], _ =>
+		{
+			Assert.AreEqual(f.At(0, 6, 0), aggregator.IntervalStart);
+			AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 2, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 2, TimeValueFlags.Incomplete));
+		});
+		f.Step(2, records[2], _ =>
+		{
+			Assert.AreEqual(f.At(0, 7, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1.9, 1, 2));
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(3, 3, 3, TimeValueFlags.Incomplete));
+		});
+		f.Step(3, records[3], _ =>
+		{
+			Assert.AreEqual(f.At(0, 7, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1.9, 1, 2));
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(3, 3, 4, TimeValueFlags.Incomplete));
+		});
+		f.Step(4, records[4], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1.9, 1, 2));
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(3.5, 3, 4));
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(5, 5, 5, TimeValueFlags.Incomplete));
+		});
+		// step 5: no assertions in original test, just advance state
+		f.Step(5, records[5], _ => { });
+		f.Step(6, records[6], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(5.5, 5, 7, TimeValueFlags.Incomplete));
+		});
+		f.Step(7, records[7], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(5.5, 5, 8, TimeValueFlags.Incomplete));
+		});
+		f.Step(8, records[8], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(7, 5, 9, TimeValueFlags.Incomplete));
+		});
+		f.Step(9, records[9], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(7 + 1.0 / 3, 5, 10, TimeValueFlags.Incomplete));
+		});
+		f.Step(10, records[10], _ =>
+		{
+			Assert.AreEqual(f.At(0, 9, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(8, 5, 10));
+			f.AssertDestAtWithMinMax(0, 9, 0, new TimeValue(10, 11, 11, TimeValueFlags.Incomplete));
+		});
+		f.Step(11, records[11], _ =>
+		{
+			Assert.AreEqual(f.At(0, 9, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 9, 0, new TimeValue(10.5, 11, 12, TimeValueFlags.Incomplete));
+		});
+		f.Step(12, records[12], _ =>
+		{
+			Assert.AreEqual(f.At(0, 13, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 9, 0, new TimeValue(11.25, 11, 12));
+			f.AssertDestAtWithMinMax(0, 10, 0, new TimeValue(12, 12, 12));
+			f.AssertDestAtWithMinMax(0, 11, 0, new TimeValue(12, 12, 12));
+			f.AssertDestAtWithMinMax(0, 12, 0, new TimeValue(12, 12, 12));
+			f.AssertDestAtWithMinMax(0, 13, 0, new TimeValue(12, 13, 13, TimeValueFlags.Incomplete));
+			f.AssertDestEmptyAt(0, 14, 0);
+		});
+		f.Step(13, records[13], _ =>
+		{
+			Assert.AreEqual(f.At(0, 14, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 12, 0, new TimeValue(12, 12, 12));
+			f.AssertDestAtWithMinMax(0, 13, 0, new TimeValue(12.5, 13, 13));
+			f.AssertDestAtWithMinMax(0, 14, 0, new TimeValue(14, 14, 14, TimeValueFlags.Incomplete));
+		});
+		f.Step(14, records[14], _ =>
+		{
+			Assert.AreEqual(f.At(0, 10, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 10, 0, new TimeValue(14.4, 15, 15));
+			f.AssertDestAtWithMinMax(0, 11, 0, new TimeValue(15, 15, 15));
+			f.AssertDestAtWithMinMax(0, 12, 0, new TimeValue(15, 15, 15));
+			f.AssertDestAtWithMinMax(0, 13, 0, new TimeValue(14, 13, 13));
+		});
+		f.Step(15, records[15], _ =>
+		{
+			Assert.AreEqual(f.At(0, 15, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 13, 0, new TimeValue(14, 13, 13));
+			f.AssertDestAtWithMinMax(0, 14, 0, new TimeValue(14, 14, 14));
+			f.AssertDestAtWithMinMax(0, 15, 0, new TimeValue(14, 16, 16, TimeValueFlags.Incomplete));
+		});
 
-			if (i == 0)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 6, 0), aggregator.IntervalStart);
-				Assert.AreEqual(destSeries, lastEventSender);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), lastAddedRecord);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 1)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 6, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 2, TimeValueFlags.Incomplete), lastAddedRecord);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 2, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 2)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 7, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 3, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-			}
-			if (i == 3)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 7, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 4, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-			}
-			if (i == 4)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(3.5, 3, 4), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(5, 5, 5, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 6)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(5.5, 5, 7, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 7)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(5.5, 5, 8, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 8)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(7, 5, 9, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 9)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(7 + 1.0 / 3, 5, 10, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 10)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 9, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(8, 5, 10), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(10, 11, 11, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 9, 0)));
-			}
-			if (i == 11)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 9, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(10.5, 11, 12, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 9, 0)));
-			}
-			if (i == 12)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 13, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(11.25, 11, 12), destSeries.Get(GetUtcTime(today, 0, 9, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(12, 12, 12), destSeries.Get(GetUtcTime(today, 0, 10, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(12, 12, 12), destSeries.Get(GetUtcTime(today, 0, 11, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(12, 12, 12), destSeries.Get(GetUtcTime(today, 0, 12, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(12, 13, 13, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 13, 0)));
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 14, 0)).IsEmpty);
-			}
-			if (i == 13)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 14, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(12, 12, 12), destSeries.Get(GetUtcTime(today, 0, 12, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(12.5, 13, 13), destSeries.Get(GetUtcTime(today, 0, 13, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(14, 14, 14, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 14, 0)));
-			}
-			if (i == 14)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 10, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(14.4, 15, 15), destSeries.Get(GetUtcTime(today, 0, 10, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), destSeries.Get(GetUtcTime(today, 0, 11, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), destSeries.Get(GetUtcTime(today, 0, 12, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(14, 13, 13), destSeries.Get(GetUtcTime(today, 0, 13, 0)));
-			}
-			if (i == 15)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 15, 0, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(14, 13, 13), destSeries.Get(GetUtcTime(today, 0, 13, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(14, 14, 14), destSeries.Get(GetUtcTime(today, 0, 14, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(14, 16, 16, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 15, 0)));
-			}
-			if (i == 16)
-			{
-				// No change, value too old
-				Assert.AreEqual(GetUtcTime(today, 0, 15, 0, 0), aggregator.IntervalStart);
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 1, 0)).IsEmpty);
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 5, 0)).IsEmpty);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 17)
-			{
-				// First intervals updated
-				Assert.AreEqual(GetUtcTime(today, 0, 2, 0, 0), aggregator.IntervalStart);
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 1, 0)).IsEmpty);
-				AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 2, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 3, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 4, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 5, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void Aggregate_RecordOlderThanLength_IsIgnored()
+	{
+		using var f = new SeriesFixture();
+		TimeValue[] records = BuildCanonicalRecords(f);
+
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		foreach (var r in records)
+		{
+			f.Source.AddOrUpdate(r);
 		}
+
+		// State before: IntervalStart is at +0d 15:00 after record 15; +0d 6:00 holds avg 1.9.
+		// Adding a record from -2d 04:00 (outside the P1D length window) must not change anything.
+		f.Source.AddOrUpdate(new TimeValue(f.At(-2, 4, 0), 17));
+
+		Assert.AreEqual(f.At(0, 15, 0), aggregator.IntervalStart);
+		Assert.IsTrue(f.GetDestAt(0, 1, 0).IsEmpty);
+		Assert.IsTrue(f.GetDestAt(0, 5, 0).IsEmpty);
+		AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), f.GetDestAt(0, 6, 0));
+	}
+
+	[TestMethod]
+	public void Aggregate_OutOfOrderEarlierTime_UpdatesPastIntervals()
+	{
+		using var f = new SeriesFixture();
+		TimeValue[] records = BuildCanonicalRecords(f);
+
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		foreach (var r in records)
+		{
+			f.Source.AddOrUpdate(r);
+		}
+		// Out-of-range record from previous scenario must not interfere
+		f.Source.AddOrUpdate(new TimeValue(f.At(-2, 4, 0), 17));
+
+		// Earlier-time record inside the length window: aggregator rewinds to that interval and
+		// fills the gap intervals.
+		f.Source.AddOrUpdate(new TimeValue(f.At(0, 2, 0), 18));
+
+		Assert.AreEqual(f.At(0, 2, 0), aggregator.IntervalStart);
+		Assert.IsTrue(f.GetDestAt(0, 1, 0).IsEmpty);
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 2, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 3, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 4, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 5, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), f.GetDestAt(0, 6, 0));
 	}
 
 	[TestMethod]
 	public void AggregateWithMissing()
 	{
-		using var tempDir = new TempDirectory();
-		var sourceConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D")
-		};
-		var destConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = true
-		};
-		var today = DateTime.UtcNow.Date;
-		TimeValue[] records = [
-			new TimeValue(GetUtcTime(today, 0, 6, 0), 1),   // 0
-			new TimeValue(GetUtcTime(today, 0, 6, 6), 2, TimeValueFlags.Missing),   // 1
-			new TimeValue(GetUtcTime(today, 0, 6, 30), 3),   // 2
-			new TimeValue(GetUtcTime(today, 0, 7, 30), 4),   // 3
-			new TimeValue(GetUtcTime(today, 0, 8, 0), 5, TimeValueFlags.Missing),   // 4
-			new TimeValue(GetUtcTime(today, 0, 8, 15), 6),   // 5
-			new TimeValue(GetUtcTime(today, 0, 8, 45), 7, TimeValueFlags.Missing),   // 6
-			new TimeValue(GetUtcTime(today, 0, 10, 15), 8),   // 7
-			new TimeValue(GetUtcTime(today, 0, 11, 00), 9, TimeValueFlags.Missing),   // 8
-			new TimeValue(GetUtcTime(today, 0, 13, 00), 10),   // 9
+		using var f = new SeriesFixture();
+		TimeValue[] records =
+		[
+			new TimeValue(f.At(0,  6,  0), 1),                                  // 0
+			new TimeValue(f.At(0,  6,  6), 2, TimeValueFlags.Missing),          // 1
+			new TimeValue(f.At(0,  6, 30), 3),                                  // 2
+			new TimeValue(f.At(0,  7, 30), 4),                                  // 3
+			new TimeValue(f.At(0,  8,  0), 5, TimeValueFlags.Missing),          // 4
+			new TimeValue(f.At(0,  8, 15), 6),                                  // 5
+			new TimeValue(f.At(0,  8, 45), 7, TimeValueFlags.Missing),          // 6
+			new TimeValue(f.At(0, 10, 15), 8),                                  // 7
+			new TimeValue(f.At(0, 11,  0), 9, TimeValueFlags.Missing),          // 8
+			new TimeValue(f.At(0, 13,  0), 10),                                 // 9
 		];
 
-		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
-		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
-
-		using var aggregator = new AverageAggregator(sourceSeries, destSeries);
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		for (int i = 0; i < records.Length; i++)
+		f.Step(0, records[0], _ =>
 		{
-			sourceSeries.AddOrUpdate(records[i]);
+			Assert.AreEqual(f.At(0, 6, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Incomplete));
+		});
+		f.Step(1, records[1], _ =>
+		{
+			Assert.AreEqual(f.At(0, 6, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Incomplete));
+		});
+		f.Step(2, records[2], _ =>
+		{
+			Assert.AreEqual(f.At(0, 6, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 3, TimeValueFlags.Incomplete));
+		});
+		f.Step(3, records[3], _ =>
+		{
+			Assert.AreEqual(f.At(0, 7, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(2 + 2.0 / 3, 1, 3, TimeValueFlags.Incomplete));
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(3, 4, 4, TimeValueFlags.Incomplete));
+		});
+		f.Step(4, records[4], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(3.5, 4, 4));
+			f.AssertDestMissingAt(0, 8, 0);
+		});
+		f.Step(5, records[5], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(6, 6, 6, TimeValueFlags.Incomplete));
+		});
+		f.Step(6, records[6], _ =>
+		{
+			Assert.AreEqual(f.At(0, 8, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(6, 6, 6, TimeValueFlags.Incomplete));
+		});
+		f.Step(7, records[7], step =>
+		{
+			Assert.AreEqual(f.At(0, 10, 0), aggregator.IntervalStart);
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(6, 6, 6, TimeValueFlags.Incomplete));
+			f.AssertDestMissingAt(0, 9, 0);
+			f.AssertDestAtWithMinMax(0, 10, 0, new TimeValue(8, 8, 8, TimeValueFlags.Incomplete));
 
-			if (i == 0)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 6, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 1)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 6, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 2)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 6, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 3, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 3)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 7, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(2 + 2.0 / 3, 1, 3, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(3, 4, 4, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-			}
-			if (i == 4)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(3.5, 4, 4), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 8, 0)).IsMissing);
-			}
-			if (i == 5)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(6, 6, 6, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 6)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 8, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(6, 6, 6, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 7)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 10, 0), aggregator.IntervalStart);
-				AssertRecordWithMinMaxNoTime(new TimeValue(6, 6, 6, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 9, 0)).IsMissing);
-				AssertRecordWithMinMaxNoTime(new TimeValue(8, 8, 8, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 10, 0)));
+			// Simulate delay and finish current interval as the next one starts
+			aggregator.FinishInterval(f.At(0, 11, 0));
 
-				// Now simulate some delay and finish the current interval as the next one starts
-				aggregator.FinishInterval(GetUtcTime(today, 0, 11, 00));
+			f.AssertDestAtWithMinMax(0, 11, 0, new TimeValue(8, 8, 8, TimeValueFlags.Incomplete));
+		});
+		f.Step(8, records[8], _ =>
+		{
+			Assert.AreEqual(f.At(0, 11, 0), aggregator.IntervalStart);
+			f.AssertDestMissingAt(0, 11, 0);
+		});
+		f.Step(9, records[9], _ =>
+		{
+			Assert.AreEqual(f.At(0, 13, 0), aggregator.IntervalStart);
+			f.AssertDestMissingAt(0, 11, 0);
+			f.AssertDestMissingAt(0, 12, 0);
+			// NOTE: For an empty interval after a missing record, the empty record would be more
+			// suitable, but that's way harder to generate, so we just keep the missing rating
+			// forever until some value appears again.
+			f.AssertDestAtWithMinMax(0, 13, 0, new TimeValue(10, 10, 10, TimeValueFlags.Incomplete));
+		});
 
-				AssertRecordWithMinMaxNoTime(new TimeValue(8, 8, 8, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 11, 0)));
-			}
-			if (i == 8)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 11, 0), aggregator.IntervalStart);
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 11, 0)).IsMissing);
-			}
-			if (i == 9)
-			{
-				Assert.AreEqual(GetUtcTime(today, 0, 13, 0), aggregator.IntervalStart);
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 11, 0)).IsMissing);
-				Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 12, 0)).IsMissing);
-				// NOTE: For an empty interval after a missing record, the empty record would be
-				// more suitable, but that's way harder to generate, so we just keep the missing
-				// rating forever until some value appears again.
-				AssertRecordWithMinMaxNoTime(new TimeValue(10, 10, 10, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 13, 0)));
-			}
-		}
+		f.AssertAllStepsPassed();
 	}
 
 	[TestMethod]
 	public void AggregateWithRatingsAndFlags()
 	{
-		using var tempDir = new TempDirectory();
-		var sourceConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D")
-		};
-		var destConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = true
-		};
-		var today = DateTime.UtcNow.Date;
-		TimeValue[] records = [
-			new TimeValue(GetUtcTime(today, 0, 6, 0), 1),   // 0
-			new TimeValue(GetUtcTime(today, 0, 6, 6), 1, TimeValueFlags.Good),   // 1
-			new TimeValue(GetUtcTime(today, 0, 6, 12), 1, TimeValueFlags.Missing),   // 2
-			new TimeValue(GetUtcTime(today, 0, 6, 30), 1, TimeValueFlags.Error),   // 3
-			new TimeValue(GetUtcTime(today, 0, 6, 45), 1, TimeValueFlags.Warning),   // 4
-			new TimeValue(GetUtcTime(today, 0, 7, 10), 1),   // 5
-			new TimeValue(GetUtcTime(today, 0, 7, 20), 1, TimeValueFlags.Incomplete),   // 6
-			new TimeValue(GetUtcTime(today, 0, 7, 30), 1),   // 7
-			new TimeValue(GetUtcTime(today, 0, 8, 0), 1),   // 8
-			new TimeValue(GetUtcTime(today, 0, 8, 10), 1, TimeValueFlags.Implausible),   // 9
-			new TimeValue(GetUtcTime(today, 0, 10, 15), 1),   // 10
+		using var f = new SeriesFixture();
+		TimeValue[] records =
+		[
+			new TimeValue(f.At(0, 6,  0), 1),                                   // 0
+			new TimeValue(f.At(0, 6,  6), 1, TimeValueFlags.Good),              // 1
+			new TimeValue(f.At(0, 6, 12), 1, TimeValueFlags.Missing),           // 2
+			new TimeValue(f.At(0, 6, 30), 1, TimeValueFlags.Error),             // 3
+			new TimeValue(f.At(0, 6, 45), 1, TimeValueFlags.Warning),           // 4
+			new TimeValue(f.At(0, 7, 10), 1),                                   // 5
+			new TimeValue(f.At(0, 7, 20), 1, TimeValueFlags.Incomplete),        // 6
+			new TimeValue(f.At(0, 7, 30), 1),                                   // 7
+			new TimeValue(f.At(0, 8,  0), 1),                                   // 8
+			new TimeValue(f.At(0, 8, 10), 1, TimeValueFlags.Implausible),       // 9
+			new TimeValue(f.At(0, 10, 15), 1),                                  // 10
 		];
 
-		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
-		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
-
-		using var aggregator = new AverageAggregator(sourceSeries, destSeries);
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		for (int i = 0; i < records.Length; i++)
+		f.Step(0, records[0], _ =>
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Incomplete)));
+		f.Step(1, records[1], _ =>
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Good | TimeValueFlags.Incomplete)));
+		f.Step(2, records[2], _ =>
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Good | TimeValueFlags.Incomplete)));
+		f.Step(3, records[3], _ =>
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete)));
+		f.Step(4, records[4], _ =>
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete)));
+		f.Step(5, records[5], _ =>
 		{
-			sourceSeries.AddOrUpdate(records[i]);
+			f.AssertDestAtWithMinMax(0, 6, 0, new TimeValue(1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete));
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete));
+		});
+		f.Step(6, records[6], _ =>
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete)));
+		f.Step(7, records[7], _ =>
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete)));
+		f.Step(8, records[8], _ =>
+		{
+			f.AssertDestAtWithMinMax(0, 7, 0, new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete));
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(1, 1, 1, TimeValueFlags.Incomplete));
+		});
+		f.Step(9, records[9], _ =>
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(1, 1, 1, TimeValueFlags.Implausible | TimeValueFlags.Incomplete)));
+		f.Step(10, records[10], _ =>
+		{
+			f.AssertDestAtWithMinMax(0, 8, 0, new TimeValue(1, 1, 1, TimeValueFlags.Implausible));
+			f.AssertDestAtWithMinMax(0, 9, 0, new TimeValue(1, 1, 1, TimeValueFlags.Implausible));
+			f.AssertDestAtWithMinMax(0, 10, 0, new TimeValue(1, 1, 1, TimeValueFlags.Implausible | TimeValueFlags.Incomplete));
+		});
 
-			if (i == 0)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 1)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Good | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 2)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Good | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 3)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 4)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-			}
-			if (i == 5)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-			}
-			if (i == 6)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-			}
-			if (i == 7)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-			}
-			if (i == 8)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 9)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Implausible | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-			}
-			if (i == 10)
-			{
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Implausible), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Implausible), destSeries.Get(GetUtcTime(today, 0, 9, 0)));
-				AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Implausible | TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 10, 0)));
-			}
-		}
+		f.AssertAllStepsPassed();
 	}
 
 	[TestMethod]
 	public void AggregateExistingData()
 	{
-		using var tempDir = new TempDirectory();
-		var sourceConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D")
-		};
-		var destConfig = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = true
-		};
-		var today = DateTime.UtcNow.Date;
-		TimeValue[] records = [
-			new TimeValue(GetUtcTime(today, 0, 6, 0), 1),
-			new TimeValue(GetUtcTime(today, 0, 6, 6), 2),
-			new TimeValue(GetUtcTime(today, 0, 7, 0), 3),
-			new TimeValue(GetUtcTime(today, 0, 7, 30), 4),
-			new TimeValue(GetUtcTime(today, 0, 8, 0), 5),
-			new TimeValue(GetUtcTime(today, 0, 8, 15), 6),
-			new TimeValue(GetUtcTime(today, 0, 8, 30), 7),
-			new TimeValue(GetUtcTime(today, 0, 8, 30), 8),
-			new TimeValue(GetUtcTime(today, 0, 8, 15), 9),
-			new TimeValue(GetUtcTime(today, 0, 8, 45), 10),
-			new TimeValue(GetUtcTime(today, 0, 9, 15), 11),
-			new TimeValue(GetUtcTime(today, 0, 9, 30), 12),
-			new TimeValue(GetUtcTime(today, 0, 13, 30), 13),
-			new TimeValue(GetUtcTime(today, 0, 14, 0), 14),
-			new TimeValue(GetUtcTime(today, 0, 10, 12), 15),
-			new TimeValue(GetUtcTime(today, 0, 15, 45), 16),
-			new TimeValue(GetUtcTime(today, -2, 4, 0), 17),
-			new TimeValue(GetUtcTime(today, 0, 2, 0), 18),
+		using var f = new SeriesFixture();
+		TimeValue[] records =
+		[
+			new TimeValue(f.At(0,  6,  0),  1),
+			new TimeValue(f.At(0,  6,  6),  2),
+			new TimeValue(f.At(0,  7,  0),  3),
+			new TimeValue(f.At(0,  7, 30),  4),
+			new TimeValue(f.At(0,  8,  0),  5),
+			new TimeValue(f.At(0,  8, 15),  6),
+			new TimeValue(f.At(0,  8, 30),  7),
+			new TimeValue(f.At(0,  8, 30),  8),
+			new TimeValue(f.At(0,  8, 15),  9),
+			new TimeValue(f.At(0,  8, 45), 10),
+			new TimeValue(f.At(0,  9, 15), 11),
+			new TimeValue(f.At(0,  9, 30), 12),
+			new TimeValue(f.At(0, 13, 30), 13),
+			new TimeValue(f.At(0, 14,  0), 14),
+			new TimeValue(f.At(0, 10, 12), 15),
+			new TimeValue(f.At(0, 15, 45), 16),
+			new TimeValue(f.At(-2, 4,  0), 17),
+			new TimeValue(f.At(0,  2,  0), 18),
 		];
-
-		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
 
 		foreach (var record in records)
 		{
-			sourceSeries.AddOrUpdate(record);
+			f.Source.AddOrUpdate(record);
 		}
 
-		using var destSeries = new FixedTimeSeries(tempDir.FullName, destConfig.Interval.ToString(), destConfig);
-		using var aggregator = new AverageAggregator(sourceSeries, destSeries);
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		foreach (var record in records)
@@ -441,21 +379,21 @@ public class AverageAggregatorShould
 			aggregator.Add(record);
 		}
 
-		Assert.IsTrue(destSeries.Get(GetUtcTime(today, 0, 1, 0)).IsEmpty);
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 2, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 3, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 4, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), destSeries.Get(GetUtcTime(today, 0, 5, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), destSeries.Get(GetUtcTime(today, 0, 6, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(3.5, 3, 4), destSeries.Get(GetUtcTime(today, 0, 7, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(8, 5, 10), destSeries.Get(GetUtcTime(today, 0, 8, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(11.25, 11, 12), destSeries.Get(GetUtcTime(today, 0, 9, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14.4, 15, 15), destSeries.Get(GetUtcTime(today, 0, 10, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), destSeries.Get(GetUtcTime(today, 0, 11, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), destSeries.Get(GetUtcTime(today, 0, 12, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14, 13, 13), destSeries.Get(GetUtcTime(today, 0, 13, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14, 14, 14), destSeries.Get(GetUtcTime(today, 0, 14, 0)));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14, 16, 16, TimeValueFlags.Incomplete), destSeries.Get(GetUtcTime(today, 0, 15, 0)));
+		Assert.IsTrue(f.GetDestAt(0, 1, 0).IsEmpty);
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 2, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 3, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 4, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt(0, 5, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), f.GetDestAt(0, 6, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(3.5, 3, 4), f.GetDestAt(0, 7, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(8, 5, 10), f.GetDestAt(0, 8, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(11.25, 11, 12), f.GetDestAt(0, 9, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(14.4, 15, 15), f.GetDestAt(0, 10, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), f.GetDestAt(0, 11, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), f.GetDestAt(0, 12, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(14, 13, 13), f.GetDestAt(0, 13, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(14, 14, 14), f.GetDestAt(0, 14, 0));
+		AssertRecordWithMinMaxNoTime(new TimeValue(14, 16, 16, TimeValueFlags.Incomplete), f.GetDestAt(0, 15, 0));
 	}
 
 	[TestMethod]
@@ -482,7 +420,7 @@ public class AverageAggregatorShould
 			Length = Duration.Parse("P1D"),
 			HasMinMaxValues = true
 		};
-		var startTime = DateTime.UtcNow.Date.AddHours(9);
+		var startTime = TestAnchorDate.AddHours(9);
 
 		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
 		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
@@ -498,11 +436,6 @@ public class AverageAggregatorShould
 			double value = Math.Sin(time.TimeOfDay.TotalSeconds / 86400 * (2 * Math.PI)) * 50 + 50;
 			var record = new TimeValue(time, value);
 			sourceSeries.AddOrUpdate(record);
-
-			//var latestSourceRecords = sourceSeries.GetLatest(time, 1).ToArray();
-			//Assert.AreEqual(1, latestSourceRecords.Length);
-			//Assert.AreEqual(time, latestSourceRecords[0].Time);
-			//Assert.AreEqual(value, latestSourceRecords[0].Value);
 		}
 
 		var prevRecord = TimeValue.Empty;
@@ -550,7 +483,7 @@ public class AverageAggregatorShould
 			Interval = Duration.Parse("PT5M"),
 			Length = Duration.Parse("P1D")
 		};
-		var startTime = DateTime.UtcNow.Date.AddHours(9);
+		var startTime = TestAnchorDate.AddHours(9);
 
 		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
 		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);

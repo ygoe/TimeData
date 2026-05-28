@@ -78,6 +78,28 @@ When a host application configures downsampling, each resolution level is still 
 
 - The `Calculations/` folder under the library is declared in the csproj but currently empty – reserved for future work.
 
+## Testing conventions
+
+Unit tests live in `Unclassified.TimeData.UnitTests/` (MSTest, `XxxShould` class names). The aggregator tests need to verify state that accumulates across many source records, so they centre on `SeriesFixture` plus its `Step` helper rather than naive `Assert.*` chains.
+
+- **Setup**: use `SeriesFixture` (in `Helper.cs`) for tests that need a `FlexibleTimeSeries` source + `FixedTimeSeries` destination. It owns the temp directory, both series, and the captured `RecordAdded` event payload, and disposes everything on test exit. Pass a `destConfig` argument only when you need something other than the default with-min/max destination (e.g. `DurationAggregator` tests use `SeriesFixture.DefaultHourlyDestConfig()`).
+- **Time anchor**: always use `TestHelper.TestAnchorDate` (resolves to `DateTime.UtcNow.Date`) and `fixture.At(daysOffset, hour, minute[, second])` to build timestamps. Never call `DateTime.UtcNow` directly from a test – the indirection is a single seam to tighten later if the aggregator gains an injectable clock.
+- **Loop tests**: for temporal-accumulation flows where each new record's assertion depends on prior records, use `fixture.Step(index, record, f => { ... })`. `Step` calls `Source.AddOrUpdate(record)`, runs the assertion lambda, **catches the failure**, tags it with `[step N]`, and continues – so one bad expectation does not hide the next ten. Call `fixture.AssertAllStepsPassed()` once at the end of the loop to surface collected failures. Use `StepNoAdd(index, ...)` for assertions about state changes triggered by something other than a new source record (e.g. `aggregator.FinishInterval`).
+- **Scenario tests**: split independent behaviors (out-of-window records, out-of-order earlier-time records, error paths) into their own `[TestMethod]` rather than tacking another `if (i == N)` onto the main loop. The existing `Aggregate_RecordOlderThanLength_IsIgnored` and `Aggregate_OutOfOrderEarlierTime_UpdatesPastIntervals` tests in each aggregator file are the template.
+- **Convenience asserts**: `fixture.AssertDestAt(d, h, m, expected)`, `AssertDestAtWithMinMax`, `AssertDestEmptyAt`, `AssertDestMissingAt` – all pick up the current step index automatically inside a `Step` block so failure messages remain self-identifying.
+- **Re-deriving expectations**: when an aggregator change invalidates expected values, drop a temporary `[TestMethod]` that loops the canonical record sequence and calls `fixture.DumpDestExpectations(daysOffset, hourStart, hourEnd)` after each step. Read the stdout to update test expectations, then delete the diagnostic method before committing.
+- **Coverage for a new aggregator**: cover `Initialize` (empty destination – replay from source), `Initialize` (resume from a partial in-progress interval), live `Add` (Start / Update / Finish transitions, including skipped intervals), `FinishInterval` without new data, `Recalculate(from)`, restart of the current interval, and rating/flag propagation (Missing → Incomplete; max-severity rating wins; Implausible/Incomplete are sticky). The shape of the existing `Aggregate`, `AggregateWithMissing`, `AggregateWithRatingsAndFlags`, and `AggregateExistingData` tests is the template.
+
+### Coverage workflow
+
+`coverlet.collector` is already referenced by the test project, so the Visual Studio **Fine Code Coverage** extension picks up coverage automatically after a run. From the CLI:
+
+```powershell
+dotnet test Unclassified.TimeData.UnitTests --collect:"XPlat Code Coverage"
+```
+
+There is no CI coverage gate – but before declaring a feature "tested" check the FCC panel for uncovered branches in the touched files.
+
 ## C# coding guidelines
 
 - Tabs for indentation in C# (match existing files).
