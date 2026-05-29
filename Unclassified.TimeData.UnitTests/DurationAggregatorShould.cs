@@ -198,12 +198,12 @@ public class DurationAggregatorShould
 		f.AddSourceRecord("10:30", 5);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
 		// 15 minutes of value=1 between 10:15 and 10:30.
-		AssertRecordNoTime(new TimeValue(15 * 60, TimeValueFlags.Incomplete), f.GetDestAt("10:00"));
+		f.AssertDestAt("10:00", new TimeValue(15 * 60, TimeValueFlags.Incomplete));
 
 		f.AddSourceRecord("-2.04:00", 1);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		AssertRecordNoTime(new TimeValue(15 * 60, TimeValueFlags.Incomplete), f.GetDestAt("10:00"));
+		f.AssertDestAt("10:00", new TimeValue(15 * 60, TimeValueFlags.Incomplete));
 	}
 
 	[TestMethod]
@@ -229,12 +229,12 @@ public class DurationAggregatorShould
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 		// 5:00 holds the partial duration from 5:15 onward (45 minutes of value=1 until end of
 		// 5:00 interval at 6:00).
-		AssertRecordNoTime(new TimeValue(45 * 60), f.GetDestAt("5:00"));
+		f.AssertDestAt("5:00", new TimeValue(45 * 60));
 		// 6:00 to 9:00 forward-fill: full 3600s each because the carry-forward value=1 stays in range.
-		AssertRecordNoTime(new TimeValue(60 * 60), f.GetDestAt("6:00"));
-		AssertRecordNoTime(new TimeValue(60 * 60), f.GetDestAt("7:00"));
-		AssertRecordNoTime(new TimeValue(60 * 60), f.GetDestAt("8:00"));
-		AssertRecordNoTime(new TimeValue(60 * 60), f.GetDestAt("9:00"));
+		f.AssertDestAt("6:00", new TimeValue(60 * 60));
+		f.AssertDestAt("7:00", new TimeValue(60 * 60));
+		f.AssertDestAt("8:00", new TimeValue(60 * 60));
+		f.AssertDestAt("9:00", new TimeValue(60 * 60));
 	}
 
 	[TestMethod]

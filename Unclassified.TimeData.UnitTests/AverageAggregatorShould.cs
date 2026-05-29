@@ -132,12 +132,12 @@ public class AverageAggregatorShould
 		f.Step(0, "10:15", 5, _ =>
 		{
 			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			AssertRecordWithMinMaxNoTime(new TimeValue(5, 5, 5, TimeValueFlags.Incomplete), f.GetDestAt("10:00"));
+			f.AssertDestAtWithMinMax("10:00", new TimeValue(5, 5, 5, TimeValueFlags.Incomplete));
 		});
 		f.Step(1, "-2.04:00", 99, _ =>
 		{
 			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			AssertRecordWithMinMaxNoTime(new TimeValue(5, 5, 5, TimeValueFlags.Incomplete), f.GetDestAt("10:00"));
+			f.AssertDestAtWithMinMax("10:00", new TimeValue(5, 5, 5, TimeValueFlags.Incomplete));
 		});
 	}
 
@@ -164,13 +164,13 @@ public class AverageAggregatorShould
 			Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 			// 5:00 is finalized (no Incomplete) because LastSourceRecordTime stays at 10:15 after the
 			// rewind; the aggregator sees a record after this interval, so it treats 5:00 as closed.
-			AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 3), f.GetDestAt("5:00"));
+			f.AssertDestAtWithMinMax("5:00", new TimeValue(3, 3, 3));
 			// 6:00 to 9:00 had no source records and get forward-filled by UpdateFollowingIntervals from
 			// the rewind record's value.
-			AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 3), f.GetDestAt("6:00"));
-			AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 3), f.GetDestAt("7:00"));
-			AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 3), f.GetDestAt("8:00"));
-			AssertRecordWithMinMaxNoTime(new TimeValue(3, 3, 3), f.GetDestAt("9:00"));
+			f.AssertDestAtWithMinMax("6:00", new TimeValue(3, 3, 3));
+			f.AssertDestAtWithMinMax("7:00", new TimeValue(3, 3, 3));
+			f.AssertDestAtWithMinMax("8:00", new TimeValue(3, 3, 3));
+			f.AssertDestAtWithMinMax("9:00", new TimeValue(3, 3, 3));
 			// 10:00 holds value=3, min=5, max=5. This is the correct (if subtle) semantics, not a bug:
 			//   * The carry-forward value at the start of 10:00 is 3 (the last value seen, from 5:15).
 			//   * The new record (10:15, value 5) just arrived, so the time elapsed since it is zero
@@ -183,7 +183,7 @@ public class AverageAggregatorShould
 			// TODO: arguably this provisional state should carry the Incomplete flag (or eventually a
 			// dedicated "preliminary" flag) but the current implementation leaves it Unrated. The test
 			// asserts the actual current behavior; a future flag-handling pass may tighten this.
-			AssertRecordWithMinMaxNoTime(new TimeValue(3, 5, 5), f.GetDestAt("10:00"));
+			f.AssertDestAtWithMinMax("10:00", new TimeValue(3, 5, 5));
 		});
 	}
 
@@ -363,20 +363,20 @@ public class AverageAggregatorShould
 		}
 
 		Assert.IsTrue(f.GetDestAt("1:00").IsEmpty);
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt("2:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt("3:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt("4:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(18, 18, 18), f.GetDestAt("5:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(1.9, 1, 2), f.GetDestAt("6:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(3.5, 3, 4), f.GetDestAt("7:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(8, 5, 10), f.GetDestAt("8:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(11.25, 11, 12), f.GetDestAt("9:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14.4, 15, 15), f.GetDestAt("10:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), f.GetDestAt("11:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(15, 15, 15), f.GetDestAt("12:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14, 13, 13), f.GetDestAt("13:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14, 14, 14), f.GetDestAt("14:00"));
-		AssertRecordWithMinMaxNoTime(new TimeValue(14, 16, 16, TimeValueFlags.Incomplete), f.GetDestAt("15:00"));
+		f.AssertDestAtWithMinMax("2:00", new TimeValue(18, 18, 18));
+		f.AssertDestAtWithMinMax("3:00", new TimeValue(18, 18, 18));
+		f.AssertDestAtWithMinMax("4:00", new TimeValue(18, 18, 18));
+		f.AssertDestAtWithMinMax("5:00", new TimeValue(18, 18, 18));
+		f.AssertDestAtWithMinMax("6:00", new TimeValue(1.9, 1, 2));
+		f.AssertDestAtWithMinMax("7:00", new TimeValue(3.5, 3, 4));
+		f.AssertDestAtWithMinMax("8:00", new TimeValue(8, 5, 10));
+		f.AssertDestAtWithMinMax("9:00", new TimeValue(11.25, 11, 12));
+		f.AssertDestAtWithMinMax("10:00", new TimeValue(14.4, 15, 15));
+		f.AssertDestAtWithMinMax("11:00", new TimeValue(15, 15, 15));
+		f.AssertDestAtWithMinMax("12:00", new TimeValue(15, 15, 15));
+		f.AssertDestAtWithMinMax("13:00", new TimeValue(14, 13, 13));
+		f.AssertDestAtWithMinMax("14:00", new TimeValue(14, 14, 14));
+		f.AssertDestAtWithMinMax("15:00", new TimeValue(14, 16, 16, TimeValueFlags.Incomplete));
 	}
 
 	[TestMethod]

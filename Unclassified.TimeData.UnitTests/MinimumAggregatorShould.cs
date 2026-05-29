@@ -134,12 +134,12 @@ public class MinimumAggregatorShould
 
 		f.AddSourceRecord("10:15", 5);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		AssertRecordNoTime(new TimeValue(5, TimeValueFlags.Incomplete), f.GetDestAt("10:00"));
+		f.AssertDestAt("10:00", new TimeValue(5, TimeValueFlags.Incomplete));
 
 		f.AddSourceRecord("-2.04:00", 99);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		AssertRecordNoTime(new TimeValue(5, TimeValueFlags.Incomplete), f.GetDestAt("10:00"));
+		f.AssertDestAt("10:00", new TimeValue(5, TimeValueFlags.Incomplete));
 	}
 
 	[TestMethod]
@@ -161,11 +161,11 @@ public class MinimumAggregatorShould
 		f.AddSourceRecord("5:15", 3);
 
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
-		AssertRecordNoTime(new TimeValue(3), f.GetDestAt("5:00"));
-		AssertRecordNoTime(new TimeValue(3), f.GetDestAt("6:00"));
-		AssertRecordNoTime(new TimeValue(3), f.GetDestAt("7:00"));
-		AssertRecordNoTime(new TimeValue(3), f.GetDestAt("8:00"));
-		AssertRecordNoTime(new TimeValue(3), f.GetDestAt("9:00"));
+		f.AssertDestAt("5:00", new TimeValue(3));
+		f.AssertDestAt("6:00", new TimeValue(3));
+		f.AssertDestAt("7:00", new TimeValue(3));
+		f.AssertDestAt("8:00", new TimeValue(3));
+		f.AssertDestAt("9:00", new TimeValue(3));
 	}
 
 	[TestMethod]
@@ -328,20 +328,20 @@ public class MinimumAggregatorShould
 		}
 
 		Assert.IsTrue(f.GetDestAt("1:00").IsEmpty);
-		AssertRecordNoTime(new TimeValue(18), f.GetDestAt("2:00"));
-		AssertRecordNoTime(new TimeValue(18), f.GetDestAt("3:00"));
-		AssertRecordNoTime(new TimeValue(18), f.GetDestAt("4:00"));
-		AssertRecordNoTime(new TimeValue(18), f.GetDestAt("5:00"));
-		AssertRecordNoTime(new TimeValue(1), f.GetDestAt("6:00"));
-		AssertRecordNoTime(new TimeValue(3), f.GetDestAt("7:00"));
-		AssertRecordNoTime(new TimeValue(5), f.GetDestAt("8:00"));
-		AssertRecordNoTime(new TimeValue(10), f.GetDestAt("9:00"));
-		AssertRecordNoTime(new TimeValue(12), f.GetDestAt("10:00"));
-		AssertRecordNoTime(new TimeValue(15), f.GetDestAt("11:00"));
-		AssertRecordNoTime(new TimeValue(15), f.GetDestAt("12:00"));
-		AssertRecordNoTime(new TimeValue(13), f.GetDestAt("13:00"));
-		AssertRecordNoTime(new TimeValue(14), f.GetDestAt("14:00"));
-		AssertRecordNoTime(new TimeValue(14, TimeValueFlags.Incomplete), f.GetDestAt("15:00"));
+		f.AssertDestAt("2:00", new TimeValue(18));
+		f.AssertDestAt("3:00", new TimeValue(18));
+		f.AssertDestAt("4:00", new TimeValue(18));
+		f.AssertDestAt("5:00", new TimeValue(18));
+		f.AssertDestAt("6:00", new TimeValue(1));
+		f.AssertDestAt("7:00", new TimeValue(3));
+		f.AssertDestAt("8:00", new TimeValue(5));
+		f.AssertDestAt("9:00", new TimeValue(10));
+		f.AssertDestAt("10:00", new TimeValue(12));
+		f.AssertDestAt("11:00", new TimeValue(15));
+		f.AssertDestAt("12:00", new TimeValue(15));
+		f.AssertDestAt("13:00", new TimeValue(13));
+		f.AssertDestAt("14:00", new TimeValue(14));
+		f.AssertDestAt("15:00", new TimeValue(14, TimeValueFlags.Incomplete));
 	}
 
 	[TestMethod]
