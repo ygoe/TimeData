@@ -1,3 +1,4 @@
+using System.Globalization;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests;
@@ -30,13 +31,15 @@ internal static class TestHelper
 	/// </summary>
 	public static DateTime TestAnchorDate { get; } = DateTime.UtcNow.Date;
 
-	public static DateTime GetUtcTime(DateTime date, int daysOffset, int hour, int minute, int second = 0)
-	{
-		return DateTime.SpecifyKind(date.Date + new TimeSpan(daysOffset, hour, minute, second), DateTimeKind.Utc);
-	}
-
 	private static string? StepMessage(int index) => index >= 0 ? $"[step {index}]" : null;
 
+	/// <summary>
+	/// Asserts that the actual record matches the expected record in time, value, and flags,
+	/// without min and max values.
+	/// </summary>
+	/// <param name="expectedRecord">The expected record.</param>
+	/// <param name="actualRecord">The actual record.</param>
+	/// <param name="index">The index of the record in the sequence, used for error messages.</param>
 	public static void AssertRecord(TimeValue expectedRecord, TimeValue actualRecord, int index = -1)
 	{
 		string? msg = StepMessage(index);
@@ -53,6 +56,13 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that the actual record matches the expected record in time, value, min and max
+	/// values, and flags.
+	/// </summary>
+	/// <param name="expectedRecord">The expected record.</param>
+	/// <param name="actualRecord">The actual record.</param>
+	/// <param name="index">The index of the record in the sequence, used for error messages.</param>
 	public static void AssertRecordWithMinMax(TimeValue expectedRecord, TimeValue actualRecord, int index = -1)
 	{
 		string? msg = StepMessage(index);
@@ -71,6 +81,12 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that the actual record matches the expected record in value and flags, ignoring time.
+	/// </summary>
+	/// <param name="expectedRecord">The expected record.</param>
+	/// <param name="actualRecord">The actual record.</param>
+	/// <param name="index">The index of the record in the sequence, used for error messages.</param>
 	public static void AssertRecordNoTime(TimeValue expectedRecord, TimeValue actualRecord, int index = -1)
 	{
 		string? msg = StepMessage(index);
@@ -86,6 +102,13 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that the actual record matches the expected record in value, min and max values, and
+	/// flags, ignoring time.
+	/// </summary>
+	/// <param name="expectedRecord">The expected record.</param>
+	/// <param name="actualRecord">The actual record.</param>
+	/// <param name="index">The index of the record in the sequence, used for error messages.</param>
 	public static void AssertRecordWithMinMaxNoTime(TimeValue expectedRecord, TimeValue actualRecord, int index = -1)
 	{
 		string? msg = StepMessage(index);
@@ -103,6 +126,9 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that two sequences of records are equal using <see cref="AssertRecord"/>.
+	/// </summary>
 	public static void AssertRecords(IEnumerable<TimeValue> expectedRecords, IEnumerable<TimeValue> actualRecords)
 	{
 		var expectedEnumerator = expectedRecords.GetEnumerator();
@@ -121,6 +147,9 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that two sequences of records are equal using <see cref="AssertRecordWithMinMax"/>.
+	/// </summary>
 	public static void AssertRecordsWithMinMax(IEnumerable<TimeValue> expectedRecords, IEnumerable<TimeValue> actualRecords)
 	{
 		var expectedEnumerator = expectedRecords.GetEnumerator();
@@ -139,6 +168,9 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that two sequences of records are equal using <see cref="AssertRecordNoTime"/>.
+	/// </summary>
 	public static void AssertRecordsNoTime(IEnumerable<TimeValue> expectedRecords, IEnumerable<TimeValue> actualRecords)
 	{
 		var expectedEnumerator = expectedRecords.GetEnumerator();
@@ -157,6 +189,9 @@ internal static class TestHelper
 		}
 	}
 
+	/// <summary>
+	/// Asserts that two sequences of records are equal using <see cref="AssertRecordWithMinMaxNoTime"/>.
+	/// </summary>
 	public static void AssertRecordsWithMinMaxNoTime(IEnumerable<TimeValue> expectedRecords, IEnumerable<TimeValue> actualRecords)
 	{
 		var expectedEnumerator = expectedRecords.GetEnumerator();
@@ -197,7 +232,9 @@ internal sealed class SeriesFixture : IDisposable
 	public FlexibleTimeSeries Source { get; }
 	public FixedTimeSeries Dest { get; }
 
-	/// <summary>Index of the step currently executing inside <see cref="Step"/>. -1 outside of a step.</summary>
+	/// <summary>
+	/// Index of the step currently executing inside <see cref="Step"/>. -1 outside of a step.
+	/// </summary>
 	public int CurrentStepIndex { get; private set; } = -1;
 
 	public object? LastEventSender { get; private set; }
@@ -213,7 +250,9 @@ internal sealed class SeriesFixture : IDisposable
 		Dest = new FixedTimeSeries(TempDir.FullName, DestConfig.Interval.ToString(), DestConfig);
 	}
 
-	/// <summary>Hourly source config matching the most common aggregator-test setup.</summary>
+	/// <summary>
+	/// Hourly source config matching the most common aggregator-test setup.
+	/// </summary>
 	public static TimeSeriesConfig DefaultHourlySourceConfig() => new()
 	{
 		StorageType = TimeSeriesStorageType.Float64,
@@ -221,7 +260,9 @@ internal sealed class SeriesFixture : IDisposable
 		Length = Duration.Parse("P1D")
 	};
 
-	/// <summary>Hourly destination config without min/max.</summary>
+	/// <summary>
+	/// Hourly destination config without min/max.
+	/// </summary>
 	public static TimeSeriesConfig DefaultHourlyDestConfig() => new()
 	{
 		StorageType = TimeSeriesStorageType.Float64,
@@ -229,7 +270,9 @@ internal sealed class SeriesFixture : IDisposable
 		Length = Duration.Parse("P1D")
 	};
 
-	/// <summary>Hourly destination config with min/max.</summary>
+	/// <summary>
+	/// Hourly destination config with min/max.
+	/// </summary>
 	public static TimeSeriesConfig DefaultHourlyDestConfigWithMinMax() => new()
 	{
 		StorageType = TimeSeriesStorageType.Float64,
@@ -258,11 +301,37 @@ internal sealed class SeriesFixture : IDisposable
 		LastAddedRecord = record;
 	}
 
-	public DateTime At(int daysOffset, int hour, int minute, int second = 0)
-		=> TestHelper.GetUtcTime(Anchor, daysOffset, hour, minute, second);
+	/// <summary>
+	/// Converts a time string like "1:00" or "2.05:00" to a DateTime by adding the corresponding
+	/// TimeSpan to the Anchor. The format is the standard TimeSpan format.
+	/// </summary>
+	public DateTime At(string timeStr)
+	{
+		if (TimeSpan.TryParse(timeStr, CultureInfo.InvariantCulture, out var timeSpan))
+		{
+			return DateTime.SpecifyKind(Anchor + timeSpan, DateTimeKind.Utc);
+		}
+		throw new ArgumentException($"Invalid time format: {timeStr}. Expected standard TimeSpan format.");
+	}
 
-	public TimeValue GetDestAt(int daysOffset, int hour, int minute, int second = 0)
-		=> Dest.Get(At(daysOffset, hour, minute, second));
+	/// <summary>
+	/// Gets the record from <see cref="Dest"/> at the time corresponding to the given time string
+	/// (via <see cref="At"/>).
+	/// </summary>
+	public TimeValue GetDestAt(string timeStr)
+		=> Dest.Get(At(timeStr));
+
+	/// <summary>
+	/// Adds a source record at the time corresponding to the given time string (via
+	/// <see cref="At"/>), value and flags.
+	/// </summary>
+	public void AddSourceRecord(string addTime, double value, TimeValueFlags flags = default)
+	{
+		Source.AddOrUpdate(new TimeValue(At(addTime), value, flags));
+	}
+
+	public void Step(int index, string addTime, double addValue, Action<SeriesFixture> assert) =>
+		Step(index, addTime, addValue, default, assert);
 
 	/// <summary>
 	/// Adds a source record (via <see cref="FlexibleTimeSeries.AddOrUpdate"/>) then runs a block of
@@ -270,9 +339,9 @@ internal sealed class SeriesFixture : IDisposable
 	/// stored; execution continues with subsequent steps. Call <see cref="AssertAllStepsPassed"/>
 	/// at the end of the loop to surface collected failures.
 	/// </summary>
-	public void Step(int index, TimeValue addRecord, Action<SeriesFixture> assert)
+	public void Step(int index, string addTime, double addValue, TimeValueFlags addFlags, Action<SeriesFixture> assert)
 	{
-		Source.AddOrUpdate(addRecord);
+		Source.AddOrUpdate(new TimeValue(At(addTime), addValue, addFlags));
 		RunStep(index, assert);
 	}
 
@@ -302,7 +371,9 @@ internal sealed class SeriesFixture : IDisposable
 		}
 	}
 
-	/// <summary>Throw if any step recorded a failure. Call once at the end of a loop-style test.</summary>
+	/// <summary>
+	/// Throws if any step recorded a failure. Call once at the end of a loop-style test.
+	/// </summary>
 	public void AssertAllStepsPassed()
 	{
 		if (stepFailures.Count > 0)
@@ -311,26 +382,41 @@ internal sealed class SeriesFixture : IDisposable
 		}
 	}
 
-	public void AssertDestAt(int daysOffset, int hour, int minute, TimeValue expected)
-		=> TestHelper.AssertRecordNoTime(expected, GetDestAt(daysOffset, hour, minute), CurrentStepIndex);
+	/// <summary>
+	/// Asserts that the record in <see cref="Dest"/> at the given time has the expected value and
+	/// flags, ignoring time.
+	/// </summary>
+	public void AssertDestAt(string timeStr, TimeValue expected)
+		=> TestHelper.AssertRecordNoTime(expected, GetDestAt(timeStr), CurrentStepIndex);
 
-	public void AssertDestAtWithMinMax(int daysOffset, int hour, int minute, TimeValue expected)
-		=> TestHelper.AssertRecordWithMinMaxNoTime(expected, GetDestAt(daysOffset, hour, minute), CurrentStepIndex);
+	/// <summary>
+	/// Asserts that the record in <see cref="Dest"/> at the given time has the expected value, min
+	/// and max values, and flags, ignoring time.
+	/// </summary>
+	public void AssertDestAtWithMinMax(string timeStr, TimeValue expected)
+		=> TestHelper.AssertRecordWithMinMaxNoTime(expected, GetDestAt(timeStr), CurrentStepIndex);
 
-	public void AssertDestEmptyAt(int daysOffset, int hour, int minute)
+	/// <summary>
+	/// Asserts that the record in <see cref="Dest"/> at the given time is empty.
+	/// </summary>
+	public void AssertDestEmptyAt(string timeStr)
 	{
-		TimeValue actual = GetDestAt(daysOffset, hour, minute);
+		TimeValue actual = GetDestAt(timeStr);
 		Assert.IsTrue(
 			actual.IsEmpty,
-			$"[step {CurrentStepIndex}] expected empty dest at +{daysOffset}d {hour:00}:{minute:00}, got value={actual.Value} flags={actual.Flags}");
+			$"[step {CurrentStepIndex}] expected empty dest at {timeStr}, got value={actual.Value} flags={actual.Flags}");
 	}
 
-	public void AssertDestMissingAt(int daysOffset, int hour, int minute)
+	/// <summary>
+	/// Asserts that the record in <see cref="Dest"/> at the given time has the
+	/// <see cref="TimeValueFlags.Missing"/> flag.
+	/// </summary>
+	public void AssertDestMissingAt(string timeStr)
 	{
-		TimeValue actual = GetDestAt(daysOffset, hour, minute);
+		TimeValue actual = GetDestAt(timeStr);
 		Assert.IsTrue(
 			actual.IsMissing,
-			$"[step {CurrentStepIndex}] expected missing dest at +{daysOffset}d {hour:00}:{minute:00}, got value={actual.Value} flags={actual.Flags}");
+			$"[step {CurrentStepIndex}] expected missing dest at {timeStr}, got value={actual.Value} flags={actual.Flags}");
 	}
 
 	/// <summary>
@@ -342,7 +428,8 @@ internal sealed class SeriesFixture : IDisposable
 	{
 		for (int h = hourStart; h <= hourEndInclusive; h++)
 		{
-			TimeValue v = GetDestAt(daysOffset, h, 0);
+			string timeStr = daysOffset == 0 ? $"{h}:00" : $"{daysOffset}.{h:00}:00";
+			TimeValue v = GetDestAt(timeStr);
 			string label = $"{(daysOffset >= 0 ? "+" : "")}{daysOffset}d {h:00}:00";
 			if (v.IsEmpty)
 			{
