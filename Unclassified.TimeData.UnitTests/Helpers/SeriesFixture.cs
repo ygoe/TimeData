@@ -175,16 +175,16 @@ internal sealed class SeriesFixture : IDisposable
 	/// flags. The time of <paramref name="expected"/> is not compared, but only used to fetch the
 	/// record from <see cref="Dest"/>.
 	/// </summary>
-	public void AssertDestAt(string timeStr, TimeValue expected)
-		=> TestHelper.AssertRecordNoTime(expected, GetDestAt(timeStr), CurrentStepIndex);
+	public void AssertDestAt(string timeStr, double value, TimeValueFlags flags = default)
+		=> TestHelper.AssertRecordNoTime(new TimeValue(value, flags), GetDestAt(timeStr), CurrentStepIndex);
 
 	/// <summary>
 	/// Asserts that the record in <see cref="Dest"/> at the given time has the expected value, min
 	/// and max values, and flags. The time of <paramref name="expected"/> is not compared, but only
 	/// used to fetch the record from <see cref="Dest"/>.
 	/// </summary>
-	public void AssertDestAtWithMinMax(string timeStr, TimeValue expected)
-		=> TestHelper.AssertRecordWithMinMaxNoTime(expected, GetDestAt(timeStr), CurrentStepIndex);
+	public void AssertDestAtWithMinMax(string timeStr, double value, double minValue, double maxValue, TimeValueFlags flags = default)
+		=> TestHelper.AssertRecordWithMinMaxNoTime(new TimeValue(value, minValue, maxValue, flags), GetDestAt(timeStr), CurrentStepIndex);
 
 	/// <summary>
 	/// Asserts that the record in <see cref="Dest"/> at the given time is empty.

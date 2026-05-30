@@ -198,12 +198,12 @@ public class DurationAggregatorShould
 		f.AddSourceRecord("10:30", 5);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
 		// 15 minutes of value=1 between 10:15 and 10:30.
-		f.AssertDestAt("10:00", new TimeValue(15 * 60, TimeValueFlags.Incomplete));
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
 
 		f.AddSourceRecord("-2.04:00", 1);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", new TimeValue(15 * 60, TimeValueFlags.Incomplete));
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]
@@ -229,12 +229,12 @@ public class DurationAggregatorShould
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 		// 5:00 holds the partial duration from 5:15 onward (45 minutes of value=1 until end of
 		// 5:00 interval at 6:00).
-		f.AssertDestAt("5:00", new TimeValue(45 * 60));
+		f.AssertDestAt("5:00", 45 * 60);
 		// 6:00 to 9:00 forward-fill: full 3600s each because the carry-forward value=1 stays in range.
-		f.AssertDestAt("6:00", new TimeValue(60 * 60));
-		f.AssertDestAt("7:00", new TimeValue(60 * 60));
-		f.AssertDestAt("8:00", new TimeValue(60 * 60));
-		f.AssertDestAt("9:00", new TimeValue(60 * 60));
+		f.AssertDestAt("6:00", 60 * 60);
+		f.AssertDestAt("7:00", 60 * 60);
+		f.AssertDestAt("8:00", 60 * 60);
+		f.AssertDestAt("9:00", 60 * 60);
 	}
 
 	[TestMethod]
@@ -248,46 +248,46 @@ public class DurationAggregatorShould
 		f.Step(0, "6:00", 1, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", new TimeValue(0, TimeValueFlags.Incomplete));
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
 		});
 		f.Step(1, "6:06", 1, TimeValueFlags.Missing, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", new TimeValue(6 * 60, TimeValueFlags.Incomplete));
+			f.AssertDestAt("6:00", 6 * 60, TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "6:30", 1, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", new TimeValue(6 * 60, TimeValueFlags.Incomplete));
+			f.AssertDestAt("6:00", 6 * 60, TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "7:30", 1, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", new TimeValue(36 * 60));
-			f.AssertDestAt("7:00", new TimeValue(30 * 60, TimeValueFlags.Incomplete));
+			f.AssertDestAt("6:00", 36 * 60);
+			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "8:00", 1, TimeValueFlags.Missing, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("7:00", new TimeValue(60 * 60));
+			f.AssertDestAt("7:00", 60 * 60);
 			f.AssertDestEmptyAt("8:00");
 		});
 		f.Step(5, "8:15", 1, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", new TimeValue(0, TimeValueFlags.Incomplete));
+			f.AssertDestAt("8:00", 0, TimeValueFlags.Incomplete);
 		});
 		f.Step(6, "8:45", 1, TimeValueFlags.Missing, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", new TimeValue(30 * 60, TimeValueFlags.Incomplete));
+			f.AssertDestAt("8:00", 30 * 60, TimeValueFlags.Incomplete);
 		});
 		f.Step(7, "10:15", 1, _ =>
 		{
 			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", new TimeValue(30 * 60));
+			f.AssertDestAt("8:00", 30 * 60);
 			f.AssertDestEmptyAt("9:00");
-			f.AssertDestAt("10:00", new TimeValue(0, TimeValueFlags.Incomplete));
+			f.AssertDestAt("10:00", 0, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -304,29 +304,29 @@ public class DurationAggregatorShould
 		// NOTE: Flags are not preserved by the DurationAggregator because its result is not the
 		// source values but the source times and the flags only apply to the values and not the
 		// times.
-		f.Step(0, "6:00", 1, _ => f.AssertDestAt("6:00", new TimeValue(0, TimeValueFlags.Incomplete)));
-		f.Step(1, "6:06", 1, TimeValueFlags.Good, _ => f.AssertDestAt("6:00", new TimeValue(6 * 60, TimeValueFlags.Incomplete)));
-		f.Step(2, "6:12", 1, TimeValueFlags.Missing, _ => f.AssertDestAt("6:00", new TimeValue(12 * 60, TimeValueFlags.Incomplete)));
-		f.Step(3, "6:30", 1, TimeValueFlags.Error, _ => f.AssertDestAt("6:00", new TimeValue(12 * 60, TimeValueFlags.Incomplete)));
-		f.Step(4, "6:45", 1, TimeValueFlags.Warning, _ => f.AssertDestAt("6:00", new TimeValue(27 * 60, TimeValueFlags.Incomplete)));
+		f.Step(0, "6:00", 1, _ => f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete));
+		f.Step(1, "6:06", 1, TimeValueFlags.Good, _ => f.AssertDestAt("6:00", 6 * 60, TimeValueFlags.Incomplete));
+		f.Step(2, "6:12", 1, TimeValueFlags.Missing, _ => f.AssertDestAt("6:00", 12 * 60, TimeValueFlags.Incomplete));
+		f.Step(3, "6:30", 1, TimeValueFlags.Error, _ => f.AssertDestAt("6:00", 12 * 60, TimeValueFlags.Incomplete));
+		f.Step(4, "6:45", 1, TimeValueFlags.Warning, _ => f.AssertDestAt("6:00", 27 * 60, TimeValueFlags.Incomplete));
 		f.Step(5, "7:10", 1, _ =>
 		{
-			f.AssertDestAt("6:00", new TimeValue(42 * 60));
-			f.AssertDestAt("7:00", new TimeValue(10 * 60, TimeValueFlags.Incomplete));
+			f.AssertDestAt("6:00", 42 * 60);
+			f.AssertDestAt("7:00", 10 * 60, TimeValueFlags.Incomplete);
 		});
-		f.Step(6, "7:20", 1, TimeValueFlags.Incomplete, _ => f.AssertDestAt("7:00", new TimeValue(20 * 60, TimeValueFlags.Incomplete)));
-		f.Step(7, "7:30", 1, _ => f.AssertDestAt("7:00", new TimeValue(30 * 60, TimeValueFlags.Incomplete)));
+		f.Step(6, "7:20", 1, TimeValueFlags.Incomplete, _ => f.AssertDestAt("7:00", 20 * 60, TimeValueFlags.Incomplete));
+		f.Step(7, "7:30", 1, _ => f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete));
 		f.Step(8, "8:00", 1, _ =>
 		{
-			f.AssertDestAt("7:00", new TimeValue(60 * 60));
-			f.AssertDestAt("8:00", new TimeValue(0, TimeValueFlags.Incomplete));
+			f.AssertDestAt("7:00", 60 * 60);
+			f.AssertDestAt("8:00", 0, TimeValueFlags.Incomplete);
 		});
-		f.Step(9, "8:10", 1, TimeValueFlags.Implausible, _ => f.AssertDestAt("8:00", new TimeValue(10 * 60, TimeValueFlags.Incomplete)));
+		f.Step(9, "8:10", 1, TimeValueFlags.Implausible, _ => f.AssertDestAt("8:00", 10 * 60, TimeValueFlags.Incomplete));
 		f.Step(10, "10:15", 1, _ =>
 		{
-			f.AssertDestAt("8:00", new TimeValue(60 * 60));
-			f.AssertDestAt("9:00", new TimeValue(60 * 60));
-			f.AssertDestAt("10:00", new TimeValue(15 * 60, TimeValueFlags.Incomplete));
+			f.AssertDestAt("8:00", 60 * 60);
+			f.AssertDestAt("9:00", 60 * 60);
+			f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();

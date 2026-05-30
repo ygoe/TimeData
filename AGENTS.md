@@ -78,6 +78,7 @@ When a host application configures downsampling, each resolution level is still 
 
 - The `Calculations/` folder under the library is declared in the csproj but currently empty – reserved for future work.
 - Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments; find other ways to phrase it, e.g. using colon, semicolon or a new sentence and use a regular hyphen for maths or exceptional cases.
+- When editing or creating source code files, always use CR-LF line endings, not LF.
 
 ## Testing conventions
 
