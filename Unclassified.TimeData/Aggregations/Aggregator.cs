@@ -3,6 +3,13 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
+/// <summary>
+/// Base class for aggregators that calculate aggregated values from a source time series and write
+/// them to a destination time series. The base class handles the common logic of managing the
+/// aggregation intervals, tracking the last seen source record time, and responding to new source
+/// records. The implementation of the actual aggregation logic is left to derived classes by
+/// implementing the <see cref="Start"/>, <see cref="Update"/>, and <see cref="Finish"/> methods.
+/// </summary>
 public abstract class Aggregator : IDisposable
 {
 	private readonly Lock locker = new();
@@ -412,20 +419,18 @@ public abstract class Aggregator : IDisposable
 		return record;
 	}
 
-	protected List<TimeValue> GetRecords(int withLatestBeforeInterval, int withFirstAfterInterval)
+	protected List<TimeValue> GetRecords(int withLatestBeforeInterval, bool skipIfRecordAtIntervalStart)
 	{
-		var sourceRecords = source.GetRange(IntervalStart, IntervalEnd.AddTicks(-1));
-		if (withLatestBeforeInterval > 0)
+		List<TimeValue> sourceRecords = [.. source.GetRange(IntervalStart, IntervalEnd.AddTicks(-1))];
+
+		bool hasRecordAtIntervalStart = sourceRecords.Count > 0 && sourceRecords[0].Time == IntervalStartUtc;
+		bool considerEarlierRecords = !(hasRecordAtIntervalStart && skipIfRecordAtIntervalStart);
+		if (considerEarlierRecords && withLatestBeforeInterval > 0)
 		{
 			var earlierRecords = source.GetLatest(IntervalStart.AddTicks(-1), withLatestBeforeInterval);
 			sourceRecords = [.. earlierRecords, .. sourceRecords];
 		}
-		if (withFirstAfterInterval > 0)
-		{
-			var laterRecords = source.GetFirst(IntervalEnd, withFirstAfterInterval);
-			sourceRecords = [.. sourceRecords, .. laterRecords];
-		}
-		return sourceRecords.ToList();
+		return sourceRecords;
 	}
 
 	protected void UpdateMinMax(ref double min, ref double max, TimeValue record)
@@ -438,7 +443,24 @@ public abstract class Aggregator : IDisposable
 		if (recordMax > max) max = recordMax;
 	}
 
-	protected static void UpdateFlags(ref TimeValueFlags flags, TimeValueFlags newFlags)
+	/// <summary>
+	/// Merges a source record's flags into the accumulated interval flags.
+	/// </summary>
+	/// <param name="flags">The accumulated flags.</param>
+	/// <param name="newFlags">The new flags to merge.</param>
+	/// <param name="allRatings">Also consider the ratings <see cref="TimeValueFlags.Good"/>,
+	///   <see cref="TimeValueFlags.Warning"/>, <see cref="TimeValueFlags.Error"/> when updating the
+	///   flags; otherwise, only <see cref="TimeValueFlags.Missing"/> is regarded.</param>
+	/// <remarks>
+	/// <list type="bullet">
+	/// <item>A Missing source record never raises the accumulated rating to Missing, it only sets
+	///   the Incomplete flag instead.</item>
+	/// <item>A higher non-missing rating(Good &lt; Warning &lt; Error) is propagated and raises the
+	///   interval rating.</item>
+	/// <item>Incomplete and Implausible are OR-ed in.</item>
+	/// </list>
+	/// </remarks>
+	protected static void UpdateFlags(ref TimeValueFlags flags, TimeValueFlags newFlags, bool allRatings = true)
 	{
 		var rating = flags & TimeValueFlags.RatingMask;
 		bool implausible = flags.HasFlag(TimeValueFlags.Implausible);
@@ -450,13 +472,14 @@ public abstract class Aggregator : IDisposable
 
 		if (newRating == TimeValueFlags.Missing)
 			incomplete = true;
-		else if (newRating > rating)
+		else if (newRating > rating && allRatings)
 			rating = newRating;
 		else if (rating == TimeValueFlags.Missing)
 		{
 			rating = newRating;
 			incomplete = true;
 		}
+
 		if (newImplausible)
 			implausible = true;
 		if (newIncomplete)

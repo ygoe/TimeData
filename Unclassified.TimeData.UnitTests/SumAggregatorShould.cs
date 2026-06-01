@@ -239,39 +239,49 @@ public class SumAggregatorShould
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		// SumAggregator sums values across an interval (skipping Missing). Flag aggregation follows
-		// rating-propagation rules: higher-severity rating wins, Incomplete sticks until interval
-		// finalizes. Unlike Min/Max/Avg, Sum does NOT forward-fill empty intervals from a previous
-		// value, so a gap with no source records stays empty (see step 10 around dest 9:00).
 		f.Step(0, "6:00", 1, _ =>
-			f.AssertDestAt("6:00", 1, TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("6:00", 1, TimeValueFlags.Incomplete);
+		});
 		f.Step(1, "6:06", 1, TimeValueFlags.Good, _ =>
-			f.AssertDestAt("6:00", 2, TimeValueFlags.Good | TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("6:00", 2, TimeValueFlags.Incomplete);
+		});
 		f.Step(2, "6:12", 1, TimeValueFlags.Missing, _ =>
+		{
 			// Missing-flagged record is not summed, so value stays 2.
-			f.AssertDestAt("6:00", 2, TimeValueFlags.Good | TimeValueFlags.Incomplete));
+			f.AssertDestAt("6:00", 2, TimeValueFlags.Incomplete);
+		});
 		f.Step(3, "6:30", 1, TimeValueFlags.Error, _ =>
-			f.AssertDestAt("6:00", 3, TimeValueFlags.Error | TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("6:00", 3, TimeValueFlags.Incomplete);
+		});
 		f.Step(4, "6:45", 1, TimeValueFlags.Warning, _ =>
-			f.AssertDestAt("6:00", 4, TimeValueFlags.Error | TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("6:00", 4, TimeValueFlags.Incomplete);
+		});
 		f.Step(5, "7:10", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 4, TimeValueFlags.Error | TimeValueFlags.Incomplete);
-			// New interval 7:00 starts with the new record alone; previous interval's Warning flag
-			// belongs only to 6:00.
+			f.AssertDestAt("6:00", 4, TimeValueFlags.Incomplete);
 			f.AssertDestAt("7:00", 1, TimeValueFlags.Incomplete);
 		});
 		f.Step(6, "7:20", 1, TimeValueFlags.Incomplete, _ =>
-			f.AssertDestAt("7:00", 2, TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("7:00", 2, TimeValueFlags.Incomplete);
+		});
 		f.Step(7, "7:30", 1, _ =>
-			f.AssertDestAt("7:00", 3, TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("7:00", 3, TimeValueFlags.Incomplete);
+		});
 		f.Step(8, "8:00", 1, _ =>
 		{
 			f.AssertDestAt("7:00", 3, TimeValueFlags.Incomplete);
 			f.AssertDestAt("8:00", 1, TimeValueFlags.Incomplete);
 		});
 		f.Step(9, "8:10", 1, TimeValueFlags.Implausible, _ =>
-			f.AssertDestAt("8:00", 2, TimeValueFlags.Implausible | TimeValueFlags.Incomplete));
+		{
+			f.AssertDestAt("8:00", 2, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+		});
 		f.Step(10, "10:15", 1, _ =>
 		{
 			f.AssertDestAt("8:00", 2, TimeValueFlags.Implausible);

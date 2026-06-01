@@ -2,6 +2,22 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
+/// <summary>
+/// Implements an aggregator that calculates the sum of values in the source series for each
+/// interval of the destination series.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This aggregator does not consider any records outside the current interval.
+/// </para>
+/// <para>
+/// For intervals without any source records, no record is written to the destination.
+/// If all source records are <see cref="TimeValueFlags.Missing"/>, the resulting record is also
+/// marked as <see cref="TimeValueFlags.Missing"/> to preserve that mark.
+/// Other source flags are handled as described for <see cref="Aggregator.UpdateFlags"/> with
+/// <c>allRatings</c> set to <c>false</c>.
+/// </para>
+/// </remarks>
 public class SumAggregator : Aggregator
 {
 	private class State
@@ -35,7 +51,7 @@ public class SumAggregator : Aggregator
 	{
 		state = new();
 
-		var records = GetRecords(0, 0);
+		var records = GetRecords(0, false);
 		for (int i = 0; i < records.Count; i++)
 		{
 			state.TotalCountInInterval++;
@@ -44,7 +60,7 @@ public class SumAggregator : Aggregator
 			// Missing-rated records have no real value set, don't consider them
 			if (!records[i].IsMissing)
 				AddToState(state, records[i].Value);
-			UpdateFlags(ref state.Flags, records[i].Flags);
+			UpdateFlags(ref state.Flags, records[i].Flags, allRatings: false);
 		}
 		// Deviating from the usual flags aggregation, all missing records in the interval
 		// (or no record but a missing record from before) makes the aggregated record missing as
@@ -74,7 +90,7 @@ public class SumAggregator : Aggregator
 		if (!record.IsMissing)
 			AddToState(state, record.Value);
 
-		UpdateFlags(ref state.Flags, record.Flags);
+		UpdateFlags(ref state.Flags, record.Flags, allRatings: false);
 		if (state.MissingCountInInterval == state.TotalCountInInterval &&
 			state.Flags == TimeValueFlags.Incomplete)
 		{

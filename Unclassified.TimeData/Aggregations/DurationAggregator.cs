@@ -2,6 +2,24 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
+/// <summary>
+/// Implements an aggregator that calculates the duration of values in the source series that lie
+/// within specified value ranges, for each interval of the destination series, represented in
+/// seconds.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This aggregator considers the last record of the previous interval as still valid from the
+/// beginning of the current interval (carry-forward), unless there is a record directly at the
+/// interval start time.
+/// </para>
+/// <para>
+/// If all source records in the interval are <see cref="TimeValueFlags.Missing"/> (and also the
+/// previous interval's last record, if considered), the resulting record is also marked as
+/// <see cref="TimeValueFlags.Missing"/> to preserve that mark.
+/// Other source flags are ignored.
+/// </para>
+/// </remarks>
 public class DurationAggregator : Aggregator
 {
 	private class State
@@ -65,16 +83,8 @@ public class DurationAggregator : Aggregator
 
 		// The last record before the current interval is used to fill the time before the first
 		// record that actually lies inside the interval.
-		var records = GetRecords(1, 0);
-		int startIndex = 0;
-		if (records.Count >= 2 && records[1].Time == IntervalStartUtc)
-		{
-			// The first record is the last from the previous interval. The second is exactly on its
-			// interval start time, so the previous interval has no effect on this one. Skip that
-			// first record completely then.
-			startIndex = 1;
-		}
-		for (int i = startIndex; i < records.Count; i++)
+		var records = GetRecords(1, true);
+		for (int i = 0; i < records.Count; i++)
 		{
 			// Missing-rated records have no real value set, don't consider them
 			if (!records[i].IsMissing)
@@ -84,6 +94,8 @@ public class DurationAggregator : Aggregator
 					AddToState(state, IntervalStartUtc, records[i].Time, records[i + 1].Time, records[i].Value);
 			}
 		}
+
+		// TODO: If a source record has the Missing flag, the destination record should have the Incomplete flag. Apply the same all-missing -> missing logic as in the other aggregators to preserve that mark. Refactor the duplicate code into a base class method after the State class has been refactored.
 
 		// Remember the last seen record (within or before the interval)
 		state.LastRecord = records.Count > 0 ? records[^1] : TimeValue.Empty;

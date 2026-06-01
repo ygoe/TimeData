@@ -2,6 +2,37 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
+/// <summary>
+/// Implements an aggregator that calculates the average value of the source records for each
+/// destination interval, weighted by the time they cover in that interval.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This aggregator considers the last record of the previous interval as still valid from the
+/// beginning of the current interval (carry-forward), unless there is a record directly at the
+/// interval start time.
+/// </para>
+/// <para>
+/// If all source records in the interval are <see cref="TimeValueFlags.Missing"/> (and also the
+/// previous interval's last record, if considered), the resulting record is also marked as
+/// <see cref="TimeValueFlags.Missing"/> to preserve that mark.
+/// Other source flags are handled as described for <see cref="Aggregator.UpdateFlags"/>.
+/// </para>
+/// <para>
+/// The min and max values only consider the records that actually lie within the interval. This can
+/// lead to the average value being outside the min/max range if the last record before the interval
+/// has a value outside the min/max range and there is no record directly at the start of the
+/// interval.
+/// TODO: Change that: the previous record should also affect min/max to be consistent with the min and max aggregators.
+/// TODO: With that, avg/min/max aggregators should be pretty much identical except for the value calculation, so maybe a common base class can be extracted from them to reduce code duplication and make it easier to maintain.
+/// </para>
+/// <para>
+/// Any value that has just been added to the source series will not be reflected in the average
+/// value until the next record is added or the interval is completed, because the covered time span
+/// of the previous last record needs to be closed by the new record to have any weight in the
+/// average.
+/// </para>
+/// </remarks>
 public class AverageAggregator : Aggregator
 {
 	private class State
@@ -22,6 +53,7 @@ public class AverageAggregator : Aggregator
 			Seconds = Seconds,
 			Min = Min,
 			Max = Max,
+			// TODO: Extract the following properties into a base class for the state of all aggregators, because they are needed in all of them and this is a lot of duplicate boilerplate code using them that can also be moved to the base class
 			Flags = Flags,
 			LastRecord = LastRecord,
 			IsComplete = IsComplete,
@@ -43,16 +75,8 @@ public class AverageAggregator : Aggregator
 
 		// The last record before the current interval is used to fill the time before the first
 		// record that actually lies inside the interval.
-		var records = GetRecords(1, 0);
-		int startIndex = 0;
-		if (records.Count >= 2 && records[1].Time == IntervalStartUtc)
-		{
-			// The first record is the last from the previous interval. The second is exactly on its
-			// interval start time, so the previous interval has no effect on this one. Skip that
-			// first record completely then.
-			startIndex = 1;
-		}
-		for (int i = startIndex; i < records.Count; i++)
+		var records = GetRecords(1, true);
+		for (int i = 0; i < records.Count; i++)
 		{
 			if (records[i].Time >= IntervalStartUtc)
 			{
@@ -76,6 +100,7 @@ public class AverageAggregator : Aggregator
 		// Deviating from the usual flags aggregation, all missing records in the interval
 		// (or no record but a missing record from before) makes the aggregated record missing as
 		// well to preserve that mark.
+		// TODO: Testing for the Incomplete flags exactly can't tell apart previous interval's last record of Missing and Unrated. We want this for Missing only.
 		if (state.MissingCountInInterval == state.TotalCountInInterval &&
 			state.Flags == TimeValueFlags.Incomplete)
 		{

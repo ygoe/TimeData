@@ -2,6 +2,23 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
+/// <summary>
+/// Implements an aggregator that calculates the minimum of values in the source series for each
+/// interval of the destination series.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This aggregator considers the last record of the previous interval as still valid from the
+/// beginning of the current interval (carry-forward), unless there is a record directly at the
+/// interval start time.
+/// </para>
+/// <para>
+/// If all source records in the interval are <see cref="TimeValueFlags.Missing"/> (and also the
+/// previous interval's last record, if considered), the resulting record is also marked as
+/// <see cref="TimeValueFlags.Missing"/> to preserve that mark.
+/// Other source flags are handled as described for <see cref="Aggregator.UpdateFlags"/>.
+/// </para>
+/// </remarks>
 public class MinimumAggregator : Aggregator
 {
 	private class State
@@ -37,16 +54,8 @@ public class MinimumAggregator : Aggregator
 
 		// The last record before the current interval is used to fill the time before the first
 		// record that actually lies inside the interval.
-		var records = GetRecords(1, 0);
-		int startIndex = 0;
-		if (records.Count >= 2 && records[1].Time == IntervalStartUtc)
-		{
-			// The first record is the last from the previous interval. The second is exactly on its
-			// interval start time, so the previous interval has no effect on this one. Skip that
-			// first record completely then.
-			startIndex = 1;
-		}
-		for (int i = startIndex; i < records.Count; i++)
+		var records = GetRecords(1, true);
+		for (int i = 0; i < records.Count; i++)
 		{
 			if (records[i].Time >= IntervalStartUtc)
 			{
@@ -65,6 +74,7 @@ public class MinimumAggregator : Aggregator
 		// Deviating from the usual flags aggregation, all missing records in the interval
 		// (or no record but a missing record from before) makes the aggregated record missing as
 		// well to preserve that mark.
+		// TODO: Testing for the Incomplete flags exactly can't tell apart previous interval's last record of Missing and Unrated. We want this for Missing only.
 		if (state.MissingCountInInterval == state.TotalCountInInterval &&
 			state.Flags == TimeValueFlags.Incomplete)
 		{

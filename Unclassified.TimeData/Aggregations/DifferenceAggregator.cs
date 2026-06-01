@@ -2,6 +2,36 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
+/// <summary>
+/// Implements an aggregator that calculates the difference of values between records in the source
+/// series, accumulating the differences over the interval. Its main use is converting a counter to
+/// a consumption.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This aggregator considers the last record of the previous interval only as a baseline to
+/// calculate the difference to the first in-interval record from; its flags are not considered for
+/// the resulting record.
+/// </para>
+/// <para>
+/// If all source records in the interval are <see cref="TimeValueFlags.Missing"/>, the resulting
+/// record is also marked as <see cref="TimeValueFlags.Missing"/> to preserve that mark.
+/// Other source flags are handled as described for <see cref="Aggregator.UpdateFlags"/> with
+/// <c>allRatings</c> set to <c>false</c>.
+/// </para>
+/// <para>
+/// The allowed change rate can be limited by setting <see cref="MaxPositiveChangeRate"/> and
+/// <see cref="MaxNegativeChangeRate"/> to prevent unrealistic differences from being included in
+/// the calculation, which can be caused by reading errors or counter resets. When a change exceeds
+/// the allowed rate, it is ignored and not included in the difference calculation.
+/// </para>
+/// <para>
+/// Any missing-rated records will cause a gap in the difference calculation, so if any reading of
+/// a counter is missing, the difference value will not reflect the true change of the counter
+/// because of the missing value.
+/// TODO: Add an option to totally skip missing records for the calculation and resume with the next valid record and its difference to the last valid record, because the counter keeps counting and doesn't care if we've successfully read all values. Difference timing accuracy is decreased during the missing time which is accepted. No Missing or Incomplete flag shall be set as a consequence of this skipping.
+/// </para>
+/// </remarks>
 public class DifferenceAggregator : Aggregator
 {
 	private class State
@@ -46,7 +76,7 @@ public class DifferenceAggregator : Aggregator
 
 		// The last record before the current interval is used to fill the time before the first
 		// record that actually lies inside the interval.
-		var records = GetRecords(1, 0);
+		var records = GetRecords(1, false);
 		int startIndex = 0;
 		if (records.Count >= 2 && records[1].Time == IntervalStartUtc)
 		{
@@ -69,13 +99,15 @@ public class DifferenceAggregator : Aggregator
 				{
 					AddToState(state, records[i].Time, records[i].Value);
 				}
-				UpdateFlags(ref state.Flags, records[i].Flags);
+				UpdateFlags(ref state.Flags, records[i].Flags, allRatings: false);
 			}
 			state.LastRecord = records[i];
 		}
 		// Deviating from the usual flags aggregation, all missing records in the interval
 		// (or no record but a missing record from before) makes the aggregated record missing as
-		// well to preserve that mark.
+		// well to preserve that mark. Testing equality with Incomplete is fine because when all
+		// source records are missing, there can be no other rating or flag. A previous interval's
+		// last record does not influence the flags of the current interval.
 		if (state.MissingCountInInterval == state.TotalCountInInterval &&
 			state.Flags == TimeValueFlags.Incomplete)
 		{
@@ -118,7 +150,7 @@ public class DifferenceAggregator : Aggregator
 				}
 			}
 
-			UpdateFlags(ref state.Flags, record.Flags);
+			UpdateFlags(ref state.Flags, record.Flags, allRatings: false);
 			if (state.MissingCountInInterval == state.TotalCountInInterval &&
 				state.Flags == TimeValueFlags.Incomplete)
 			{
@@ -180,7 +212,7 @@ public class DifferenceAggregator : Aggregator
 								AddToState(otherState, records[i].Time, records[i].Value);
 							}
 						}
-						UpdateFlags(ref otherState.Flags, records[i].Flags);
+						UpdateFlags(ref otherState.Flags, records[i].Flags, allRatings: false);
 						otherState.LastRecord = records[i];
 					}
 					// TODO: Maybe the missing-entry logic from Start() needs to be added here, too?
