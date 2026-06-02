@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Helpers;
@@ -16,6 +17,7 @@ internal sealed class SeriesFixture : IDisposable
 	private readonly List<string> stepFailures = new();
 	private bool disposed;
 	private bool capturing;
+	private bool stepUsed;
 
 	public TempDirectory TempDir { get; }
 	public DateTime Anchor { get; }
@@ -146,6 +148,7 @@ internal sealed class SeriesFixture : IDisposable
 
 	private void RunStep(int index, Action<SeriesFixture> assert)
 	{
+		stepUsed = true;
 		CurrentStepIndex = index;
 		try
 		{
@@ -166,8 +169,13 @@ internal sealed class SeriesFixture : IDisposable
 	/// </summary>
 	public void AssertAllStepsPassed()
 	{
+		// Clear the flag first so that even if the assertion below fails, Dispose does not also
+		// complain about a missing AssertAllStepsPassed call.
+		stepUsed = false;
 		if (stepFailures.Count > 0)
+		{
 			Assert.Fail($"{stepFailures.Count} step assertion(s) failed:{Environment.NewLine}{string.Join(Environment.NewLine, stepFailures)}");
+		}
 	}
 
 	/// <summary>
@@ -238,5 +246,16 @@ internal sealed class SeriesFixture : IDisposable
 		Dest.Dispose();
 		Source.Dispose();
 		TempDir.Dispose();
+
+		// Guard against the easy-to-make mistake of using Step (or StepNoAdd) without ever calling
+		// AssertAllStepsPassed. Without that final call, any collected step failures are silently
+		// swallowed and the test passes even though assertions failed. Fail loudly instead so the
+		// missing call gets added. Only do this when no exception is already propagating out of the
+		// using block (GetExceptionPointers is non-zero in that case), so a genuine test failure is
+		// never masked by this diagnostic.
+		if (stepUsed && Marshal.GetExceptionPointers() == IntPtr.Zero)
+		{
+			throw new InvalidOperationException("SeriesFixture.Step was used but AssertAllStepsPassed was never called, so any collected step failures would be silently swallowed. Add a call to AssertAllStepsPassed() at the end of the test (inside the 'using' block).");
+		}
 	}
 }
