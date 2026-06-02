@@ -34,24 +34,16 @@ namespace Unclassified.TimeData.Aggregations;
 /// </remarks>
 public class DifferenceAggregator : Aggregator
 {
-	private class State
+	private class State : AggregatorState
 	{
 		public double? Diff;
-		public TimeValueFlags Flags;
-		public TimeValue LastRecord = TimeValue.Empty;
-		public bool IsComplete;
-		public int TotalCountInInterval;
-		public int MissingCountInInterval;
 
-		public State Clone() => new()
+		public State Clone()
 		{
-			Diff = Diff,
-			Flags = Flags,
-			LastRecord = LastRecord,
-			IsComplete = IsComplete,
-			TotalCountInInterval = TotalCountInInterval,
-			MissingCountInInterval = MissingCountInInterval
-		};
+			var clone = new State { Diff = Diff };
+			CopyBaseTo(clone);
+			return clone;
+		}
 	}
 
 	private State state = new();
@@ -88,11 +80,11 @@ public class DifferenceAggregator : Aggregator
 		}
 		for (int i = startIndex; i < records.Count; i++)
 		{
+			// The previous interval's last record (if any) only serves as a baseline and is not
+			// counted or merged into the flags, so only count in-interval records here.
 			if (records[i].Time >= IntervalStartUtc)
 			{
-				state.TotalCountInInterval++;
-				if (records[i].IsMissing)
-					state.MissingCountInInterval++;
+				state.CountRecord(records[i]);
 
 				// Missing-rated records have no real value set, don't consider them
 				if (!records[i].IsMissing)
@@ -108,11 +100,7 @@ public class DifferenceAggregator : Aggregator
 		// well to preserve that mark. Testing equality with Incomplete is fine because when all
 		// source records are missing, there can be no other rating or flag. A previous interval's
 		// last record does not influence the flags of the current interval.
-		if (state.MissingCountInInterval == state.TotalCountInInterval &&
-			state.Flags == TimeValueFlags.Incomplete)
-		{
-			state.Flags = TimeValueFlags.Missing;
-		}
+		state.ApplyAllMissingToMissing();
 
 		// Remember the last seen record (within or before the interval)
 		state.LastRecord = records.Count > 0 ? records[^1] : TimeValue.Empty;
@@ -129,9 +117,7 @@ public class DifferenceAggregator : Aggregator
 
 	protected override void Update(TimeValue record)
 	{
-		state.TotalCountInInterval++;
-		if (record.IsMissing)
-			state.MissingCountInInterval++;
+		state.CountRecord(record);
 
 		// Missing-rated records have no real value set, don't consider them
 		if (!state.LastRecord.IsEmpty)
@@ -151,11 +137,7 @@ public class DifferenceAggregator : Aggregator
 			}
 
 			UpdateFlags(ref state.Flags, record.Flags, allRatings: false);
-			if (state.MissingCountInInterval == state.TotalCountInInterval &&
-				state.Flags == TimeValueFlags.Incomplete)
-			{
-				state.Flags = TimeValueFlags.Missing;
-			}
+			state.ApplyAllMissingToMissing();
 			LastAddRecordTime = record.Time;
 			UpdateLastSourceRecordTime(record);
 			state.LastRecord = record;

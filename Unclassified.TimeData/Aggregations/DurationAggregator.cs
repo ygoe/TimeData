@@ -22,22 +22,21 @@ namespace Unclassified.TimeData.Aggregations;
 /// </remarks>
 public class DurationAggregator : Aggregator
 {
-	private class State
+	private class State : AggregatorState
 	{
 		public double InRangeSeconds;
 		public double Seconds;
-		public TimeValueFlags Flags;
-		public TimeValue LastRecord = TimeValue.Empty;
-		public bool IsComplete;
 
-		public State Clone() => new()
+		public State Clone()
 		{
-			InRangeSeconds = InRangeSeconds,
-			Seconds = Seconds,
-			Flags = Flags,
-			LastRecord = LastRecord,
-			IsComplete = IsComplete
-		};
+			var clone = new State
+			{
+				InRangeSeconds = InRangeSeconds,
+				Seconds = Seconds
+			};
+			CopyBaseTo(clone);
+			return clone;
+		}
 	}
 
 	private readonly (double Min, double Max)[] valueRanges;
@@ -86,6 +85,7 @@ public class DurationAggregator : Aggregator
 		var records = GetRecords(1, true);
 		for (int i = 0; i < records.Count; i++)
 		{
+			state.CountRecord(records[i]);
 			// Missing-rated records have no real value set, don't consider them
 			if (!records[i].IsMissing)
 			{
@@ -94,8 +94,11 @@ public class DurationAggregator : Aggregator
 					AddToState(state, IntervalStartUtc, records[i].Time, records[i + 1].Time, records[i].Value);
 			}
 		}
-
-		// TODO: If a source record has the Missing flag, the destination record should have the Incomplete flag. Apply the same all-missing -> missing logic as in the other aggregators to preserve that mark. Refactor the duplicate code into a base class method after the State class has been refactored.
+		// A missing source value means we don't know the value during that time, so the duration is
+		// incomplete. If every record is missing (and no valid value carries forward), the whole
+		// record is marked missing. Other source flags are ignored, as the result is a time, not a
+		// value.
+		UpdateMissingFlags(state);
 
 		// Remember the last seen record (within or before the interval)
 		state.LastRecord = records.Count > 0 ? records[^1] : TimeValue.Empty;
@@ -111,6 +114,9 @@ public class DurationAggregator : Aggregator
 
 	protected override void Update(TimeValue record)
 	{
+		state.CountRecord(record);
+		state.UncountSupersededCarryForward(IntervalStartUtc, record.Time);
+
 		// Missing-rated records have no real value set, don't consider them
 		if (!state.LastRecord.IsEmpty)
 		{
@@ -124,6 +130,8 @@ public class DurationAggregator : Aggregator
 				AddToState(state, IntervalStartUtc, state.LastRecord.Time, record.Time, state.LastRecord.Value);
 			}
 
+			// See the comment in Start for the missing-flag handling.
+			UpdateMissingFlags(state);
 			LastAddRecordTime = record.Time;
 			UpdateLastSourceRecordTime(record);
 			state.LastRecord = record;
@@ -172,8 +180,12 @@ public class DurationAggregator : Aggregator
 						// The interval doesn't start immediately with its own value, so the
 						// previous interval still affects this
 						var otherState = new State();
+						// The carried-forward previous record affects the interval, count it too.
+						otherState.CountRecord(record);
 						for (int i = 0; i < records.Count; i++)
 						{
+							otherState.CountRecord(records[i]);
+
 							// Cover the time between the interval start and the first interval record
 							if (!record.IsMissing)
 								AddToState(otherState, intervalStartUtc, intervalStartUtc, records[i].Time, record.Value);
@@ -190,6 +202,8 @@ public class DurationAggregator : Aggregator
 								}
 							}
 						}
+						// See the comment in Start for the missing-flag handling.
+						UpdateMissingFlags(otherState);
 						// otherState.LastRecord must not be set because it would be used to fill
 						// the interval with it, but to the wrong (current global) interval end
 						// time. We have already filled the interval so that shouldn't happen
@@ -231,7 +245,8 @@ public class DurationAggregator : Aggregator
 		else
 		{
 			// Incomplete intervals are marked incomplete to not trigger conditions prematurely
-			state.Flags |= TimeValueFlags.Incomplete;
+			if (state.Flags != TimeValueFlags.Missing)
+				state.Flags |= TimeValueFlags.Incomplete;
 
 			// Consider the latest source value time for the seconds really covered in the interval
 			if (!state.LastRecord.IsEmpty &&
@@ -258,17 +273,31 @@ public class DurationAggregator : Aggregator
 			var newRecord = new TimeValue(intervalStartUtc, value, state.Flags);
 			destination.AddOrUpdate(newRecord);
 		}
-		else if (!state.LastRecord.IsEmpty && !state.LastRecord.IsMissing)
+		else if (!state.LastRecord.IsEmpty)
 		{
 			// If no seconds are covered in this interval but we have a last record, determine the
-			// duration of that
+			// duration of that. A missing last record yields zero duration but the record is still
+			// written to preserve the Missing/Incomplete mark.
 			double value = 0;
-			if (IsInRange(state.LastRecord.Value) && state.IsComplete)
+			if (!state.LastRecord.IsMissing && IsInRange(state.LastRecord.Value) && state.IsComplete)
 				value = (intervalEndUtc - intervalStartUtc).TotalSeconds;
 
 			var newRecord = new TimeValue(intervalStartUtc, value, state.Flags);
 			destination.AddOrUpdate(newRecord);
 		}
+	}
+
+	/// <summary>
+	/// Derives the destination flags purely from the missing counts, because the duration
+	/// aggregator aggregates times, not values, and therefore ignores all source flags other than
+	/// <see cref="TimeValueFlags.Missing"/>. Any missing record makes the interval incomplete; an
+	/// interval whose every counted record is missing (with no valid value carried forward) is
+	/// marked missing.
+	/// </summary>
+	private static void UpdateMissingFlags(State state)
+	{
+		state.Flags = state.MissingCountInInterval > 0 ? TimeValueFlags.Incomplete : TimeValueFlags.Unrated;
+		state.ApplyAllMissingToMissing();
 	}
 
 	private void AddToState(State state, DateTime intervalStartUtc, DateTime partBegin, DateTime partEnd, double value)

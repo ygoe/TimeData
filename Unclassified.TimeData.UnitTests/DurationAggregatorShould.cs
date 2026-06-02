@@ -263,14 +263,17 @@ public class DurationAggregatorShould
 		f.Step(3, "7:30", 1, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 36 * 60);
+			// 6:00 contained a missing record (6:06), so it stays Incomplete even when finished
+			f.AssertDestAt("6:00", 36 * 60, TimeValueFlags.Incomplete);
 			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "8:00", 1, TimeValueFlags.Missing, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 60 * 60);
-			f.AssertDestEmptyAt("8:00");
+			// 8:00 has only a missing record, so the whole interval is missing
+			// TODO: But it's not finished yet, so it really should be either Incomplete (like we know it will be incomplete in the end) or Empty (like there's nothing to say right now)
+			f.AssertDestMissingAt("8:00");
 		});
 		f.Step(5, "8:15", 1, _ =>
 		{
@@ -285,8 +288,11 @@ public class DurationAggregatorShould
 		f.Step(7, "10:15", 1, _ =>
 		{
 			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", 30 * 60);
-			f.AssertDestEmptyAt("9:00");
+			// 8:00 contained a missing record (8:45), so it stays Incomplete even when finished
+			f.AssertDestAt("8:00", 30 * 60, TimeValueFlags.Incomplete);
+			// 9:00 only carries the missing 8:45 forward, so the whole interval is missing
+			// TODO: Same as above
+			f.AssertDestMissingAt("9:00");
 			f.AssertDestAt("10:00", 0, TimeValueFlags.Incomplete);
 		});
 
@@ -301,9 +307,11 @@ public class DurationAggregatorShould
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
 
-		// NOTE: Flags are not preserved by the DurationAggregator because its result is not the
-		// source values but the source times and the flags only apply to the values and not the
-		// times.
+		// NOTE: Rating flags (Good/Warning/Error/Implausible) are not preserved by the
+		// DurationAggregator because its result is not the source values but the source times and the
+		// flags only apply to the values, not the times. The only exception is Missing: a missing
+		// source value means the value during that time is unknown, so the interval is marked
+		// Incomplete (or Missing if every record is missing).
 		f.Step(0, "6:00", 1, _ => f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete));
 		f.Step(1, "6:06", 1, TimeValueFlags.Good, _ => f.AssertDestAt("6:00", 6 * 60, TimeValueFlags.Incomplete));
 		f.Step(2, "6:12", 1, TimeValueFlags.Missing, _ => f.AssertDestAt("6:00", 12 * 60, TimeValueFlags.Incomplete));
@@ -311,7 +319,8 @@ public class DurationAggregatorShould
 		f.Step(4, "6:45", 1, TimeValueFlags.Warning, _ => f.AssertDestAt("6:00", 27 * 60, TimeValueFlags.Incomplete));
 		f.Step(5, "7:10", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 42 * 60);
+			// 6:00 contained a missing record (6:12), so it stays Incomplete even when finished
+			f.AssertDestAt("6:00", 42 * 60, TimeValueFlags.Incomplete);
 			f.AssertDestAt("7:00", 10 * 60, TimeValueFlags.Incomplete);
 		});
 		f.Step(6, "7:20", 1, TimeValueFlags.Incomplete, _ => f.AssertDestAt("7:00", 20 * 60, TimeValueFlags.Incomplete));

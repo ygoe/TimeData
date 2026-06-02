@@ -21,24 +21,16 @@ namespace Unclassified.TimeData.Aggregations;
 /// </remarks>
 public class MaximumAggregator : Aggregator
 {
-	private class State
+	private class State : AggregatorState
 	{
 		public double Max = double.NegativeInfinity;
-		public TimeValueFlags Flags;
-		public TimeValue LastRecord = TimeValue.Empty;
-		public bool IsComplete;
-		public int TotalCountInInterval;
-		public int MissingCountInInterval;
 
-		public State Clone() => new()
+		public State Clone()
 		{
-			Max = Max,
-			Flags = Flags,
-			LastRecord = LastRecord,
-			IsComplete = IsComplete,
-			TotalCountInInterval = TotalCountInInterval,
-			MissingCountInInterval = MissingCountInInterval
-		};
+			var clone = new State { Max = Max };
+			CopyBaseTo(clone);
+			return clone;
+		}
 	}
 
 	private State state = new();
@@ -57,12 +49,7 @@ public class MaximumAggregator : Aggregator
 		var records = GetRecords(1, true);
 		for (int i = 0; i < records.Count; i++)
 		{
-			if (records[i].Time >= IntervalStartUtc)
-			{
-				state.TotalCountInInterval++;
-				if (records[i].IsMissing)
-					state.MissingCountInInterval++;
-			}
+			state.CountRecord(records[i]);
 			// Missing-rated records have no real value set, don't consider them
 			if (!records[i].IsMissing)
 			{
@@ -74,12 +61,7 @@ public class MaximumAggregator : Aggregator
 		// Deviating from the usual flags aggregation, all missing records in the interval
 		// (or no record but a missing record from before) makes the aggregated record missing as
 		// well to preserve that mark.
-		// TODO: Testing for the Incomplete flags exactly can't tell apart previous interval's last record of Missing and Unrated. We want this for Missing only.
-		if (state.MissingCountInInterval == state.TotalCountInInterval &&
-			state.Flags == TimeValueFlags.Incomplete)
-		{
-			state.Flags = TimeValueFlags.Missing;
-		}
+		state.ApplyAllMissingToMissing();
 
 		// Remember the last seen record (within or before the interval)
 		state.LastRecord = records.Count > 0 ? records[^1] : TimeValue.Empty;
@@ -96,9 +78,8 @@ public class MaximumAggregator : Aggregator
 
 	protected override void Update(TimeValue record)
 	{
-		state.TotalCountInInterval++;
-		if (record.IsMissing)
-			state.MissingCountInInterval++;
+		state.CountRecord(record);
+		state.UncountSupersededCarryForward(IntervalStartUtc, record.Time);
 
 		// Missing-rated records have no real value set, don't consider them
 		if (!state.LastRecord.IsEmpty)
@@ -115,11 +96,7 @@ public class MaximumAggregator : Aggregator
 			}
 
 			UpdateFlags(ref state.Flags, record.Flags);
-			if (state.MissingCountInInterval == state.TotalCountInInterval &&
-				state.Flags == TimeValueFlags.Incomplete)
-			{
-				state.Flags = TimeValueFlags.Missing;
-			}
+			state.ApplyAllMissingToMissing();
 			LastAddRecordTime = record.Time;
 			UpdateLastSourceRecordTime(record);
 			state.LastRecord = record;
