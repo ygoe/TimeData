@@ -53,7 +53,7 @@ public class MaximumAggregator : Aggregator
 			// Missing-rated records have no real value set, don't consider them
 			if (!records[i].IsMissing)
 			{
-				double value = source.Config.HasMinMaxValues ? records[i].MinValue : records[i].Value;
+				double value = source.Config.HasMinMaxValues ? records[i].MaxValue : records[i].Value;
 				AddToState(state, value);
 			}
 			UpdateFlags(ref state.Flags, records[i].Flags);
