@@ -8,6 +8,298 @@ namespace Unclassified.TimeData.UnitTests;
 public class SumAggregatorShould
 {
 	[TestMethod]
+	public void AggregateUnratedValues()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.CaptureDestEvents();
+
+		f.Step(1, "6:00", 20, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			// Test aggregator's RecordAdded event
+			Assert.AreEqual(f.Dest, f.LastEventSender);
+			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
+		});
+		f.Step(2, "6:30", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			// Test aggregator's RecordAdded event
+			AssertRecordNoTime(new TimeValue(30, TimeValueFlags.Incomplete), f.LastAddedRecord);
+		});
+		f.Step(3, "7:00", 40, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 30);
+			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:30", 30, _ =>
+		{
+			f.AssertDestAt("6:00", 30);   // Unchanged
+			f.AssertDestAt("7:00", 70, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "8:00", 50, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 70);
+			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void AggregateRatedValues()
+	{
+		// Sum ignores rating flags (Good/Warning/Error): the values are still summed, but the
+		// result carries no rating.
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:15", 10, TimeValueFlags.Good, _ =>
+		{
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "6:30", 10, TimeValueFlags.Error, _ =>
+		{
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "6:45", 10, TimeValueFlags.Warning, _ =>
+		{
+			f.AssertDestAt("6:00", 40, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "7:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 40);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void AggregateValuesWithOtherFlags()
+	{
+		// Unlike ratings, Implausible and a source-provided Incomplete flag pass through.
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:15", 10, TimeValueFlags.Implausible, _ =>
+		{
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "6:30", 10, TimeValueFlags.Incomplete, _ =>
+		{
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void AggregateWithMissingRecordInInterval()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		// Values of Missing records are ignored completely
+		f.Step(2, "6:30", 999, TimeValueFlags.Missing, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "6:45", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void MarkIntervalMissingWhenAllRecordsMissing()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 0, TimeValueFlags.Missing, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestMissingAt("6:00");
+		});
+		f.Step(2, "6:30", 0, TimeValueFlags.Missing, _ =>
+		{
+			f.AssertDestMissingAt("6:00");
+		});
+		f.Step(3, "7:00", 10, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestMissingAt("6:00");
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void CarryMissingForwardToFollowingIntervals()
+	{
+		// Sum neither carries forward nor fills: the empty intervals after the missing record stay
+		// empty; only the missing record's own interval is affected.
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:30", 0, TimeValueFlags.Missing, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "9:00", 20, _ =>
+		{
+			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestEmptyAt("7:00");
+			f.AssertDestEmptyAt("8:00");
+			f.AssertDestAt("9:00", 20, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void CarryForwardFromPreviousInterval()
+	{
+		// Sum does not carry forward: each interval sums only its own records.
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:15", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "7:30", 20, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "8:30", 30, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 20);
+			f.AssertDestAt("8:00", 30, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void CarryForwardAcrossSkippedIntervals()
+	{
+		// Skipped intervals are not filled; they stay empty.
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:15", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "9:30", 20, _ =>
+		{
+			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestEmptyAt("7:00");
+			f.AssertDestEmptyAt("8:00");
+			f.AssertDestAt("9:00", 20, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void AggregateOutOfOrderRecordsWithinInterval()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 10, _ =>
+		{
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:40", 40, _ =>
+		{
+			f.AssertDestAt("6:00", 50, TimeValueFlags.Incomplete);
+		});
+		// 6:20 arrives after 6:40 (out of order) but within the same interval: the interval
+		// restarts and the sum is recomputed over all three records.
+		f.Step(3, "6:20", 20, _ =>
+		{
+			f.AssertDestAt("6:00", 70, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void FinishIntervalForcesCompletion()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:15", 10, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+		});
+		aggregator.FinishInterval(f.At("7:00"));
+		f.StepNoAdd(2, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			// 6:00 is finished (Incomplete cleared). Sum does not carry forward, so the new empty
+			// interval 7:00 produces no record.
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestEmptyAt("7:00");
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	// TODO: Remove after reviewing above new tests
+	//[TestMethod]
 	public void Aggregate()
 	{
 		using var f = new SeriesFixture();
@@ -135,7 +427,7 @@ public class SumAggregatorShould
 	}
 
 	[TestMethod]
-	public void UpdatePastIntervals_WhenOutOfOrderEarlierTime()
+	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
 		// Establish state at 10:00 with one record, then add an earlier in-window record at 5:15.
 		// Aggregator rewinds IntervalStart to 5:00. Intermediate intervals 6:00 to 9:00 stay empty
@@ -160,7 +452,8 @@ public class SumAggregatorShould
 		f.AssertDestEmptyAt("9:00");
 	}
 
-	[TestMethod]
+	// TODO: Remove after reviewing above new tests
+	//[TestMethod]
 	public void AggregateWithMissing()
 	{
 		using var f = new SeriesFixture();
@@ -232,7 +525,8 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
-	[TestMethod]
+	// TODO: Remove after reviewing above new tests
+	//[TestMethod]
 	public void AggregateWithRatingsAndFlags()
 	{
 		using var f = new SeriesFixture();
