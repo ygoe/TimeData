@@ -1,7 +1,7 @@
 using Unclassified.TimeData.Storage;
 using Unclassified.TimeData.UnitTests.Helpers;
 
-namespace Unclassified.TimeData.UnitTests;
+namespace Unclassified.TimeData.UnitTests.Storage;
 
 [TestClass]
 public class FlexibleTimeSeriesShould

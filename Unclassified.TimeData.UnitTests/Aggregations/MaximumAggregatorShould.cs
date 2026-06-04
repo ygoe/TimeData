@@ -3,7 +3,7 @@ using Unclassified.TimeData.Storage;
 using Unclassified.TimeData.UnitTests.Helpers;
 using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
-namespace Unclassified.TimeData.UnitTests;
+namespace Unclassified.TimeData.UnitTests.Aggregations;
 
 [TestClass]
 public class MaximumAggregatorShould

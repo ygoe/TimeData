@@ -1,22 +1,12 @@
 using Unclassified.TimeData.Aggregations;
-using Unclassified.TimeData.Storage;
 using Unclassified.TimeData.UnitTests.Helpers;
 using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
-namespace Unclassified.TimeData.UnitTests;
+namespace Unclassified.TimeData.UnitTests.Aggregations;
 
 [TestClass]
 public class DurationAggregatorShould
 {
-	private object? lastEventSender;
-	private TimeValue lastAddedRecord;
-
-	private void OnRecordAdded(object? sender, TimeValue record)
-	{
-		lastEventSender = sender;
-		lastAddedRecord = record;
-	}
-
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{

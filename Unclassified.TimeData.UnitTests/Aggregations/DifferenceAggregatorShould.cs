@@ -2,7 +2,7 @@ using Unclassified.TimeData.Aggregations;
 using Unclassified.TimeData.UnitTests.Helpers;
 using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
-namespace Unclassified.TimeData.UnitTests;
+namespace Unclassified.TimeData.UnitTests.Aggregations;
 
 [TestClass]
 public class DifferenceAggregatorShould

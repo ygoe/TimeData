@@ -3,51 +3,51 @@ using Unclassified.TimeData.Storage;
 using Unclassified.TimeData.UnitTests.Helpers;
 using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
-namespace Unclassified.TimeData.UnitTests;
+namespace Unclassified.TimeData.UnitTests.Aggregations;
 
 [TestClass]
-public class AverageAggregatorShould
+public class MinimumAggregatorShould
 {
-	// TODO: Add a test that aggregates with and without an intermediate level and compare the end result values
-
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 		f.CaptureDestEvents();
 
 		f.Step(1, "6:00", 20, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 20, 20, 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
 			// Test aggregator's RecordAdded event
 			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordWithMinMaxNoTime(new TimeValue(20, 20, 20, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
 		});
+		// The new record's value is only folded into the running minimum when the next record
+		// arrives, so the just-added 10 does not lower the minimum yet.
 		f.Step(2, "6:30", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 20, 10, 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
 			// Test aggregator's RecordAdded event
-			AssertRecordWithMinMaxNoTime(new TimeValue(20, 10, 20, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
 		});
 		f.Step(3, "7:00", 40, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 15, 10, 20);
-			f.AssertDestAtWithMinMax("7:00", 40, 40, 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "7:30", 30, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 15, 10, 20);   // Unchanged
-			f.AssertDestAtWithMinMax("7:00", 40, 30, 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10);   // Unchanged
+			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
 		});
 		f.Step(5, "8:00", 50, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("7:00", 35, 30, 40);
-			f.AssertDestAtWithMinMax("8:00", 50, 50, 50, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30);
+			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -56,36 +56,36 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		// Constant value 10 keeps the average trivial so the test is purely about the rating
+		// Constant value 10 keeps the minimum trivial so the test is purely about the rating
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "6:15", 10, TimeValueFlags.Good, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Good | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Good | TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "6:30", 10, TimeValueFlags.Error, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Error | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Error | TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "6:45", 10, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Error | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Error | TimeValueFlags.Incomplete);
 		});
 		f.Step(5, "7:15", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Error);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Error);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
 		});
 		f.Step(6, "8:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Warning);
-			f.AssertDestAtWithMinMax("8:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning);
+			f.AssertDestAt("8:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -95,25 +95,25 @@ public class AverageAggregatorShould
 	public void AggregateValuesWithOtherFlags()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "6:15", 10, TimeValueFlags.Implausible, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "6:30", 10, TimeValueFlags.Incomplete, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "7:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -123,25 +123,25 @@ public class AverageAggregatorShould
 	public void AggregateWithMissingRecordInInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		// Values of Missing records are ignored completely
 		f.Step(2, "6:30", 999, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "6:45", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "7:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -151,7 +151,7 @@ public class AverageAggregatorShould
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 0, TimeValueFlags.Missing, _ =>
@@ -167,7 +167,7 @@ public class AverageAggregatorShould
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestMissingAt("6:00");
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -177,26 +177,24 @@ public class AverageAggregatorShould
 	public void CarryMissingForwardToFollowingIntervals()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "6:30", 0, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "9:00", 20, _ =>
 		{
 			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
-			// The last record before the empty intervals is missing, so the missing mark is carried
-			// forward into them.
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 			f.AssertDestMissingAt("7:00");
 			f.AssertDestMissingAt("8:00");
-			f.AssertDestAtWithMinMax("9:00", 20, 20, 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("9:00", 20, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -205,28 +203,26 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
-		// Records sit a few minutes into the interval so the previous interval's last value carries
-		// into the next interval (a record exactly at the interval start would suppress that).
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "7:30", 20, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10);
-			// 7:00 holds the carried-forward 10 until 7:30; the just-added 20 has no weight yet.
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10);
+			// 7:00 minimum is the carried-forward 10 (valid until 7:30), below the in-interval 20.
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "8:30", 30, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("7:00", 15, 10, 20);
-			f.AssertDestAtWithMinMax("8:00", 20, 20, 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10);
+			f.AssertDestAt("8:00", 20, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -236,20 +232,20 @@ public class AverageAggregatorShould
 	public void CarryForwardAcrossSkippedIntervals()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "9:30", 20, _ =>
 		{
 			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10);
-			f.AssertDestAtWithMinMax("8:00", 10, 10, 10);
-			f.AssertDestAtWithMinMax("9:00", 10, 10, 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestAt("7:00", 10);
+			f.AssertDestAt("8:00", 10);
+			f.AssertDestAt("9:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -259,20 +255,18 @@ public class AverageAggregatorShould
 	public void CarryForwardPreservesRatingsAndFlags()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 10, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
 		});
 		f.Step(2, "8:30", 20, _ =>
 		{
-			// The carried-forward Warning record propagates its rating into the filled and the
-			// following interval.
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Warning);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Warning);
-			f.AssertDestAtWithMinMax("8:00", 10, 10, 20, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Warning);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning);
+			f.AssertDestAt("8:00", 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -282,22 +276,22 @@ public class AverageAggregatorShould
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		f.Step(1, "6:00", 10, _ =>
+		f.Step(1, "6:00", 40, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 40, TimeValueFlags.Incomplete);
 		});
-		f.Step(2, "6:40", 40, _ =>
+		f.Step(2, "6:40", 30, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 40, TimeValueFlags.Incomplete);
 		});
-		// 6:20 arrives after 6:40 (out of order) but within the same interval: the interval
-		// restarts and recomputes from all three source records.
-		f.Step(3, "6:20", 20, _ =>
+		// 6:20 (value 10) arrives after 6:40 (out of order) but within the same interval: the
+		// interval restarts and the minimum drops to the new lowest value.
+		f.Step(3, "6:20", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 15, 10, 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -307,21 +301,20 @@ public class AverageAggregatorShould
 	public void FinishIntervalForcesCompletion()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 10, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
 		aggregator.FinishInterval(f.At("7:00"));
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 6:00 is now finished (Incomplete cleared); 7:00 opens as the carried-forward value.
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -331,20 +324,20 @@ public class AverageAggregatorShould
 	public void SuppressCarryForwardForRecordAtIntervalStart()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 		});
-		// 7:00 lands exactly on the interval start, so the previous interval's value is NOT carried
-		// forward: 7:00 starts fresh at 20, not the carried 10.
+		// 7:00 lands exactly on the interval start, so 10 is NOT carried forward: 7:00's minimum is
+		// the in-interval 20.
 		f.Step(2, "7:00", 20, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 10, 10, 10);
-			f.AssertDestAtWithMinMax("7:00", 20, 20, 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -353,71 +346,44 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
-		// Minimal scenario: establish state with one in-window record, then add a record from
-		// before the destination's P1D length window and verify nothing changed.
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		f.Step(1, "10:15", 5, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("10:00", 5, 5, 5, TimeValueFlags.Incomplete);
-		});
-		f.Step(2, "-2.04:00", 99, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("10:00", 5, 5, 5, TimeValueFlags.Incomplete);
-		});
+		f.AddSourceRecord("10:15", 5);
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 
-		f.AssertAllStepsPassed();
+		f.AddSourceRecord("-2.04:00", 99);
+
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
-		// Minimal scenario: establish state at 10:15, then add an earlier in-window record at 5:15.
-		// Aggregator must rewind IntervalStart to 5:00 and forward-fill intermediate intervals
-		// with the earlier record's value (Average forward-fills empty intervals from the prior
-		// last value).
+		// Establish state at 10:00 with one record, then add an earlier in-window record at 5:15.
+		// Aggregator rewinds IntervalStart to 5:00 and forward-fills 6:00 to 9:00 with the rewind
+		// record's value (Minimum forward-fills empty intervals).
 		// Record times are deliberately a few minutes into each hour, NOT on the interval
 		// boundary; otherwise the carry-forward of a previous interval's last value into the new
 		// interval would not be exercised.
 		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		f.Step(1, "10:15", 5, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		});
-		f.Step(2, "5:15", 3, _ =>
-		{
-			Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
-			// 5:00 is finalized (no Incomplete) because LastSourceRecordTime stays at 10:15 after the
-			// rewind; the aggregator sees a record after this interval, so it treats 5:00 as closed.
-			f.AssertDestAtWithMinMax("5:00", 3, 3, 3);
-			// 6:00 to 9:00 had no source records and get forward-filled by UpdateFollowingIntervals from
-			// the rewind record's value.
-			f.AssertDestAtWithMinMax("6:00", 3, 3, 3);
-			f.AssertDestAtWithMinMax("7:00", 3, 3, 3);
-			f.AssertDestAtWithMinMax("8:00", 3, 3, 3);
-			f.AssertDestAtWithMinMax("9:00", 3, 3, 3);
-			// 10:00 holds value=3, min=3, max=5. This is the correct (if subtle) semantics, not a bug:
-			//   * The carry-forward value at the start of 10:00 is 3 (the last value seen, from 5:15).
-			//   * The new record (10:15, value 5) just arrived, so the time elapsed since it is zero
-			//     and it has no weight in the time-weighted average yet. Hence value=3, only the
-			//     carry-forward contributes weight so far. The value will settle to the real weighted
-			//     average once the next record arrives and gives the 5 a non-zero weight.
-			//   * min/max consider the carry-forward value 3 from the previous interval as well as the
-			//     in-interval value 5, so min = 3 and max = 5.
-			// TODO: arguably this provisional state should carry the Incomplete flag (or eventually a
-			// dedicated "preliminary" flag) but the current implementation leaves it Unrated. The test
-			// asserts the actual current behavior; a future flag-handling pass may tighten this.
-			f.AssertDestAtWithMinMax("10:00", 3, 3, 5);
-		});
+		f.AddSourceRecord("10:15", 5);
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
 
-		f.AssertAllStepsPassed();
+		f.AddSourceRecord("5:15", 3);
+
+		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
+		f.AssertDestAt("5:00", 3);
+		f.AssertDestAt("6:00", 3);
+		f.AssertDestAt("7:00", 3);
+		f.AssertDestAt("8:00", 3);
+		f.AssertDestAt("9:00", 3);
 	}
 
 	[TestMethod]
@@ -453,7 +419,7 @@ public class AverageAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		foreach (var record in records)
@@ -462,20 +428,20 @@ public class AverageAggregatorShould
 		}
 
 		f.AssertDestEmptyAt("1:00");
-		f.AssertDestAtWithMinMax("2:00", 18, 18, 18);
-		f.AssertDestAtWithMinMax("3:00", 18, 18, 18);
-		f.AssertDestAtWithMinMax("4:00", 18, 18, 18);
-		f.AssertDestAtWithMinMax("5:00", 18, 18, 18);
-		f.AssertDestAtWithMinMax("6:00", 1.9, 1, 2);
-		f.AssertDestAtWithMinMax("7:00", 3.5, 3, 4);
-		f.AssertDestAtWithMinMax("8:00", 8, 5, 10);
-		f.AssertDestAtWithMinMax("9:00", 11.25, 10, 12);
-		f.AssertDestAtWithMinMax("10:00", 14.4, 12, 15);
-		f.AssertDestAtWithMinMax("11:00", 15, 15, 15);
-		f.AssertDestAtWithMinMax("12:00", 15, 15, 15);
-		f.AssertDestAtWithMinMax("13:00", 14, 13, 15);
-		f.AssertDestAtWithMinMax("14:00", 14, 14, 14);
-		f.AssertDestAtWithMinMax("15:00", 14, 14, 16, TimeValueFlags.Incomplete);
+		f.AssertDestAt("2:00", 18);
+		f.AssertDestAt("3:00", 18);
+		f.AssertDestAt("4:00", 18);
+		f.AssertDestAt("5:00", 18);
+		f.AssertDestAt("6:00", 1);
+		f.AssertDestAt("7:00", 3);
+		f.AssertDestAt("8:00", 5);
+		f.AssertDestAt("9:00", 10);
+		f.AssertDestAt("10:00", 12);
+		f.AssertDestAt("11:00", 15);
+		f.AssertDestAt("12:00", 15);
+		f.AssertDestAt("13:00", 13);
+		f.AssertDestAt("14:00", 14);
+		f.AssertDestAt("15:00", 14, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]
@@ -508,8 +474,8 @@ public class AverageAggregatorShould
 		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
 		using var dest2Series = new FixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
 
-		using var aggregator1 = new AverageAggregator(sourceSeries, dest1Series);
-		using var aggregator2 = new AverageAggregator(dest1Series, dest2Series);
+		using var aggregator1 = new MinimumAggregator(sourceSeries, dest1Series);
+		using var aggregator2 = new MinimumAggregator(dest1Series, dest2Series);
 		aggregator1.Initialize();
 		aggregator2.Initialize();
 
@@ -571,8 +537,8 @@ public class AverageAggregatorShould
 		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
 		using var dest2Series = new FixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
 
-		using var aggregator1 = new AverageAggregator(sourceSeries, dest1Series);
-		using var aggregator2 = new AverageAggregator(dest1Series, dest2Series);
+		using var aggregator1 = new MinimumAggregator(sourceSeries, dest1Series);
+		using var aggregator2 = new MinimumAggregator(dest1Series, dest2Series);
 		aggregator1.Initialize();
 		aggregator2.Initialize();
 
