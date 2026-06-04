@@ -196,17 +196,14 @@ public class AggregatorRecalculateShould
 	}
 
 	[TestMethod]
-	[Ignore("Known bug: partial Recalculate does not refill carry-forward intervals skipped between fromTime and the first replayed source record. Remove [Ignore] when fixed.")]
 	public void FillSkippedCarryForwardIntervalsOnPartialRecalculate()
 	{
 		// Live aggregation forward-fills the empty 7:00 and 8:00 intervals with the carried 10 from
 		// the 6:15 record (the skip-fill loop in Aggregator.Add runs because an interval is already
 		// open). A partial recalculation from 8:00 deletes 8:00 and then replays only records at or
-		// after 8:00; the first replayed record (9:30) opens a fresh 9:00 interval with the state
-		// reset, so the skip-fill loop never runs and 8:00 is left empty.
-		//
-		// This test asserts the live-equivalent (filled) result and currently FAILS, documenting the
-		// bug. Remove the [Ignore] attribute once Recalculate refills skipped intervals.
+		// after 8:00. Recalculate seeds the interval state to the interval ending at 8:00, so the
+		// first replayed record (9:30) runs the same skip-fill path and refills 8:00 with the carried
+		// value, matching the live result.
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();

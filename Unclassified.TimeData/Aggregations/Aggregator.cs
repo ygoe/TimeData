@@ -222,6 +222,7 @@ public abstract class Aggregator : IDisposable
 		try
 		{
 			DateTime fromTimeUtc;
+			List<TimeValue> sourceRecords;
 			lock (locker)
 			{
 				destination.AdaptTimeZone(ref fromTime);
@@ -241,11 +242,29 @@ public abstract class Aggregator : IDisposable
 				LastAddRecordTime = default;
 				LastSourceRecordTime = default;
 
+				sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
+				if (sourceRecords.Count > 0)
+				{
+					// Seed the interval state to the interval that ends exactly at fromTime so the
+					// first replayed source record runs the same skip-fill path as live aggregation.
+					// Live aggregation forward-fills empty intervals with the previous interval's last
+					// value, but only while an interval is already open (the skip-fill loop in Add).
+					// After the state reset above, the first replayed record would otherwise open a
+					// fresh interval directly and skip that path, leaving the carry-forward intervals
+					// between fromTime and the first record empty.
+					// Positioning the state on the interval right before fromTime, with
+					// LastSourceRecordTime at fromTime, keeps the seed interval's Finish a no-op (its
+					// guard is LastSourceRecordTime < IntervalEndUtc, and both equal fromTime) so the
+					// preserved earlier records stay untouched, while the first replayed record fills
+					// the skipped carry-forward intervals just like live.
+					SetIntervalFromTime(fromTimeUtc.AddTicks(-1));
+					LastSourceRecordTime = fromTimeUtc;
+				}
+
 				destinationBufferedOverride = true;
 				destination.BufferRecordAddedEvent = true;
 			}
 
-			var sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
 			try
 			{
 				foreach (var record in sourceRecords)
