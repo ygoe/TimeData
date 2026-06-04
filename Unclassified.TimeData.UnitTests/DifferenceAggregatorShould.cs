@@ -20,7 +20,7 @@ public class DifferenceAggregatorShould
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
 			f.AssertDestEmptyAt("6:00");
-			// Test aggregator's RecordAdded event
+			// Test aggregator's RecordAdded event (no event raised yet)
 			Assert.AreEqual(null, f.LastEventSender);
 		});
 		f.Step(2, "6:30", 10, _ =>
@@ -141,6 +141,35 @@ public class DifferenceAggregatorShould
 			// 7:00's baseline (the last record before it, 6:40) is missing, so no difference can be
 			// computed and the interval stays empty.
 			f.AssertDestEmptyAt("7:00");
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void AggregateWithMissingRecordBeforeFirstPair()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 100, _ =>
+		{
+			f.AssertDestEmptyAt("6:00");
+		});
+		// Missing record before the first pair: no difference available
+		f.Step(2, "6:15", 999, TimeValueFlags.Missing, _ =>
+		{
+			f.AssertDestEmptyAt("6:00");
+		});
+		f.Step(3, "6:30", 110, _ =>
+		{
+			f.AssertDestEmptyAt("6:00");
+		});
+		f.Step(4, "6:45", 130, _ =>
+		{
+			// First valid pair: 6:30 to 6:45
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -434,116 +463,6 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
-	// TODO: Remove after reviewing above new tests
-	//[TestMethod]
-	public void Aggregate()
-	{
-		using var f = new SeriesFixture();
-
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
-		aggregator.Initialize();
-		f.CaptureDestEvents();
-
-		f.Step(0, "6:00", 1, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("6:00");
-		});
-		f.Step(1, "6:06", 2, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordNoTime(new TimeValue(1, TimeValueFlags.Incomplete), f.LastAddedRecord);
-			f.AssertDestAt("6:00", 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(2, "7:00", 3, _ =>
-		{
-			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 1);
-			f.AssertDestAt("7:00", 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(3, "7:30", 4, _ =>
-		{
-			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 1);
-			f.AssertDestAt("7:00", 2, TimeValueFlags.Incomplete);
-		});
-		f.Step(4, "8:00", 5, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 1);
-			f.AssertDestAt("7:00", 2);
-			f.AssertDestAt("8:00", 1, TimeValueFlags.Incomplete);
-		});
-		// step 5: no asserts in original test
-		f.Step(5, "8:15", 6, _ => { });
-		f.Step(6, "8:30", 7, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", 3, TimeValueFlags.Incomplete);
-		});
-		f.Step(7, "8:30", 8, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", 4, TimeValueFlags.Incomplete);
-		});
-		f.Step(8, "8:15", 9, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", 4, TimeValueFlags.Incomplete);
-		});
-		f.Step(9, "8:45", 10, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", 6, TimeValueFlags.Incomplete);
-		});
-		f.Step(10, "9:15", 11, _ =>
-		{
-			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
-			f.AssertDestAt("8:00", 6);
-			f.AssertDestAt("9:00", 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(11, "9:30", 12, _ =>
-		{
-			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
-			f.AssertDestAt("9:00", 2, TimeValueFlags.Incomplete);
-		});
-		f.Step(12, "13:30", 13, _ =>
-		{
-			Assert.AreEqual(f.At("13:00"), aggregator.IntervalStart);
-			f.AssertDestAt("9:00", 2);
-			f.AssertDestEmptyAt("10:00");
-			f.AssertDestEmptyAt("11:00");
-			f.AssertDestEmptyAt("12:00");
-			f.AssertDestAt("13:00", 1, TimeValueFlags.Incomplete);
-			f.AssertDestEmptyAt("14:00");
-		});
-		f.Step(13, "14:00", 14, _ =>
-		{
-			Assert.AreEqual(f.At("14:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("12:00");
-			f.AssertDestAt("13:00", 1);
-			f.AssertDestAt("14:00", 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(14, "10:12", 15, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAt("10:00", 3);
-			f.AssertDestEmptyAt("11:00");
-			f.AssertDestEmptyAt("12:00");
-			f.AssertDestAt("13:00", -2);
-		});
-		f.Step(15, "15:45", 16, _ =>
-		{
-			Assert.AreEqual(f.At("15:00"), aggregator.IntervalStart);
-			f.AssertDestAt("13:00", -2);
-			f.AssertDestAt("14:00", 1);
-			f.AssertDestAt("15:00", 2, TimeValueFlags.Incomplete);
-		});
-
-		f.AssertAllStepsPassed();
-	}
-
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -595,90 +514,6 @@ public class DifferenceAggregatorShould
 		// rewind made (5:15, 50) the new "last before 10:00", so 10:00's diff becomes
 		// (10:30 value 105) - 50 = 55, not the original 105 - 100 = 5.
 		f.AssertDestAt("10:00", 55, TimeValueFlags.Incomplete);
-	}
-
-	// TODO: Remove after reviewing above new tests
-	//[TestMethod]
-	public void AggregateWithMissing()
-	{
-		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
-		aggregator.Initialize();
-
-		f.Step(0, "6:00", 1, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("6:00");
-		});
-		f.Step(1, "6:06", 2, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("6:00");
-		});
-		f.Step(2, "6:30", 3, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("6:00");
-		});
-		f.Step(3, "6:45", 3, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
-		});
-		f.Step(4, "7:30", 4, _ =>
-		{
-			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
-			f.AssertDestAt("7:00", 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(5, "8:00", 5, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("7:00", 1);
-			f.AssertDestEmptyAt("8:00");
-		});
-		f.Step(6, "8:15", 6, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("8:00");
-		});
-		f.Step(7, "8:45", 10, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("8:00");
-		});
-		f.Step(8, "10:15", 11, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("8:00");
-			f.AssertDestEmptyAt("9:00");
-			f.AssertDestEmptyAt("10:00");
-		});
-		f.Step(9, "10:20", 11, step =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAt("10:00", 0, TimeValueFlags.Incomplete);
-
-			// Simulate delay and finish current interval as the next one starts
-			aggregator.FinishInterval(f.At("11:00"));
-
-			// TODO: First clean up TimeValueFlags, then aggregator, then this test
-			//f.AssertDestAt("10:00", 0, TimeValueFlags.Incomplete);
-		});
-		f.Step(10, "11:00", 12, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("11:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("11:00");
-		});
-		f.Step(11, "13:00", 13, _ =>
-		{
-			Assert.AreEqual(f.At("13:00"), aggregator.IntervalStart);
-			f.AssertDestEmptyAt("11:00");
-			f.AssertDestEmptyAt("12:00");
-			f.AssertDestEmptyAt("13:00");
-		});
-
-		f.AssertAllStepsPassed();
 	}
 
 	[TestMethod]

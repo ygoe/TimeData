@@ -77,10 +77,15 @@ public class MaximumAggregatorShould
 		{
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Error | TimeValueFlags.Incomplete);
 		});
-		f.Step(5, "7:00", 10, _ =>
+		f.Step(5, "7:15", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Error);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
+		});
+		f.Step(6, "8:00", 10, _ =>
+		{
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning);
+			f.AssertDestAt("8:00", 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();

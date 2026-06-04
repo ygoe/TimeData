@@ -77,10 +77,15 @@ public class AverageAggregatorShould
 		{
 			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Error | TimeValueFlags.Incomplete);
 		});
-		f.Step(5, "7:00", 10, _ =>
+		f.Step(5, "7:15", 10, _ =>
 		{
 			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Error);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
+		});
+		f.Step(6, "8:00", 10, _ =>
+		{
+			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Warning);
+			f.AssertDestAtWithMinMax("8:00", 10, 10, 10, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -345,117 +350,6 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
-	// TODO: Remove after reviewing above new tests
-	//[TestMethod]
-	public void Aggregate()
-	{
-		using var f = new SeriesFixture();
-
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-		f.CaptureDestEvents();
-
-		f.Step(0, "6:00", 1, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 1, TimeValueFlags.Incomplete), f.LastAddedRecord);
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(1, "6:06", 2, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			AssertRecordWithMinMaxNoTime(new TimeValue(1, 1, 2, TimeValueFlags.Incomplete), f.LastAddedRecord);
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 2, TimeValueFlags.Incomplete);
-		});
-		f.Step(2, "7:00", 3, _ =>
-		{
-			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 1.9, 1, 2);
-			f.AssertDestAtWithMinMax("7:00", 3, 3, 3, TimeValueFlags.Incomplete);
-		});
-		f.Step(3, "7:30", 4, _ =>
-		{
-			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 1.9, 1, 2);
-			f.AssertDestAtWithMinMax("7:00", 3, 3, 4, TimeValueFlags.Incomplete);
-		});
-		f.Step(4, "8:00", 5, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 1.9, 1, 2);
-			f.AssertDestAtWithMinMax("7:00", 3.5, 3, 4);
-			f.AssertDestAtWithMinMax("8:00", 5, 5, 5, TimeValueFlags.Incomplete);
-		});
-		// step 5: no asserts in original test, just advance state
-		f.Step(5, "8:15", 6, _ => { });
-		f.Step(6, "8:30", 7, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 5.5, 5, 7, TimeValueFlags.Incomplete);
-		});
-		f.Step(7, "8:30", 8, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 5.5, 5, 8, TimeValueFlags.Incomplete);
-		});
-		f.Step(8, "8:15", 9, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 7, 5, 9, TimeValueFlags.Incomplete);
-		});
-		f.Step(9, "8:45", 10, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 7 + 1.0 / 3, 5, 10, TimeValueFlags.Incomplete);
-		});
-		f.Step(10, "9:15", 11, _ =>
-		{
-			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 8, 5, 10);
-			f.AssertDestAtWithMinMax("9:00", 10, 10, 11, TimeValueFlags.Incomplete);
-		});
-		f.Step(11, "9:30", 12, _ =>
-		{
-			Assert.AreEqual(f.At("9:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("9:00", 10.5, 10, 12, TimeValueFlags.Incomplete);
-		});
-		f.Step(12, "13:30", 13, _ =>
-		{
-			Assert.AreEqual(f.At("13:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("9:00", 11.25, 10, 12);
-			f.AssertDestAtWithMinMax("10:00", 12, 12, 12);
-			f.AssertDestAtWithMinMax("11:00", 12, 12, 12);
-			f.AssertDestAtWithMinMax("12:00", 12, 12, 12);
-			f.AssertDestAtWithMinMax("13:00", 12, 12, 13, TimeValueFlags.Incomplete);
-			f.AssertDestEmptyAt("14:00");
-		});
-		f.Step(13, "14:00", 14, _ =>
-		{
-			Assert.AreEqual(f.At("14:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("12:00", 12, 12, 12);
-			f.AssertDestAtWithMinMax("13:00", 12.5, 12, 13);
-			f.AssertDestAtWithMinMax("14:00", 14, 14, 14, TimeValueFlags.Incomplete);
-		});
-		f.Step(14, "10:12", 15, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("10:00", 14.4, 12, 15);
-			f.AssertDestAtWithMinMax("11:00", 15, 15, 15);
-			f.AssertDestAtWithMinMax("12:00", 15, 15, 15);
-			f.AssertDestAtWithMinMax("13:00", 14, 13, 15);
-		});
-		f.Step(15, "15:45", 16, _ =>
-		{
-			Assert.AreEqual(f.At("15:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("13:00", 14, 13, 15);
-			f.AssertDestAtWithMinMax("14:00", 14, 14, 14);
-			f.AssertDestAtWithMinMax("15:00", 14, 14, 16, TimeValueFlags.Incomplete);
-		});
-
-		f.AssertAllStepsPassed();
-	}
-
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -521,142 +415,6 @@ public class AverageAggregatorShould
 			// dedicated "preliminary" flag) but the current implementation leaves it Unrated. The test
 			// asserts the actual current behavior; a future flag-handling pass may tighten this.
 			f.AssertDestAtWithMinMax("10:00", 3, 3, 5);
-		});
-
-		f.AssertAllStepsPassed();
-	}
-
-	// TODO: Remove after reviewing above new tests
-	//[TestMethod]
-	public void AggregateWithMissing()
-	{
-		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		f.Step(0, "6:00", 1, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(1, "6:06", 2, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(2, "6:30", 3, _ =>
-		{
-			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 3, TimeValueFlags.Incomplete);
-		});
-		f.Step(3, "7:30", 4, _ =>
-		{
-			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 2 + 2.0 / 3, 1, 3, TimeValueFlags.Incomplete);
-			f.AssertDestAtWithMinMax("7:00", 3, 3, 4, TimeValueFlags.Incomplete);
-		});
-		f.Step(4, "8:00", 5, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("7:00", 3.5, 3, 4);
-			f.AssertDestMissingAt("8:00");
-		});
-		f.Step(5, "8:15", 6, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 6, 6, 6, TimeValueFlags.Incomplete);
-		});
-		f.Step(6, "8:45", 7, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 6, 6, 6, TimeValueFlags.Incomplete);
-		});
-		f.Step(7, "10:15", 8, step =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("8:00", 6, 6, 6, TimeValueFlags.Incomplete);
-			f.AssertDestMissingAt("9:00");
-			f.AssertDestAtWithMinMax("10:00", 8, 8, 8, TimeValueFlags.Incomplete);
-
-			// Simulate delay and finish current interval as the next one starts
-			aggregator.FinishInterval(f.At("11:00"));
-
-			f.AssertDestAtWithMinMax("11:00", 8, 8, 8, TimeValueFlags.Incomplete);
-		});
-		f.Step(8, "11:00", 9, TimeValueFlags.Missing, _ =>
-		{
-			Assert.AreEqual(f.At("11:00"), aggregator.IntervalStart);
-			f.AssertDestMissingAt("11:00");
-		});
-		f.Step(9, "13:00", 10, _ =>
-		{
-			Assert.AreEqual(f.At("13:00"), aggregator.IntervalStart);
-			f.AssertDestMissingAt("11:00");
-			f.AssertDestMissingAt("12:00");
-			// NOTE: For an empty interval after a missing record, the empty record would be more
-			// suitable, but that's way harder to generate, so we just keep the missing rating
-			// forever until some value appears again.
-			f.AssertDestAtWithMinMax("13:00", 10, 10, 10, TimeValueFlags.Incomplete);
-		});
-
-		f.AssertAllStepsPassed();
-	}
-
-	// TODO: Remove after reviewing above new tests
-	//[TestMethod]
-	public void AggregateWithRatingsAndFlags()
-	{
-		using var f = new SeriesFixture();
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		f.Step(0, "6:00", 1, _ =>
-		{
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(1, "6:06", 1, TimeValueFlags.Good, _ =>
-		{
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Good | TimeValueFlags.Incomplete);
-		});
-		f.Step(2, "6:12", 1, TimeValueFlags.Missing, _ =>
-		{
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Good | TimeValueFlags.Incomplete);
-		});
-		f.Step(3, "6:30", 1, TimeValueFlags.Error, _ =>
-		{
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete);
-		});
-		f.Step(4, "6:45", 1, TimeValueFlags.Warning, _ =>
-		{
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete);
-		});
-		f.Step(5, "7:10", 1, _ =>
-		{
-			f.AssertDestAtWithMinMax("6:00", 1, 1, 1, TimeValueFlags.Error | TimeValueFlags.Incomplete);
-			f.AssertDestAtWithMinMax("7:00", 1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
-		});
-		f.Step(6, "7:20", 1, TimeValueFlags.Incomplete, _ =>
-		{
-			f.AssertDestAtWithMinMax("7:00", 1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
-		});
-		f.Step(7, "7:30", 1, _ =>
-		{
-			f.AssertDestAtWithMinMax("7:00", 1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
-		});
-		f.Step(8, "8:00", 1, _ =>
-		{
-			f.AssertDestAtWithMinMax("7:00", 1, 1, 1, TimeValueFlags.Warning | TimeValueFlags.Incomplete);
-			f.AssertDestAtWithMinMax("8:00", 1, 1, 1, TimeValueFlags.Incomplete);
-		});
-		f.Step(9, "8:10", 1, TimeValueFlags.Implausible, _ =>
-		{
-			f.AssertDestAtWithMinMax("8:00", 1, 1, 1, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
-		});
-		f.Step(10, "10:15", 1, _ =>
-		{
-			f.AssertDestAtWithMinMax("8:00", 1, 1, 1, TimeValueFlags.Implausible);
-			f.AssertDestAtWithMinMax("9:00", 1, 1, 1, TimeValueFlags.Implausible);
-			f.AssertDestAtWithMinMax("10:00", 1, 1, 1, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
