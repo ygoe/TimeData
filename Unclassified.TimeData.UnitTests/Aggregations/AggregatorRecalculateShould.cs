@@ -26,11 +26,11 @@ public class AggregatorRecalculateShould
 		f.AddSourceRecord("6:45", 20);
 		f.AddSourceRecord("7:30", 30);
 		f.AddSourceRecord("8:00", 40);
-		var before = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var before = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 
-		aggregator.Recalculate(f.At("0:00"));
+		aggregator.Recalculate(f.Anchor);
 
-		var after = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var after = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 		AssertRecordsWithMinMax(before, after);
 	}
 
@@ -49,11 +49,11 @@ public class AggregatorRecalculateShould
 		f.AddSourceRecord("7:15", 20);
 		f.AddSourceRecord("8:15", 30);
 		f.AddSourceRecord("9:15", 40);
-		var before = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var before = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 
 		aggregator.Recalculate(f.At("8:00"));
 
-		var after = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var after = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 		AssertRecordsWithMinMax(before, after);
 	}
 
@@ -98,14 +98,14 @@ public class AggregatorRecalculateShould
 		f.AddSourceRecord("6:15", 10);
 		f.AddSourceRecord("7:15", 20);
 		f.AddSourceRecord("8:15", 30);
-		var correct = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var correct = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 
 		f.Dest.AddOrUpdate(new TimeValue(f.At("6:00"), 111, 111, 111));
 		f.Dest.AddOrUpdate(new TimeValue(f.At("7:00"), 222, 222, 222));
 
-		aggregator.Recalculate(f.At("0:00"));
+		aggregator.Recalculate(f.Anchor);
 
-		var after = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var after = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 		AssertRecordsWithMinMax(correct, after);
 	}
 
@@ -127,7 +127,7 @@ public class AggregatorRecalculateShould
 		// A leftover destination record far ahead of any source data (still inside the P1D window)
 		f.Dest.AddOrUpdate(new TimeValue(f.At("20:00"), 999, 999, 999));
 
-		aggregator.Recalculate(f.At("0:00"));
+		aggregator.Recalculate(f.Anchor);
 
 		// The orphaned record is gone, the backed interval is rebuilt unchanged.
 		f.AssertDestEmptyAt("20:00");
@@ -146,7 +146,7 @@ public class AggregatorRecalculateShould
 		f.AddSourceRecord("6:15", 10);
 		f.AddSourceRecord("7:15", 20);
 
-		aggregator.Recalculate(f.At("0:00"));
+		aggregator.Recalculate(f.Anchor);
 
 		// A new live record arrives after the recalculation.
 		f.AddSourceRecord("8:15", 30);
@@ -173,11 +173,11 @@ public class AggregatorRecalculateShould
 		f.AddSourceRecord("6:15", 10);
 		f.AddSourceRecord("7:15", 20);
 		f.AddSourceRecord("8:15", 30);
-		var before = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var before = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 
 		aggregator.Recalculate(f.At("12:00"));
 
-		var after = f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).ToList();
+		var after = f.Dest.GetRange(f.Anchor, DateTime.MaxValue).ToList();
 		AssertRecordsWithMinMax(before, after);
 	}
 
@@ -192,7 +192,7 @@ public class AggregatorRecalculateShould
 
 		aggregator.Recalculate(f.At("6:00"));
 
-		Assert.IsFalse(f.Dest.GetRange(f.At("0:00"), DateTime.MaxValue).Any(), "destination should stay empty");
+		Assert.IsFalse(f.Dest.GetRange(f.Anchor, DateTime.MaxValue).Any(), "destination should stay empty");
 	}
 
 	[TestMethod]
