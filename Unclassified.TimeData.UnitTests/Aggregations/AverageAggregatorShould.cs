@@ -351,6 +351,74 @@ public class AverageAggregatorShould
 	}
 
 	[TestMethod]
+	public void UncountValidSupersededCarryForwardWhenRecordArrivesAtIntervalStart()
+	{
+		// FinishInterval opens 7:00 preliminarily, carrying the previous interval's last value (10)
+		// before 7:00 has its own record. When the real 7:00 record then arrives exactly at the
+		// interval start, it flows through Update (not Start) and supersedes the carried record, so
+		// UncountSupersededCarryForward walks back the carry-forward that was counted at Start.
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:15", 10, _ =>
+		{
+			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+		});
+		aggregator.FinishInterval(f.At("7:00"));
+		f.StepNoAdd(2, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			// 7:00 opens as the carried-forward value before its own record exists.
+			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "7:00", 20, _ =>
+		{
+			// The record at the interval start supersedes the carried value, so 7:00 now reads 20 and
+			// is not marked Missing. Min stays 10 because min/max track every observed value, including
+			// the carried 10 that was briefly the interval's value before this record arrived.
+			f.AssertDestAtWithMinMax("7:00", 20, 10, 20, TimeValueFlags.Incomplete);
+			Assert.IsFalse(f.GetDestAt("7:00").IsMissing, "7:00 must not be Missing");
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
+	public void UncountMissingSupersededCarryForwardWhenRecordArrivesAtIntervalStart()
+	{
+		// Same supersede path as above, but the carried record is Missing. FinishInterval opens 7:00
+		// carrying the missing value, so ApplyAllMissingToMissing marks 7:00 Missing. When the real
+		// 7:00 record arrives at the interval start, UncountSupersededCarryForward decrements both the
+		// total and the missing count, so the interval is no longer all-missing and the Missing mark
+		// is correctly cleared.
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:30", 0, TimeValueFlags.Missing, _ =>
+		{
+			f.AssertDestMissingAt("6:00");
+		});
+		aggregator.FinishInterval(f.At("7:00"));
+		f.StepNoAdd(2, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			// The carried missing value makes 7:00 missing too.
+			f.AssertDestMissingAt("7:00");
+		});
+		f.Step(3, "7:00", 20, _ =>
+		{
+			// The real record at the interval start supersedes the missing carry-forward, so 7:00 is
+			// no longer all-missing: it reads 20 and is not marked Missing.
+			f.AssertDestAtWithMinMax("7:00", 20, 20, 20, TimeValueFlags.Incomplete);
+			Assert.IsFalse(f.GetDestAt("7:00").IsMissing, "7:00 must not be Missing");
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
 		// Minimal scenario: establish state with one in-window record, then add a record from
