@@ -409,6 +409,41 @@ public class AverageAggregatorShould
 	}
 
 	[TestMethod]
+	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
+	{
+		// A higher-level downsampling aggregator that is connected to the raw-source aggregator
+		// (via RawSourceAggregator) must still write a provisional value for its current
+		// carry-forward-only interval, because the raw source proves data already covers that
+		// interval's time. The "don't write the current interval" suppression only applies when
+		// nothing covers the interval at all (no own record AND no raw-source extension).
+		using var f = new SeriesFixture();   // the higher-level aggregator under test
+		using var g = new SeriesFixture();   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
+		using var rawAggregator = new AverageAggregator(g.Source, g.Dest) { IsRawSourceAggregator = true };
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		rawAggregator.Initialize();
+		aggregator.Initialize();
+		aggregator.RawSourceAggregator = rawAggregator;
+
+		f.Step(1, "6:15", 10, _ =>
+		{
+			f.AssertDestAtWithMinMax("6:00", 10, 10, 10, TimeValueFlags.Incomplete);
+		});
+		// The raw source has meanwhile advanced to 7:30, past the 7:00 interval start and beyond the
+		// higher-level aggregator's own last source record (6:15).
+		g.AddSourceRecord("7:30", 99);
+		aggregator.FinishInterval(f.At("7:00"));
+		f.StepNoAdd(2, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			// Unlike the plain carry-forward case (which would stay empty), the connected raw source
+			// extends coverage into 7:00, so a provisional value (the carried 10) is written.
+			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
 		// Minimal scenario: establish state with one in-window record, then add a record from

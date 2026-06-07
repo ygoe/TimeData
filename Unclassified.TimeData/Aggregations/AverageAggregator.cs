@@ -215,15 +215,6 @@ public class AverageAggregator : Aggregator
 	{
 		state.IsComplete |= state.LastRecord.Time < LastSourceRecordTime || forceComplete;
 
-		if (!state.IsComplete && !state.LastRecord.IsEmpty && state.LastRecord.Time < intervalStartUtc)
-		{
-			// The current interval holds only a carried-forward value from before its own start and
-			// is not yet complete. Don't write a destination record for it until it gets its own data
-			// or is itself finished. (Definitively-complete gap intervals are not affected because
-			// their IsComplete is already true above.)
-			return;
-		}
-
 		if (state.IsComplete)
 		{
 			// Complete the interval here
@@ -253,6 +244,17 @@ public class AverageAggregator : Aggregator
 					state.Sum += state.LastRecord.Value * fillSeconds;
 				}
 			}
+		}
+
+		if (!state.IsComplete && state.Seconds <= 0 &&
+			!state.LastRecord.IsEmpty && state.LastRecord.Time < intervalStartUtc)
+		{
+			// The current interval holds only a carried-forward value from before its own start, is
+			// not yet complete, and nothing covers any of its time (no own record, and no connected
+			// raw-source aggregator extends into it). Don't write a destination record for it until
+			// it gets its own data, a raw source extends into it, or it is itself finished.
+			// (Definitively-complete gap intervals are unaffected because their IsComplete is true.)
+			return;
 		}
 
 		if (state.Seconds > 0)
