@@ -385,4 +385,290 @@ public class MaximumAggregatorShould
 		f.AssertDestAt("6:00", 90);
 		f.AssertDestAt("7:00", 90, TimeValueFlags.Incomplete);
 	}
+
+	[TestMethod]
+	public void IgnoreRecordOlderThanLength()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("10:15", 5);
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+
+		f.AddSourceRecord("-2.04:00", 99);
+
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+	}
+
+	[TestMethod]
+	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
+	{
+		// Establish state at 10:00 with one record, then add an earlier in-window record at 5:15.
+		// Aggregator rewinds IntervalStart to 5:00 and forward-fills 6:00 to 9:00 with the rewind
+		// record's value (Maximum forward-fills empty intervals).
+		// Record times are deliberately a few minutes into each hour, NOT on the interval
+		// boundary; otherwise the carry-forward of a previous interval's last value into the new
+		// interval would not be exercised.
+		using var f = new SeriesFixture();
+		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("10:15", 5);
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+
+		f.AddSourceRecord("5:15", 3);
+
+		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
+		f.AssertDestAt("5:00", 3);
+		f.AssertDestAt("6:00", 3);
+		f.AssertDestAt("7:00", 3);
+		f.AssertDestAt("8:00", 3);
+		f.AssertDestAt("9:00", 3);
+	}
+
+	[TestMethod]
+	public void AggregateExistingData()
+	{
+		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
+		// so a local array beats inlining 18 records twice.
+		using var f = new SeriesFixture();
+		TimeValue[] records =
+		[
+			new TimeValue(f.At("6:00"),     1),
+			new TimeValue(f.At("6:06"),     2),
+			new TimeValue(f.At("7:00"),     3),
+			new TimeValue(f.At("7:30"),     4),
+			new TimeValue(f.At("8:00"),     5),
+			new TimeValue(f.At("8:15"),     6),
+			new TimeValue(f.At("8:30"),     7),
+			new TimeValue(f.At("8:30"),     8),
+			new TimeValue(f.At("8:15"),     9),
+			new TimeValue(f.At("8:45"),    10),
+			new TimeValue(f.At("9:15"),    11),
+			new TimeValue(f.At("9:30"),    12),
+			new TimeValue(f.At("13:30"),   13),
+			new TimeValue(f.At("14:00"),   14),
+			new TimeValue(f.At("10:12"),   15),
+			new TimeValue(f.At("15:45"),   16),
+			new TimeValue(f.At("-2.04:00"), 17),
+			new TimeValue(f.At("2:00"),    18),
+		];
+
+		foreach (var record in records)
+		{
+			f.Source.AddOrUpdate(record);
+		}
+
+		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		foreach (var record in records)
+		{
+			aggregator.Add(record);
+		}
+
+		f.AssertDestEmptyAt("1:00");
+		f.AssertDestAt("2:00", 18);
+		f.AssertDestAt("3:00", 18);
+		f.AssertDestAt("4:00", 18);
+		f.AssertDestAt("5:00", 18);
+		f.AssertDestAt("6:00", 2);
+		f.AssertDestAt("7:00", 4);
+		f.AssertDestAt("8:00", 10);
+		f.AssertDestAt("9:00", 12);
+		f.AssertDestAt("10:00", 15);
+		f.AssertDestAt("11:00", 15);
+		f.AssertDestAt("12:00", 15);
+		f.AssertDestAt("13:00", 15);
+		f.AssertDestAt("14:00", 14);
+		f.AssertDestAt("15:00", 16, TimeValueFlags.Incomplete);
+	}
+
+	[TestMethod]
+	public void AggregateTwoLevels()
+	{
+		using var tempDir = new TempDirectory();
+		var sourceConfig = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P7D")
+		};
+		var dest1Config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("PT1M"),
+			Length = Duration.Parse("P1D"),
+			HasMinMaxValues = true
+		};
+		var dest2Config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("P1D"),
+			HasMinMaxValues = true
+		};
+		var startTime = TestAnchorDate.AddHours(9);
+
+		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
+		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
+		using var dest2Series = new FixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
+
+		using var aggregator1 = new MaximumAggregator(sourceSeries, dest1Series);
+		using var aggregator2 = new MaximumAggregator(dest1Series, dest2Series);
+		aggregator1.Initialize();
+		aggregator2.Initialize();
+
+		for (var time = startTime; time <= startTime.AddHours(40); time += TimeSpan.FromSeconds(15))
+		{
+			double value = Math.Sin(time.TimeOfDay.TotalSeconds / 86400 * (2 * Math.PI)) * 50 + 50;
+			var record = new TimeValue(time, value);
+			sourceSeries.AddOrUpdate(record);
+		}
+
+		var prevRecord = TimeValue.Empty;
+		foreach (var record in dest1Series.GetRange(DateTime.MinValue, DateTime.MaxValue))
+		{
+			if (!prevRecord.IsEmpty)
+			{
+				Assert.AreNotEqual(prevRecord.Value, record.Value);
+				Assert.IsTrue(Math.Abs(record.Value - prevRecord.Value) < 0.25);
+			}
+			prevRecord = record;
+		}
+
+		prevRecord = TimeValue.Empty;
+		foreach (var record in dest2Series.GetRange(DateTime.MinValue, DateTime.MaxValue))
+		{
+			if (!prevRecord.IsEmpty)
+			{
+				Assert.AreNotEqual(prevRecord.Value, record.Value);
+				Assert.IsTrue(Math.Abs(record.Value - prevRecord.Value) < 1.1);
+			}
+			prevRecord = record;
+		}
+	}
+
+	[TestMethod]
+	public void AggregateTwoLevelsWithMissing()
+	{
+		using var tempDir = new TempDirectory();
+		var sourceConfig = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P7D")
+		};
+		var dest1Config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("PT1M"),
+			Length = Duration.Parse("P1D")
+		};
+		var dest2Config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("P1D")
+		};
+		var startTime = TestAnchorDate.AddHours(9);
+
+		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
+		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
+		using var dest2Series = new FixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
+
+		using var aggregator1 = new MaximumAggregator(sourceSeries, dest1Series);
+		using var aggregator2 = new MaximumAggregator(dest1Series, dest2Series);
+		aggregator1.Initialize();
+		aggregator2.Initialize();
+
+		int count = 0;
+		for (var time = startTime; time <= startTime.AddMinutes(60); time += TimeSpan.FromSeconds(30))
+		{
+			count++;
+			TimeValue record = default;
+			if (time.Minute < 16 || time.Minute >= 40)
+			{
+				record = new TimeValue(time, count);
+				sourceSeries.AddOrUpdate(record);
+			}
+			else if (time.Minute == 16 && time.Second == 0)
+			{
+				record = new TimeValue(time, 0, TimeValueFlags.Missing);
+				sourceSeries.AddOrUpdate(record);
+			}
+
+			if (record != default)
+			{
+				var currentDest1Record = dest1Series.GetLatest(time, 1).First();
+				Assert.AreEqual(record.IsMissing, currentDest1Record.IsMissing);
+
+				var currentDest2Record = dest2Series.GetLatest(time, 1).First();
+				if (time.Minute < 16)
+				{
+					Assert.IsFalse(currentDest2Record.IsMissing);
+				}
+				else if (time.Minute < 20)
+				{
+					Assert.IsFalse(currentDest2Record.IsMissing);
+					Assert.IsTrue(currentDest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
+				}
+				else if (time.Minute < 40)
+				{
+					Assert.IsTrue(currentDest2Record.IsMissing);
+				}
+				else
+				{
+					Assert.IsFalse(currentDest2Record.IsMissing);
+				}
+			}
+		}
+
+		// Check destination 1 missing range
+		var dest1Record = dest1Series.Get(startTime.AddMinutes(0));
+		Assert.IsFalse(dest1Record.IsMissing);
+
+		dest1Record = dest1Series.Get(startTime.AddMinutes(15));
+		Assert.IsFalse(dest1Record.IsMissing);
+		Assert.IsFalse(dest1Record.Flags.HasFlag(TimeValueFlags.Incomplete));
+
+		dest1Record = dest1Series.Get(startTime.AddMinutes(16));
+		Assert.IsTrue(dest1Record.IsMissing);
+
+		dest1Record = dest1Series.Get(startTime.AddMinutes(17));
+		Assert.IsTrue(dest1Record.IsMissing);
+
+		dest1Record = dest1Series.Get(startTime.AddMinutes(39));
+		Assert.IsTrue(dest1Record.IsMissing);
+
+		dest1Record = dest1Series.Get(startTime.AddMinutes(40));
+		Assert.IsFalse(dest1Record.IsMissing);
+
+		// Check destination 2 missing range
+		var dest2Record = dest2Series.Get(startTime.AddMinutes(0));
+		Assert.IsFalse(dest2Record.IsMissing);
+
+		dest2Record = dest2Series.Get(startTime.AddMinutes(10));
+		Assert.IsFalse(dest2Record.IsMissing);
+		Assert.IsFalse(dest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
+
+		dest2Record = dest2Series.Get(startTime.AddMinutes(15));
+		Assert.IsFalse(dest2Record.IsMissing);
+		Assert.IsTrue(dest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
+
+		dest2Record = dest2Series.Get(startTime.AddMinutes(20));
+		Assert.IsTrue(dest2Record.IsMissing);
+
+		dest2Record = dest2Series.Get(startTime.AddMinutes(25));
+		Assert.IsTrue(dest2Record.IsMissing);
+
+		dest2Record = dest2Series.Get(startTime.AddMinutes(35));
+		Assert.IsTrue(dest2Record.IsMissing);
+
+		dest2Record = dest2Series.Get(startTime.AddMinutes(40));
+		Assert.IsFalse(dest2Record.IsMissing);
+	}
 }
