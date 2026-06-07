@@ -120,36 +120,28 @@ public class DifferenceAggregator : Aggregator
 		state.CountRecord(record);
 
 		// Missing-rated records have no real value set, don't consider them
-		if (!state.LastRecord.IsEmpty)
+		if (!state.LastRecord.IsMissing)
 		{
-			if (!state.LastRecord.IsMissing)
+			// There is a valid record before this, regard the time span between these last two
+			// records.
+			// Apply the full time span (within the interval) of the previous last record.
+			// The new record has zero time for now, it will be applied with the next record
+			// when its valid time span is known.
+			// Missing-rated records have no real value set, don't consider them
+			if (!record.IsMissing)
 			{
-				// There is a valid record before this, regard the time span between these last two
-				// records.
-				// Apply the full time span (within the interval) of the previous last record.
-				// The new record has zero time for now, it will be applied with the next record
-				// when its valid time span is known.
-				// Missing-rated records have no real value set, don't consider them
-				if (!record.IsMissing)
-				{
-					AddToState(state, record.Time, record.Value);
-				}
+				AddToState(state, record.Time, record.Value);
 			}
-
-			UpdateFlags(ref state.Flags, record.Flags, allRatings: false);
-			state.ApplyAllMissingToMissing();
-			LastAddRecordTime = record.Time;
-			UpdateLastSourceRecordTime(record);
-			state.LastRecord = record;
-
-			//Log($"Update -> GenerateValue");
-			GenerateValue(state.Clone(), IntervalStartUtc, IntervalEndUtc);
 		}
-		else
-		{
-			UpdateLastSourceRecordTime(record);
-			state.LastRecord = record;
-		}
+
+		UpdateFlags(ref state.Flags, record.Flags, allRatings: false);
+		state.ApplyAllMissingToMissing();
+		LastAddRecordTime = record.Time;
+		UpdateLastSourceRecordTime(record);
+		state.LastRecord = record;
+
+		//Log($"Update -> GenerateValue");
+		GenerateValue(state.Clone(), IntervalStartUtc, IntervalEndUtc);
 
 		UpdateFollowingIntervals(record);
 	}
