@@ -504,9 +504,13 @@ public abstract class Aggregator : IDisposable
 		bool newIncomplete = newFlags.HasFlag(TimeValueFlags.Incomplete);
 
 		if (newRating == TimeValueFlags.Missing)
+		{
 			incomplete = true;
+		}
 		else if (newRating > rating && allRatings)
+		{
 			rating = newRating;
+		}
 		else if (rating == TimeValueFlags.Missing)
 		{
 			rating = newRating;
