@@ -292,8 +292,7 @@ public class DurationAggregatorShould
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			// 6:00 is finished: the in-range value 1 spans 6:15 to 7:00 (45 minutes).
 			f.AssertDestAt("6:00", 45 * 60);
-			// 7:00 opens with no in-range duration accrued yet (only materializes once completed).
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestEmptyAt("7:00");
 		});
 
 		f.AssertAllStepsPassed();

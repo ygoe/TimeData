@@ -362,6 +362,20 @@ public abstract class Aggregator : IDisposable
 						Start(record);
 					}
 				}
+				else if (record.Time == IntervalStartUtc && record.Time > LastAddRecordTime)
+				{
+					// A record arrives exactly at the interval start while the interval so far holds
+					// only a carried-forward value from before it (LastAddRecordTime is before the
+					// interval start). It supersedes the carry-forward entirely, so restart the interval
+					// cleanly: Start re-reads the source and skips the carry-forward, discarding the
+					// carried value's effect on the value, min/max, counts and flags.
+					if (!record.IsEmpty)
+					{
+						Log($"Add (interval start supersede): {record} -> Start");
+						Start(record);
+					}
+					// Ignore deletions, they would delete something that wasn't even there
+				}
 				else if (record.Time > LastAddRecordTime)
 				{
 					// Update state with new latest record within the current interval (most common case)

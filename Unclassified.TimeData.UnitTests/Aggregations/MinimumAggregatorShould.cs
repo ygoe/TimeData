@@ -313,8 +313,9 @@ public class MinimumAggregatorShould
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			// 6:00 is finished (Incomplete cleared)
 			f.AssertDestAt("6:00", 10);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestEmptyAt("7:00");
 		});
 
 		f.AssertAllStepsPassed();

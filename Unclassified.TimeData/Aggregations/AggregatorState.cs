@@ -49,31 +49,6 @@ public abstract class AggregatorState
 	}
 
 	/// <summary>
-	/// Removes a carried-forward previous record from the counts when a new record arrives exactly
-	/// at the interval start and thus supersedes it. The carried record then covers no time in the
-	/// interval, so it must no longer block <see cref="ApplyAllMissingToMissing"/>. This happens
-	/// when an interval was preliminarily filled (e.g. via <see cref="Aggregator.FinishInterval"/>)
-	/// before its own first record arrived.
-	/// </summary>
-	/// <param name="intervalStartUtc">The start time of the current interval, in UTC.</param>
-	/// <param name="newRecordTime">The time of the arriving record, in UTC.</param>
-	/// <remarks>
-	/// Must be called while <see cref="LastRecord"/> still refers to the carried record,
-	/// i.e. before it is replaced with the arriving record.
-	/// </remarks>
-	public void UncountSupersededCarryForward(DateTime intervalStartUtc, DateTime newRecordTime)
-	{
-		if (newRecordTime == intervalStartUtc &&
-			!LastRecord.IsEmpty &&
-			LastRecord.Time < intervalStartUtc)
-		{
-			TotalCountInInterval--;
-			if (LastRecord.IsMissing)
-				MissingCountInInterval--;
-		}
-	}
-
-	/// <summary>
 	/// If every counted record in the interval is missing (and no real rating is present) and no
 	/// valid value carries forward from a previous interval, i.e. there is no valid source value
 	/// covering any part of the interval, then marks the whole aggregated record as

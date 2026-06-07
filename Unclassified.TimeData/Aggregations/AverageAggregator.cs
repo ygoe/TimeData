@@ -99,7 +99,6 @@ public class AverageAggregator : Aggregator
 	protected override void Update(TimeValue record)
 	{
 		state.CountRecord(record);
-		state.UncountSupersededCarryForward(IntervalStartUtc, record.Time);
 
 		// Missing-rated records have no real value set, don't consider them
 		if (!state.LastRecord.IsEmpty)
@@ -215,6 +214,15 @@ public class AverageAggregator : Aggregator
 	private void GenerateValue(State state, DateTime intervalStartUtc, DateTime intervalEndUtc, bool forceComplete = false)
 	{
 		state.IsComplete |= state.LastRecord.Time < LastSourceRecordTime || forceComplete;
+
+		if (!state.IsComplete && !state.LastRecord.IsEmpty && state.LastRecord.Time < intervalStartUtc)
+		{
+			// The current interval holds only a carried-forward value from before its own start and
+			// is not yet complete. Don't write a destination record for it until it gets its own data
+			// or is itself finished. (Definitively-complete gap intervals are not affected because
+			// their IsComplete is already true above.)
+			return;
+		}
 
 		if (state.IsComplete)
 		{

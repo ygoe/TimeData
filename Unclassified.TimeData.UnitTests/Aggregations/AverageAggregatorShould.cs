@@ -319,9 +319,9 @@ public class AverageAggregatorShould
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 6:00 is now finished (Incomplete cleared); 7:00 opens as the carried-forward value.
+			// 6:00 is now finished (Incomplete cleared)
 			f.AssertDestAtWithMinMax("6:00", 10, 10, 10);
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestEmptyAt("7:00");
 		});
 
 		f.AssertAllStepsPassed();
@@ -351,12 +351,13 @@ public class AverageAggregatorShould
 	}
 
 	[TestMethod]
-	public void UncountValidSupersededCarryForwardWhenRecordArrivesAtIntervalStart()
+	public void ResetIntervalWhenRecordArrivesAtIntervalStartAfterFinishInterval()
 	{
-		// FinishInterval opens 7:00 preliminarily, carrying the previous interval's last value (10)
-		// before 7:00 has its own record. When the real 7:00 record then arrives exactly at the
-		// interval start, it flows through Update (not Start) and supersedes the carried record, so
-		// UncountSupersededCarryForward walks back the carry-forward that was counted at Start.
+		// FinishInterval advances the current interval to 7:00 but writes no record for it (the carry-
+		// forward value alone must not produce a record). When 7:00's own first record then arrives
+		// exactly at the interval start, it supersedes the carry-forward completely: the interval is
+		// restarted from scratch, so value AND min/max reflect only the new record, with no trace of
+		// the earlier value 10.
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -369,29 +370,22 @@ public class AverageAggregatorShould
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 7:00 opens as the carried-forward value before its own record exists.
-			f.AssertDestAtWithMinMax("7:00", 10, 10, 10, TimeValueFlags.Incomplete);
+			f.AssertDestEmptyAt("7:00");
 		});
 		f.Step(3, "7:00", 20, _ =>
 		{
-			// The record at the interval start supersedes the carried value, so 7:00 now reads 20 and
-			// is not marked Missing. Min stays 10 because min/max track every observed value, including
-			// the carried 10 that was briefly the interval's value before this record arrived.
-			f.AssertDestAtWithMinMax("7:00", 20, 10, 20, TimeValueFlags.Incomplete);
-			Assert.IsFalse(f.GetDestAt("7:00").IsMissing, "7:00 must not be Missing");
+			f.AssertDestAtWithMinMax("7:00", 20, 20, 20, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
 	}
 
 	[TestMethod]
-	public void UncountMissingSupersededCarryForwardWhenRecordArrivesAtIntervalStart()
+	public void ResetMissingCarryForwardWhenRecordArrivesAtIntervalStartAfterFinishInterval()
 	{
-		// Same supersede path as above, but the carried record is Missing. FinishInterval opens 7:00
-		// carrying the missing value, so ApplyAllMissingToMissing marks 7:00 Missing. When the real
-		// 7:00 record arrives at the interval start, UncountSupersededCarryForward decrements both the
-		// total and the missing count, so the interval is no longer all-missing and the Missing mark
-		// is correctly cleared.
+		// Same as above, but the value carried into 7:00 is Missing. FinishInterval still writes no
+		// record for the current interval. When the real 7:00 record arrives at the interval start, it
+		// supersedes the missing carry-forward, so 7:00 is a clean 20 and is not marked Missing.
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -404,15 +398,11 @@ public class AverageAggregatorShould
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// The carried missing value makes 7:00 missing too.
-			f.AssertDestMissingAt("7:00");
+			f.AssertDestEmptyAt("7:00");
 		});
 		f.Step(3, "7:00", 20, _ =>
 		{
-			// The real record at the interval start supersedes the missing carry-forward, so 7:00 is
-			// no longer all-missing: it reads 20 and is not marked Missing.
 			f.AssertDestAtWithMinMax("7:00", 20, 20, 20, TimeValueFlags.Incomplete);
-			Assert.IsFalse(f.GetDestAt("7:00").IsMissing, "7:00 must not be Missing");
 		});
 
 		f.AssertAllStepsPassed();
