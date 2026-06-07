@@ -364,6 +364,45 @@ public class DurationAggregatorShould
 	}
 
 	[TestMethod]
+	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
+	{
+		// A higher-level downsampling aggregator that is connected to the raw-source aggregator
+		// (via RawSourceAggregator) must still write a provisional value for its current
+		// carry-forward-only interval, because the raw source proves data already covers that
+		// interval's time. The "don't write the current interval" suppression only applies when
+		// nothing covers the interval at all (no own record AND no raw-source extension).
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // the higher-level aggregator under test
+		using var g = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
+		using var rawAggregator = new DurationAggregator(g.Source, g.Dest, [(1, 1)]) { IsRawSourceAggregator = true };
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		rawAggregator.Initialize();
+		aggregator.Initialize();
+		aggregator.RawSourceAggregator = rawAggregator;
+
+		f.Step(1, "6:15", 1, _ =>
+		{
+			// A single record alone has no elapsed span yet, so the duration is 0 (Incomplete).
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+		});
+		// The raw source has meanwhile advanced to 7:30, past the 7:00 interval start and beyond the
+		// higher-level aggregator's own last source record (6:15).
+		g.AddSourceRecord("7:30", 1);
+		aggregator.FinishInterval(f.At("7:00"));
+		f.StepNoAdd(2, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			// Unlike the plain carry-forward case (which would stay empty), the connected raw source
+			// extends coverage into 7:00, so a provisional value is written. The in-range value 1
+			// carried from the last source record (6:15) accrues until the raw source's latest time
+			// (7:30): 75 minutes. (The span is measured from the carry-forward record's time, so it
+			// reaches across the 7:00 interval boundary.) The interval is still Incomplete.
+			f.AssertDestAt("7:00", 75 * 60, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
@@ -413,5 +452,80 @@ public class DurationAggregatorShould
 		f.AssertDestAt("7:00", 60 * 60);
 		f.AssertDestAt("8:00", 60 * 60);
 		f.AssertDestAt("9:00", 60 * 60);
+	}
+
+	[TestMethod]
+	public void ConsiderValueRangesEqualWhenIdentical()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+
+		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 1)]));
+	}
+
+	[TestMethod]
+	public void ConsiderValueRangesEqualRegardlessOfOrder()
+	{
+		// NormalizeValueRanges sorts by Min before comparing, so the same ranges in a different
+		// order are considered equal.
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(5, 7), (1, 3)]);
+
+		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 3), (5, 7)]));
+	}
+
+	[TestMethod]
+	public void ConsiderOverlappingValueRangesEqualToTheirMergedForm()
+	{
+		// NormalizeValueRanges merges overlapping ranges, so the aggregator's two overlapping
+		// ranges normalize to the single covering range it is compared against. This works in both
+		// directions (own ranges and the other ranges are both normalized).
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (3, 8)]);
+
+		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 8)]));
+
+		using var aggregator2 = new DurationAggregator(f.Source, f.Dest, [(1, 8)]);
+		Assert.IsTrue(aggregator2.AreValueRangesEqual([(1, 5), (3, 8)]));
+	}
+
+	[TestMethod]
+	public void ConsiderAdjacentValueRangesEqualToTheirMergedForm()
+	{
+		// Touching ranges (the next Min equals the previous Max) are merged because the
+		// non-overlap condition is strictly greater-than.
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (5, 10)]);
+
+		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 10)]));
+	}
+
+	[TestMethod]
+	public void ConsiderValueRangesUnequalWhenBoundariesDiffer()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5)]);
+
+		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 6)]));
+	}
+
+	[TestMethod]
+	public void ConsiderValueRangesUnequalWhenSeparatedByGap()
+	{
+		// A gap between the ranges (the next Min is strictly greater than the previous Max) keeps
+		// them separate, so they do not merge into the single covering range.
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (6, 10)]);
+
+		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 10)]));
+	}
+
+	[TestMethod]
+	public void ConsiderValueRangesUnequalWhenCountDiffers()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (7, 10)]);
+
+		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 5)]));
 	}
 }

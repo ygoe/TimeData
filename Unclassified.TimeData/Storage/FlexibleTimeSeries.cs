@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -948,6 +949,7 @@ public class FlexibleTimeSeries : TimeSeries
 	#endregion Data access
 }
 
+[ExcludeFromCodeCoverage]
 public ref struct FlexibleTimeSeriesLock : IDisposable
 {
 	private readonly object locker;
