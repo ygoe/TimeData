@@ -2,6 +2,9 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData;
 
+/// <summary>
+/// Flags that can be set on a <see cref="TimeValue"/>.
+/// </summary>
 [Flags]
 public enum TimeValueFlags : byte
 {
@@ -57,7 +60,7 @@ public enum TimeValueFlags : byte
 	/// The aggregated value is preliminary because the aggregation interval is not finished yet.
 	/// </summary>
 	Preliminary = 0b10_0000,
-	// TODO: Split out Preliminary from Incomplete
+	// TODO: Rename to Provisional; Split out flag from Incomplete
 
 	/// <summary>
 	/// The time in this record is in a local time zone. This flag should never be saved to the

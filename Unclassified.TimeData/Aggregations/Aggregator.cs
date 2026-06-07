@@ -14,18 +14,48 @@ public abstract class Aggregator : IDisposable
 {
 	private readonly Lock locker = new();
 
+	/// <summary>
+	/// The source time series the aggregated values are calculated from.
+	/// </summary>
 	protected readonly TimeSeries source;
+
+	/// <summary>
+	/// The destination time series the aggregated values are written to.
+	/// </summary>
 	protected readonly FixedTimeSeries destination;
+
+	/// <summary>
+	/// Indicates whether <see cref="Initialize"/> has completed. Set to <see langword="true"/> at
+	/// the end of <see cref="Initialize"/>.
+	/// </summary>
 	protected bool isInitialized;
 
 	private bool destinationBufferedOverride;
 
+	/// <summary>
+	/// Initializes a new instance of the <see cref="Aggregator"/> class.
+	/// </summary>
+	/// <param name="source">The source time series the aggregated values are calculated from.</param>
+	/// <param name="destination">The destination time series the aggregated values are written
+	///   to.</param>
 	protected Aggregator(TimeSeries source, FixedTimeSeries destination)
 	{
 		this.source = source;
 		this.destination = destination;
 	}
 
+	/// <summary>
+	/// Initializes the aggregator and subscribes to the source series events to process new records
+	/// as they arrive. This must be called once before the aggregator goes live.
+	/// </summary>
+	/// <remarks>
+	/// If the destination series is empty, all currently available source data (as far back as the
+	/// destination's configured length) is replayed into the aggregation to back-fill an
+	/// aggregation created after source data already exists. If the destination is not empty, the
+	/// interval state is re-seeded from the last source record so that a still-open interval
+	/// continues seamlessly after an application restart. Destination records that are no longer
+	/// backed by any source data are trimmed.
+	/// </remarks>
 	public void Initialize()
 	{
 		bool destIsEmpty = !destination.GetLatest(DateTime.MaxValue, 1).Any();
@@ -63,6 +93,9 @@ public abstract class Aggregator : IDisposable
 		isInitialized = true;
 	}
 
+	/// <summary>
+	/// Unsubscribes from the source series events and releases the resources used by the aggregator.
+	/// </summary>
 	public void Dispose()
 	{
 		source.RecordAdded -= OnSourceRecordAdded;
@@ -92,10 +125,26 @@ public abstract class Aggregator : IDisposable
 		Add(record);
 	}
 
+	/// <summary>
+	/// Gets or sets the raw-source aggregator this aggregator is connected to, if any. A
+	/// higher-level downsampling aggregator uses the connected raw-source aggregator's
+	/// <see cref="LastSourceRecordTime"/> to detect that data already covers its current interval,
+	/// allowing it to write a provisional value for a carry-forward-only interval instead of
+	/// leaving it empty.
+	/// </summary>
 	public Aggregator? RawSourceAggregator { get; set; }
 
+	/// <summary>
+	/// Gets or sets a value indicating whether this aggregator is the raw-source aggregator, i.e.
+	/// the one aggregating directly from the raw source series. Such an aggregator is used as the
+	/// <see cref="RawSourceAggregator"/> of higher-level downsampling aggregators.
+	/// </summary>
 	public bool IsRawSourceAggregator { get; set; }
 
+	/// <summary>
+	/// Writes a diagnostic log message. Only compiled into DEBUG builds.
+	/// </summary>
+	/// <param name="message">The message to log.</param>
 	[Conditional("DEBUG")]
 	protected void Log(string message)
 	{
@@ -427,6 +476,21 @@ public abstract class Aggregator : IDisposable
 		destination.AdaptTimeZone(ref intervalEndUtc, useUniversalTime: true);
 	}
 
+	/// <summary>
+	/// Updates <see cref="LastSourceRecordTime"/> from a record and handles the deletion of the
+	/// last source record. Derived aggregators must call this for every record they process so the
+	/// tracked last source record time stays current.
+	/// </summary>
+	/// <param name="record">The record that was added or deleted. Pass <see cref="TimeValue.Empty"/>
+	///   to look up the current last source record (also used during initialization).</param>
+	/// <returns>The passed <paramref name="record"/>, or, if the last record was deleted (or an
+	///   empty record was passed), the new last record found in the source series.</returns>
+	/// <remarks>
+	/// A non-empty record later than the current last record advances
+	/// <see cref="LastSourceRecordTime"/>. An empty record at the current last record time means
+	/// the last record was deleted: the new last record is looked up in the source series and any
+	/// now orphaned destination records beyond it are deleted.
+	/// </remarks>
 	protected TimeValue UpdateLastSourceRecordTime(TimeValue record)
 	{
 		if (!record.IsEmpty && record.Time > LastSourceRecordTime)
@@ -452,6 +516,18 @@ public abstract class Aggregator : IDisposable
 		return record;
 	}
 
+	/// <summary>
+	/// Gets the source records of the current interval, optionally prepended with the latest
+	/// records from before the interval start to carry a value forward into the interval.
+	/// </summary>
+	/// <param name="withLatestBeforeInterval">The number of records right before the interval start
+	///   to prepend, used to carry forward the value that was valid at the interval start. Pass 0
+	///   to not include any earlier records.</param>
+	/// <param name="skipIfRecordAtIntervalStart">If <see langword="true"/>, the earlier records are
+	///   not prepended when a source record already exists exactly at the interval start, because
+	///   the interval start is then already covered by its own record.</param>
+	/// <returns>The source records within the current interval, in ascending time order, optionally
+	///   prepended with the carried-forward earlier records.</returns>
 	protected List<TimeValue> GetRecords(int withLatestBeforeInterval, bool skipIfRecordAtIntervalStart)
 	{
 		List<TimeValue> sourceRecords = [.. source.GetRange(IntervalStart, IntervalEnd.AddTicks(-1))];
@@ -466,6 +542,14 @@ public abstract class Aggregator : IDisposable
 		return sourceRecords;
 	}
 
+	/// <summary>
+	/// Expands the accumulated minimum and maximum values to include a source record's value range.
+	/// </summary>
+	/// <param name="min">The accumulated minimum, lowered if the record is smaller.</param>
+	/// <param name="max">The accumulated maximum, raised if the record is larger.</param>
+	/// <param name="record">The source record to include. Missing records are ignored. If the
+	///   source series carries min/max values, the record's own min/max are used; otherwise its
+	///   single value.</param>
 	protected void UpdateMinMax(ref double min, ref double max, TimeValue record)
 	{
 		if (record.IsMissing)

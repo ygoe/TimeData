@@ -1,5 +1,9 @@
 ﻿namespace Unclassified.TimeData.Storage;
 
+/// <summary>
+/// A time series that stores records of type <see cref="TimeValue"/> in files and provides read and
+/// write access to them.
+/// </summary>
 public abstract class TimeSeries : IDisposable
 {
 	#region Constructors

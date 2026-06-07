@@ -6,7 +6,9 @@ public class TimeValueShould
 	[TestMethod]
 	public void Construct()
 	{
+#pragma warning disable CS0618 // Constructor is marked obsolete to discourage its use, don't complain here
 		var record = new TimeValue();
+#pragma warning restore CS0618
 
 		Assert.AreEqual(default, record.Time);
 		Assert.AreEqual(0, record.Value);

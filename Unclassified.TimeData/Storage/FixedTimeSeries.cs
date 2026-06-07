@@ -2,6 +2,9 @@
 
 namespace Unclassified.TimeData.Storage;
 
+/// <summary>
+/// A time series that stores records at a fixed time grid in a single file.
+/// </summary>
 public class FixedTimeSeries : TimeSeries
 {
 	#region Constants

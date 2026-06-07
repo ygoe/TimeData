@@ -5,6 +5,10 @@ using System.Text;
 
 namespace Unclassified.TimeData.Storage;
 
+/// <summary>
+/// A time series that stores records at arbitrary times in multiple files, each covering a specific
+/// time interval.
+/// </summary>
 public class FlexibleTimeSeries : TimeSeries
 {
 	#region Constants

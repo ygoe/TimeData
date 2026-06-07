@@ -17,7 +17,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// If all source records in the interval are <see cref="TimeValueFlags.Missing"/>, the resulting
 /// record is also marked as <see cref="TimeValueFlags.Missing"/> to preserve that mark.
 /// Other source flags are handled as described for <see cref="Aggregator.UpdateFlags"/> with
-/// <c>allRatings</c> set to <c>false</c>.
+/// <c>allRatings</c> set to <see langword="false"/>.
 /// </para>
 /// <para>
 /// The allowed change rate can be limited by setting <see cref="MaxPositiveChangeRate"/> and

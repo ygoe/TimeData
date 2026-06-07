@@ -7,6 +7,7 @@ public class SimpleDurationComparer : IComparer<Duration>
 {
 	public static readonly SimpleDurationComparer Default = new();
 
+	/// <inheritdoc/>
 	public int Compare(Duration a, Duration b) => Comparison(a, b);
 
 	public static int Comparison(Duration a, Duration b)

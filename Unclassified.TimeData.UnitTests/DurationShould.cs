@@ -869,6 +869,21 @@ public class DurationShould
 	}
 
 	[TestMethod]
+	public void DivideByFactor()
+	{
+		const long ticks = 99999999;
+		const int months = 24;
+		const double divisor = 3;
+
+		var duration = new Duration(ticks, months);
+
+		var newDuration = duration / divisor;
+
+		Assert.AreEqual((int)(months / divisor), newDuration.Months);
+		Assert.AreEqual((long)(ticks / divisor), newDuration.Ticks);
+	}
+
+	[TestMethod]
 	public void AddToDateTime()
 	{
 		var dateTime = new DateTime(2001, 2, 3, 6, 7, 8);
