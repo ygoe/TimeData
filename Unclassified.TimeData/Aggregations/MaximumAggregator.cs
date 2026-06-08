@@ -138,15 +138,18 @@ public class MaximumAggregator : Aggregator
 						// The interval doesn't start immediately with its own value, so the
 						// previous interval still affects this
 						var otherState = new State();
+
+						// Cover the time between the interval start and the first interval record.
+						// The carry value only fills the gap before the first record; later records
+						// contribute their own values inside the loop.
+						if (!record.IsMissing)
+						{
+							double value = source.Config.HasMinMaxValues ? record.MaxValue : record.Value;
+							AddToState(otherState, value);
+						}
+
 						for (int i = 0; i < records.Count; i++)
 						{
-							// Cover the time between the interval start and the first interval record
-							if (!record.IsMissing)
-							{
-								double value = source.Config.HasMinMaxValues ? record.MaxValue : record.Value;
-								AddToState(otherState, value);
-							}
-
 							// Missing-rated records have no real value set, don't consider them
 							if (!records[i].IsMissing)
 							{

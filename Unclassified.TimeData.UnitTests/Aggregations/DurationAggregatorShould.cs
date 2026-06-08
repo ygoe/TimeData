@@ -465,6 +465,51 @@ public class DurationAggregatorShould
 	}
 
 	[TestMethod]
+	public void UpdatePastIntervalsWhenOutOfOrderEarlierTimeWithMultipleRecordsInLastInterval()
+	{
+		// Like UpdatePastIntervalsWhenOutOfOrderEarlierTime, but the recomputed (last) interval at
+		// 10:00 holds TWO in-window records (10:15 and 10:30). This exercises the per-record
+		// carry-forward loop in UpdateFollowingIntervals: the carried-forward value from before the
+		// interval must fill only the gap before the FIRST record (10:00 to 10:15), not be re-added
+		// for every record. The span between consecutive in-window records is already covered by
+		// their own values.
+
+		// Arrange
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("10:15", 1);
+		f.AddSourceRecord("10:30", 5);
+		// Just some pre-act assertions to verify the test setup: 10:15 (value=1, in range) covers
+		// 10:15 to 10:30 = 15 minutes; 10:30 (value=5) is the last source record so it carries no
+		// weight yet.
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
+
+		// Act
+		f.AddSourceRecord("5:15", 1);
+
+		// Assert
+		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
+		// 5:00 to 9:00 behave exactly as in the single-record test: the carry-forward value=1 from
+		// 5:15 fills the partial 5:00 interval and the empty 6:00 to 9:00 intervals.
+		f.AssertDestAt("5:00", 45 * 60);
+		f.AssertDestAt("6:00", 60 * 60);
+		f.AssertDestAt("7:00", 60 * 60);
+		f.AssertDestAt("8:00", 60 * 60);
+		f.AssertDestAt("9:00", 60 * 60);
+		// 10:00 is recomputed by the rewind and now contains two in-window records:
+		// - the carry-forward value=1 covers 10:00 to 10:15 (900s in range),
+		// - 10:15 (value=1, in range) covers 10:15 to 10:30 (900s in range),
+		// - 10:30 (value=5) is the last source record so its own time carries no weight yet.
+		// Total in-range duration = 1800s. The carry value must NOT also be counted over the
+		// 10:15 to 10:30 span (that would inflate the result to 3600s). 10:30 still being the last
+		// record keeps the interval Incomplete.
+		f.AssertDestAt("10:00", 30 * 60, TimeValueFlags.Incomplete);
+	}
+
+	[TestMethod]
 	public void ConsiderValueRangesEqualWhenIdentical()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());

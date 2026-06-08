@@ -173,13 +173,16 @@ public class DurationAggregator : Aggregator
 						var otherState = new State();
 						// The carried-forward previous record affects the interval, count it too.
 						otherState.CountRecord(record);
+
+						// Cover the time between the interval start and the first interval record.
+						// The carry value only fills the gap before records[0]; the spans between
+						// later records are covered by their own values inside the loop.
+						if (!record.IsMissing)
+							AddToState(otherState, intervalStartUtc, intervalStartUtc, records[0].Time, record.Value);
+
 						for (int i = 0; i < records.Count; i++)
 						{
 							otherState.CountRecord(records[i]);
-
-							// Cover the time between the interval start and the first interval record
-							if (!record.IsMissing)
-								AddToState(otherState, intervalStartUtc, intervalStartUtc, records[i].Time, record.Value);
 
 							// Missing-rated records have no real value set, don't consider them
 							if (!records[i].IsMissing)

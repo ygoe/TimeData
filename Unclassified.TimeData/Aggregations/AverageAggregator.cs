@@ -159,12 +159,15 @@ public class AverageAggregator : Aggregator
 						// previous interval still affects this
 						var otherState = new State();
 						UpdateMinMax(ref otherState.Min, ref otherState.Max, record);
+
+						// Cover the time between the interval start and the first interval record.
+						// The carry value only fills the gap before records[0]; the spans between
+						// later records are covered by their own values inside the loop.
+						if (!record.IsMissing)
+							AddToState(otherState, intervalStartUtc, intervalStartUtc, records[0].Time, record.Value);
+
 						for (int i = 0; i < records.Count; i++)
 						{
-							// Cover the time between the interval start and the first interval record
-							if (!record.IsMissing)
-								AddToState(otherState, intervalStartUtc, intervalStartUtc, records[i].Time, record.Value);
-
 							// Missing-rated records have no real value set, don't consider them
 							if (!records[i].IsMissing)
 							{

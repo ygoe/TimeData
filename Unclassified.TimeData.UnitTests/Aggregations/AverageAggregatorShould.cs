@@ -517,6 +517,51 @@ public class AverageAggregatorShould
 	}
 
 	[TestMethod]
+	public void UpdatePastIntervalsWhenOutOfOrderEarlierTimeWithMultipleRecordsInLastInterval()
+	{
+		// Like UpdatePastIntervalsWhenOutOfOrderEarlierTime, but the recomputed (last) interval at
+		// 10:00 holds TWO in-window records (10:15 and 10:30). This exercises the per-record
+		// carry-forward loop in UpdateFollowingIntervals: the carried-forward value from before the
+		// interval must fill only the gap before the FIRST record (10:00 to 10:15), not be re-added
+		// for every record. The span between consecutive in-window records is already covered by
+		// their own values.
+
+		// Arrange
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("10:15", 5);
+		f.AddSourceRecord("10:30", 7);
+		// Just some pre-act assertions to verify the test setup: 10:15 (value=5) covers 10:15 to
+		// 10:30 with weight, so the time-weighted value is 5; 10:30 (value=7) is the last source
+		// record so it has no weight yet, but it still widens max to 7.
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAtWithMinMax("10:00", 5, 5, 7, TimeValueFlags.Incomplete);
+
+		// Act
+		f.AddSourceRecord("5:15", 3);
+
+		// Assert
+		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
+		// 5:00 to 9:00 behave exactly as in the single-record test: the carry-forward value=3 from
+		// 5:15 finalizes 5:00 and forward-fills the empty 6:00 to 9:00 intervals.
+		f.AssertDestAtWithMinMax("5:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("6:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("7:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("8:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("9:00", 3, 3, 3);
+		// 10:00 is recomputed by the rewind and now contains two in-window records:
+		// - the carry-forward value=3 covers 10:00 to 10:15 (weight 900s, sum 2700),
+		// - 10:15 (value=5) covers 10:15 to 10:30 (weight 900s, sum 4500),
+		// - 10:30 (value=7) is the last source record so its own time carries no weight yet.
+		// Time-weighted value = (2700 + 4500) / 1800 = 4. The carry value=3 must NOT also be
+		// counted over the 10:15 to 10:30 span (that would drag the value down to 3.5). min=3
+		// (carry), max=7 (10:30). 10:30 still being the last record keeps the interval Incomplete.
+		f.AssertDestAtWithMinMax("10:00", 4, 3, 7, TimeValueFlags.Incomplete);
+	}
+
+	[TestMethod]
 	public void AggregateExistingData()
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
