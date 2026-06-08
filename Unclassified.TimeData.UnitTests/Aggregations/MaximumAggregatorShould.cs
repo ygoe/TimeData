@@ -26,6 +26,7 @@ public class MaximumAggregatorShould
 		});
 		// The new record's value is only folded into the running maximum when the next record
 		// arrives, so the just-added 10 leaves the maximum at 20.
+		// TODO: These test values don't make sense for Maximum, copied from Minimum; set a few more values both greater and not
 		f.Step(2, "6:30", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
@@ -437,24 +438,24 @@ public class MaximumAggregatorShould
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
-			new TimeValue(f.At("6:00"),     1),
-			new TimeValue(f.At("6:06"),     2),
-			new TimeValue(f.At("7:00"),     3),
-			new TimeValue(f.At("7:30"),     4),
-			new TimeValue(f.At("8:00"),     5),
-			new TimeValue(f.At("8:15"),     6),
-			new TimeValue(f.At("8:30"),     7),
-			new TimeValue(f.At("8:30"),     8),
-			new TimeValue(f.At("8:15"),     9),
-			new TimeValue(f.At("8:45"),    10),
-			new TimeValue(f.At("9:15"),    11),
-			new TimeValue(f.At("9:30"),    12),
-			new TimeValue(f.At("13:30"),   13),
-			new TimeValue(f.At("14:00"),   14),
-			new TimeValue(f.At("10:12"),   15),
-			new TimeValue(f.At("15:45"),   16),
+			new TimeValue(f.At("6:00"),   1),
+			new TimeValue(f.At("6:06"),   2),
+			new TimeValue(f.At("7:00"),   3),
+			new TimeValue(f.At("7:30"),   4),
+			new TimeValue(f.At("8:00"),   5),
+			new TimeValue(f.At("8:15"),   6),
+			new TimeValue(f.At("8:30"),   7),
+			new TimeValue(f.At("8:30"),   8),
+			new TimeValue(f.At("8:15"),   9),
+			new TimeValue(f.At("8:45"),  10),
+			new TimeValue(f.At("9:15"),  11),
+			new TimeValue(f.At("9:30"),  12),
+			new TimeValue(f.At("13:30"), 13),
+			new TimeValue(f.At("14:00"), 14),
+			new TimeValue(f.At("10:12"), 15),
+			new TimeValue(f.At("15:45"), 16),
 			new TimeValue(f.At("-2.04:00"), 17),
-			new TimeValue(f.At("2:00"),    18),
+			new TimeValue(f.At("2:00"),  18),
 		];
 
 		foreach (var record in records)

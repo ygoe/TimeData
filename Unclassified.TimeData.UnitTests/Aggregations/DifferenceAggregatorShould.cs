@@ -34,8 +34,8 @@ public class DifferenceAggregatorShould
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", -10);
-			// 7:00's first difference uses the previous interval's last record (6:30, value 10) as the
-			// baseline: 40 - 10 = 30.
+			// 7:00's first difference uses the previous interval's last record (6:30, value 10) as
+			// the baseline: 40 - 10 = 30.
 			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
 		});
 		f.Step(4, "7:30", 30, _ =>
@@ -257,8 +257,8 @@ public class DifferenceAggregatorShould
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestEmptyAt("6:00");
-			// 7:00 difference uses the previous interval's last record (6:15, value 100) as baseline:
-			// 120 - 100 = 20.
+			// 7:00 difference uses the previous interval's last record (6:15, value 100) as
+			// baseline: 120 - 100 = 20.
 			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
 		});
 		f.Step(3, "8:30", 150, _ =>
@@ -346,9 +346,9 @@ public class DifferenceAggregatorShould
 		f.StepNoAdd(3, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 6:00 is finished (Incomplete cleared). The new interval 7:00 has no records of its
-			// own, so no difference is produced.
+			// 6:00 is finished (Incomplete cleared).
 			f.AssertDestAt("6:00", 10);
+			// The new interval 7:00 has no records of its own, so no difference is produced.
 			f.AssertDestEmptyAt("7:00");
 		});
 
@@ -402,6 +402,7 @@ public class DifferenceAggregatorShould
 		f.Step(3, "6:30", 10000, _ =>
 		{
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			// TODO: When the Provisional flag is split out of Incomplete, both should be set from here
 		});
 		f.Step(4, "6:45", 10010, _ =>
 		{
@@ -430,6 +431,7 @@ public class DifferenceAggregatorShould
 		{
 			// Negative change ignored, could be counter replacement
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			// TODO: When the Provisional flag is split out of Incomplete, both should be set from here
 		});
 		f.Step(4, "6:45", 30, _ =>
 		{
@@ -509,7 +511,7 @@ public class DifferenceAggregatorShould
 		f.AssertDestEmptyAt("7:00");
 		f.AssertDestEmptyAt("8:00");
 		f.AssertDestEmptyAt("9:00");
-		// 10:00 is RECOMPUTED: a Difference interval's start value is the last source record from
+		// 10:00 is recomputed: a Difference interval's start value is the last source record from
 		// before the interval (or the first in-interval record if no earlier one exists). The
 		// rewind made (5:15, 50) the new "last before 10:00", so 10:00's diff becomes
 		// (10:30 value 105) - 50 = 55, not the original 105 - 100 = 5.
@@ -524,24 +526,24 @@ public class DifferenceAggregatorShould
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
-			new TimeValue(f.At("6:00"),     1),
-			new TimeValue(f.At("6:06"),     2),
-			new TimeValue(f.At("7:00"),     3),
-			new TimeValue(f.At("7:30"),     4),
-			new TimeValue(f.At("8:00"),     5),
-			new TimeValue(f.At("8:15"),     6),
-			new TimeValue(f.At("8:30"),     7),
-			new TimeValue(f.At("8:30"),     8),
-			new TimeValue(f.At("8:15"),     9),
-			new TimeValue(f.At("8:45"),    10),
-			new TimeValue(f.At("9:15"),    11),
-			new TimeValue(f.At("9:30"),    12),
-			new TimeValue(f.At("13:30"),   13),
-			new TimeValue(f.At("14:00"),   14),
-			new TimeValue(f.At("10:12"),   15),
-			new TimeValue(f.At("15:45"),   16),
+			new TimeValue(f.At("6:00"),   1),
+			new TimeValue(f.At("6:06"),   2),
+			new TimeValue(f.At("7:00"),   3),
+			new TimeValue(f.At("7:30"),   4),
+			new TimeValue(f.At("8:00"),   5),
+			new TimeValue(f.At("8:15"),   6),
+			new TimeValue(f.At("8:30"),   7),
+			new TimeValue(f.At("8:30"),   8),
+			new TimeValue(f.At("8:15"),   9),
+			new TimeValue(f.At("8:45"),  10),
+			new TimeValue(f.At("9:15"),  11),
+			new TimeValue(f.At("9:30"),  12),
+			new TimeValue(f.At("13:30"), 13),
+			new TimeValue(f.At("14:00"), 14),
+			new TimeValue(f.At("10:12"), 15),
+			new TimeValue(f.At("15:45"), 16),
 			new TimeValue(f.At("-2.04:00"), 17),
-			new TimeValue(f.At("2:00"),    18),
+			new TimeValue(f.At("2:00"),  18),
 		];
 
 		foreach (var record in records)

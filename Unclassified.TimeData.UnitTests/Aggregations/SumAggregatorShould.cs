@@ -349,24 +349,24 @@ public class SumAggregatorShould
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
-			new TimeValue(f.At("6:00"),     1),
-			new TimeValue(f.At("6:06"),     2),
-			new TimeValue(f.At("7:00"),     3),
-			new TimeValue(f.At("7:30"),     4),
-			new TimeValue(f.At("8:00"),     5),
-			new TimeValue(f.At("8:15"),     6),
-			new TimeValue(f.At("8:30"),     7),
-			new TimeValue(f.At("8:30"),     8),
-			new TimeValue(f.At("8:15"),     9),
-			new TimeValue(f.At("8:45"),    10),
-			new TimeValue(f.At("9:15"),    11),
-			new TimeValue(f.At("9:30"),    12),
-			new TimeValue(f.At("13:30"),   13),
-			new TimeValue(f.At("14:00"),   14),
-			new TimeValue(f.At("10:12"),   15),
-			new TimeValue(f.At("15:45"),   16),
+			new TimeValue(f.At("6:00"),   1),
+			new TimeValue(f.At("6:06"),   2),
+			new TimeValue(f.At("7:00"),   3),
+			new TimeValue(f.At("7:30"),   4),
+			new TimeValue(f.At("8:00"),   5),
+			new TimeValue(f.At("8:15"),   6),
+			new TimeValue(f.At("8:30"),   7),
+			new TimeValue(f.At("8:30"),   8),
+			new TimeValue(f.At("8:15"),   9),
+			new TimeValue(f.At("8:45"),  10),
+			new TimeValue(f.At("9:15"),  11),
+			new TimeValue(f.At("9:30"),  12),
+			new TimeValue(f.At("13:30"), 13),
+			new TimeValue(f.At("14:00"), 14),
+			new TimeValue(f.At("10:12"), 15),
+			new TimeValue(f.At("15:45"), 16),
 			new TimeValue(f.At("-2.04:00"), 17),
-			new TimeValue(f.At("2:00"),    18),
+			new TimeValue(f.At("2:00"),  18),
 		];
 
 		foreach (var record in records)
@@ -382,11 +382,10 @@ public class SumAggregatorShould
 			aggregator.Add(record);
 		}
 
-		// Note: SumAggregator does NOT forward-fill, so intervals with no source records (3 to 5,
-		// 11, 12) remain empty. Values reflect the actual sums per interval after both the
-		// Initialize replay and the manual aggregator.Add loop (some records are counted twice -
-		// once during replay, once via Add - which matches the original test intent for this
-		// exercise).
+		// SumAggregator does NOT forward-fill, so intervals with no source records (3 to 5, 11, 12)
+		// remain empty. Values reflect the actual sums per interval after both the Initialize
+		// replay and the manual aggregator.Add loop. When a record is replaced for a time, only the
+		// new value will be counted, the replaced old value is forgotten.
 		f.AssertDestEmptyAt("1:00");
 		f.AssertDestAt("2:00", 18);
 		f.AssertDestEmptyAt("3:00");

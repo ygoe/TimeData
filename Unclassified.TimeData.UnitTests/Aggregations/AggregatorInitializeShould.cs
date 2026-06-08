@@ -77,8 +77,8 @@ public class AggregatorInitializeShould
 		var expected = BuildContinuous("6:15", "7:15", "8:15");
 
 		using var f = new SeriesFixture();
-		// Seed the source before any aggregator is attached, so the records are only picked up by the
-		// Initialize-time replay, not by live RecordAdded events.
+		// Seed the source before any aggregator is attached, so the records are only picked up by
+		// the Initialize-time replay, not by live RecordAdded events.
 		f.AddSourceRecord("6:15", 10);
 		f.AddSourceRecord("7:15", 20);
 		f.AddSourceRecord("8:15", 30);
@@ -93,11 +93,11 @@ public class AggregatorInitializeShould
 	public void TrimDestinationRecordsBeyondLastSourceRecordOnResume()
 	{
 		// If source data was removed while the aggregator was down, the resume path must drop the
-		// now-orphaned destination records beyond the new last source record, so the destination does
-		// not keep stale intervals that no source data backs anymore. The remaining destination must
-		// match what an uninterrupted run of just the surviving source records would have produced
-		// (the previously finalized 7:00 interval legitimately re-opens as the new current interval
-		// once the 8:15 record that had finalized it is gone).
+		// now-orphaned destination records beyond the new last source record, so the destination
+		// does not keep stale intervals that no source data backs anymore. The remaining
+		// destination must match what an uninterrupted run of just the surviving source records
+		// would have produced (the previously finalized 7:00 interval legitimately re-opens as the
+		// new current interval once the 8:15 record that had finalized it is gone).
 		var expected = BuildContinuous("6:15", "7:15");
 
 		using var f = new SeriesFixture();
