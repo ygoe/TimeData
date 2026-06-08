@@ -372,21 +372,31 @@ public class MinimumAggregatorShould
 		// Record times are deliberately a few minutes into each hour, NOT on the interval
 		// boundary; otherwise the carry-forward of a previous interval's last value into the new
 		// interval would not be exercised.
+
+		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 5);
+		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 
+		// Act
 		f.AddSourceRecord("5:15", 3);
 
+		// Assert
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 		f.AssertDestAt("5:00", 3);
 		f.AssertDestAt("6:00", 3);
 		f.AssertDestAt("7:00", 3);
 		f.AssertDestAt("8:00", 3);
 		f.AssertDestAt("9:00", 3);
+		// 10:00 is recomputed by the rewind: minimum of the carry-forward value 3 and the
+		// in-interval value 5 is 3. 10:15 is still the last source record, so the interval stays
+		// open and must keep its Incomplete flag (adding an earlier record must not finish it).
+		f.AssertDestAt("10:00", 3, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]
@@ -576,7 +586,7 @@ public class MinimumAggregatorShould
 					Assert.IsFalse(currentDest2Record.IsMissing);
 					Assert.IsTrue(currentDest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
 				}
-				else if (time.Minute < 40)
+				else if (time.Minute < 40)   // TODO: unused
 				{
 					Assert.IsTrue(currentDest2Record.IsMissing);
 				}

@@ -324,21 +324,31 @@ public class SumAggregatorShould
 		// Record times are deliberately a few minutes into each hour, NOT on the interval
 		// boundary; otherwise the carry-forward of a previous interval's last value into the new
 		// interval would not be exercised.
+
+		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 5);
+		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 
+		// Act
 		f.AddSourceRecord("5:15", 3);
 
+		// Assert
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 		f.AssertDestAt("5:00", 3);
 		f.AssertDestEmptyAt("6:00");
 		f.AssertDestEmptyAt("7:00");
 		f.AssertDestEmptyAt("8:00");
 		f.AssertDestEmptyAt("9:00");
+		// Sum does not forward-fill or recompute following intervals, so the earlier record never
+		// touches 10:00: it stays exactly as established in step 1 (value 5, Incomplete). Adding a
+		// value for an earlier interval must not finish a still-open last interval.
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]

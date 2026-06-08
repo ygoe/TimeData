@@ -433,16 +433,21 @@ public class DurationAggregatorShould
 		// Record times are deliberately a few minutes into each hour, NOT on the interval
 		// boundary; otherwise the carry-forward of a previous interval's last value into the new
 		// interval would not be exercised.
+
+		// Arrange
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 1);
-		f.AddSourceRecord("10:30", 5);
+		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 0, TimeValueFlags.Incomplete);
 
+		// Act
 		f.AddSourceRecord("5:15", 1);
 
+		// Assert
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 		// 5:00 holds the partial duration from 5:15 onward (45 minutes of value=1 until end of
 		// 5:00 interval at 6:00).
@@ -452,6 +457,11 @@ public class DurationAggregatorShould
 		f.AssertDestAt("7:00", 60 * 60);
 		f.AssertDestAt("8:00", 60 * 60);
 		f.AssertDestAt("9:00", 60 * 60);
+		// 10:00 is recomputed by the rewind: the carry-forward value=1 covers 10:00 to 10:15
+		// (15 minutes in range); 10:15 is the last source record so its own time carries no weight
+		// yet. 10:15 still being the last record means the interval stays open and must keep its
+		// Incomplete flag (adding an earlier record must not finish it).
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]

@@ -222,7 +222,9 @@ public class DurationAggregator : Aggregator
 
 	private void GenerateValue(State state, DateTime intervalStartUtc, DateTime intervalEndUtc, bool forceComplete = false)
 	{
-		state.IsComplete |= state.LastRecord.Time < LastSourceRecordTime || forceComplete;
+		// An empty LastRecord (as left by UpdateFollowingIntervals) has Time == DateTime.MinValue and
+		// must not be read as "a later source record exists"; fall back to forceComplete in that case.
+		state.IsComplete |= (!state.LastRecord.IsEmpty && state.LastRecord.Time < LastSourceRecordTime) || forceComplete;
 
 		if (state.IsComplete)
 		{

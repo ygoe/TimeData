@@ -493,16 +493,22 @@ public class DifferenceAggregatorShould
 		// Record times are deliberately a few minutes into each hour, NOT on the interval
 		// boundary; otherwise the carry-forward of a previous interval's last value into the new
 		// interval would not be exercised.
+
+		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 100);
 		f.AddSourceRecord("10:30", 105);
+		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 
+		// Act
 		f.AddSourceRecord("5:15", 50);
 
+		// Assert
 		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
 		// 5:00 stays empty: only one record at 5:15, can't compute a diff from one value.
 		// 6:00 to 9:00 stay empty: Difference does not forward-fill.

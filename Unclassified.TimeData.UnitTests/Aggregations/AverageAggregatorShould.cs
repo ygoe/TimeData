@@ -476,43 +476,44 @@ public class AverageAggregatorShould
 		// Record times are deliberately a few minutes into each hour, NOT on the interval boundary;
 		// otherwise the carry-forward of a previous interval's last value into the new interval
 		// would not be exercised.
+
+		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
-		f.Step(1, "10:15", 5, _ =>
-		{
-			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("10:00", 5, 5, 5, TimeValueFlags.Incomplete);
-		});
-		f.Step(2, "5:15", 3, _ =>
-		{
-			Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
-			// 5:00 is finalized (no Incomplete) because LastSourceRecordTime stays at 10:15 after
-			// the rewind; the aggregator sees a record after this interval, so it treats 5:00 as
-			// closed.
-			f.AssertDestAtWithMinMax("5:00", 3, 3, 3);
-			// 6:00 to 9:00 had no source records and get forward-filled by UpdateFollowingIntervals
-			// from the rewind record's value.
-			f.AssertDestAtWithMinMax("6:00", 3, 3, 3);
-			f.AssertDestAtWithMinMax("7:00", 3, 3, 3);
-			f.AssertDestAtWithMinMax("8:00", 3, 3, 3);
-			f.AssertDestAtWithMinMax("9:00", 3, 3, 3);
-			// 10:00 holds value=3, min=3, max=5. This is the correct (if subtle) semantics, not a bug:
-			// - The carry-forward value at the start of 10:00 is 3 (the last value seen, from 5:15).
-			// - The new record (10:15, value 5) just arrived, so the time elapsed since it is zero
-			//   and it has no weight in the time-weighted average yet. Hence value=3, only the
-			//   carry-forward contributes weight so far. The value will settle to the real weighted
-			//   average once the next record arrives and gives the 5 a non-zero weight.
-			// - min/max consider the carry-forward value 3 from the previous interval as well as
-			//   the in-interval value 5, so min = 3 and max = 5.
-			// TODO: The 10:00 record should carry the Incomplete flag (or eventually a dedicated
-			// "provisional" flag) but the current implementation leaves it Unrated. The test
-			// should be updated and the code corrected.
-			f.AssertDestAtWithMinMax("10:00", 3, 3, 5);
-		});
+		f.AddSourceRecord("10:15", 5);
+		// Just some pre-act assertions to verify the test setup
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAtWithMinMax("10:00", 5, 5, 5, TimeValueFlags.Incomplete);
 
-		f.AssertAllStepsPassed();
+		// Act
+		f.AddSourceRecord("5:15", 3);
+
+		// Assert
+		Assert.AreEqual(f.At("5:00"), aggregator.IntervalStart);
+		// 5:00 is finalized (no Incomplete) because LastSourceRecordTime stays at 10:15 after
+		// the rewind; the aggregator sees a record after this interval, so it treats 5:00 as
+		// closed.
+		f.AssertDestAtWithMinMax("5:00", 3, 3, 3);
+		// 6:00 to 9:00 had no source records and get forward-filled by UpdateFollowingIntervals
+		// from the rewind record's value.
+		f.AssertDestAtWithMinMax("6:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("7:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("8:00", 3, 3, 3);
+		f.AssertDestAtWithMinMax("9:00", 3, 3, 3);
+		// 10:00 holds value=3, min=3, max=5, and stays Incomplete:
+		// - The carry-forward value at the start of 10:00 is 3 (the last value seen, from 5:15).
+		// - The new record (10:15, value 5) just arrived, so the time elapsed since it is zero
+		//   and it has no weight in the time-weighted average yet. Hence value=3, only the
+		//   carry-forward contributes weight so far. The value will settle to the real weighted
+		//   average once the next record arrives and gives the 5 a non-zero weight.
+		// - min/max consider the carry-forward value 3 from the previous interval as well as
+		//   the in-interval value 5, so min = 3 and max = 5.
+		// - 10:15 is still the last source record, so nothing closes the interval yet: it remains
+		//   Incomplete, just as it was before the earlier record was inserted. Adding a value for
+		//   an earlier interval must not clear an unfinished interval's Incomplete flag.
+		f.AssertDestAtWithMinMax("10:00", 3, 3, 5, TimeValueFlags.Incomplete);
 	}
 
 	[TestMethod]
@@ -702,7 +703,7 @@ public class AverageAggregatorShould
 					Assert.IsFalse(currentDest2Record.IsMissing);
 					Assert.IsTrue(currentDest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
 				}
-				else if (time.Minute < 40)
+				else if (time.Minute < 40)   // TODO: unused
 				{
 					Assert.IsTrue(currentDest2Record.IsMissing);
 				}
