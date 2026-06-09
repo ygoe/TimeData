@@ -81,15 +81,10 @@ public class MinimumAggregator : Aggregator
 		state.CountRecord(record);
 
 		// Missing-rated records have no real value set, don't consider them
-		if (!state.LastRecord.IsMissing)
+		if (!record.IsMissing)
 		{
-			// There is a valid record before this, regard the time span between these last two
-			// records.
-			// Apply the full time span (within the interval) of the previous last record.
-			// The new record has zero time for now, it will be applied with the next record
-			// when its valid time span is known.
-			double lastValue = source.Config.HasMinMaxValues ? state.LastRecord.MinValue : state.LastRecord.Value;
-			AddToState(state, lastValue);
+			double value = source.Config.HasMinMaxValues ? record.MinValue : record.Value;
+			AddToState(state, value);
 		}
 
 		UpdateFlags(ref state.Flags, record.Flags);

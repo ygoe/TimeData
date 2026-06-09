@@ -24,15 +24,11 @@ public class MinimumAggregatorShould
 			Assert.AreEqual(f.Dest, f.LastEventSender);
 			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
 		});
-		// The new record's value is only folded into the running minimum when the next record
-		// arrives, so the just-added 10 does not lower the minimum yet.
-		// TODO: That's wrong, any new value is regarded immediately here
-		// TODO: Set a few more values both greater and not (see also Maximum test)
 		f.Step(2, "6:30", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 			// Test aggregator's RecordAdded event
-			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(10, TimeValueFlags.Incomplete), f.LastAddedRecord);
 		});
 		f.Step(3, "7:00", 40, _ =>
 		{
@@ -40,16 +36,24 @@ public class MinimumAggregatorShould
 			f.AssertDestAt("6:00", 10);
 			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
 		});
-		f.Step(4, "7:30", 30, _ =>
+		f.Step(4, "7:15", 30, _ =>
 		{
 			f.AssertDestAt("6:00", 10);   // Unchanged
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
 		});
-		f.Step(5, "8:00", 50, _ =>
+		f.Step(5, "7:30", 30, _ =>
+		{
+			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
+		});
+		f.Step(6, "7:45", 50, _ =>
+		{
+			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
+		});
+		f.Step(7, "8:00", 60, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 30);
-			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 60, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -287,7 +291,7 @@ public class MinimumAggregatorShould
 		});
 		f.Step(2, "6:40", 30, _ =>
 		{
-			f.AssertDestAt("6:00", 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
 		});
 		// 6:20 (value 10) arrives after 6:40 (out of order) but within the same interval: the
 		// interval restarts and the minimum drops to the new lowest value.

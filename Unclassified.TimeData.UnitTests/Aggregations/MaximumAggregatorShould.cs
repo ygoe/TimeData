@@ -24,9 +24,6 @@ public class MaximumAggregatorShould
 			Assert.AreEqual(f.Dest, f.LastEventSender);
 			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
 		});
-		// The new record's value is only folded into the running maximum when the next record
-		// arrives, so the just-added 10 leaves the maximum at 20.
-		// TODO: These test values don't make sense for Maximum, copied from Minimum; set a few more values both greater and not
 		f.Step(2, "6:30", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
@@ -39,16 +36,24 @@ public class MaximumAggregatorShould
 			f.AssertDestAt("6:00", 20);
 			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
 		});
-		f.Step(4, "7:30", 30, _ =>
+		f.Step(4, "7:15", 30, _ =>
 		{
 			f.AssertDestAt("6:00", 20);   // Unchanged
 			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
 		});
-		f.Step(5, "8:00", 50, _ =>
+		f.Step(5, "7:30", 50, _ =>
+		{
+			f.AssertDestAt("7:00", 50, TimeValueFlags.Incomplete);
+		});
+		f.Step(6, "7:45", 50, _ =>
+		{
+			f.AssertDestAt("7:00", 50, TimeValueFlags.Incomplete);
+		});
+		f.Step(7, "8:00", 60, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("7:00", 40);
-			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 50);
+			f.AssertDestAt("8:00", 60, TimeValueFlags.Incomplete);
 		});
 
 		f.AssertAllStepsPassed();
@@ -288,7 +293,7 @@ public class MaximumAggregatorShould
 		});
 		f.Step(2, "6:40", 20, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
 		});
 		// 6:20 (value 40) arrives after 6:40 (out of order) but within the same interval: the
 		// interval restarts and the maximum rises to the new highest value.
