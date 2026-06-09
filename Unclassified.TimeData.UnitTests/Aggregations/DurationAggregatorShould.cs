@@ -51,6 +51,49 @@ public class DurationAggregatorShould
 	}
 
 	[TestMethod]
+	public void AggregateSourceWithMinMaxValues()
+	{
+		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
+		// around each main value. Duration maps only the main Value through its range list, so the
+		// result is identical to AggregateUnratedValues; the min/max range is ignored. The ranges
+		// are deliberately set so that the MinValue/MaxValue of the "active" records (value 1) fall
+		// outside the [1, 1] active range: had the aggregator looked at them instead of Value,
+		// those records would count as inactive and the durations would change.
+		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax(), SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 1, -4, 6, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:30", 0, -5, 5, _ =>
+		{
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "7:00", 1, -4, 6, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 30 * 60);
+			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:30", 1, -4, 6, _ =>
+		{
+			f.AssertDestAt("6:00", 30 * 60);   // Unchanged
+			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "8:00", 0, -5, 5, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 60 * 60);
+			f.AssertDestAt("8:00", 0, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void AggregateRatedValues()
 	{
 		// Duration ignores rating flags entirely (the result is a time, not a value); only the

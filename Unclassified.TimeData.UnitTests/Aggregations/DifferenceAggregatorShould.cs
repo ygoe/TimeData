@@ -54,6 +54,49 @@ public class DifferenceAggregatorShould
 	}
 
 	[TestMethod]
+	public void AggregateSourceWithMinMaxValues()
+	{
+		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
+		// around each main value (MinValue -5 and MaxValue +5). Difference only reads the main
+		// Value, so the result is identical to AggregateUnratedValues; the min/max range is ignored.
+		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
+		aggregator.Initialize();
+
+		// A single record cannot produce a difference, so the interval stays empty until the second.
+		f.Step(1, "6:00", 20, 15, 25, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestEmptyAt("6:00");
+		});
+		f.Step(2, "6:30", 10, 5, 15, _ =>
+		{
+			f.AssertDestAt("6:00", -10, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "7:00", 40, 35, 45, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", -10);
+			// 7:00's first difference uses the previous interval's last record (6:30, value 10) as
+			// the baseline: 40 - 10 = 30.
+			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:30", 30, 25, 35, _ =>
+		{
+			f.AssertDestAt("6:00", -10);   // Unchanged
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "8:00", 50, 45, 55, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 20);
+			f.AssertDestAt("8:00", 20, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void AggregateRatedValues()
 	{
 		// Difference ignores rating flags (Good/Warning/Error); the differences are still computed.

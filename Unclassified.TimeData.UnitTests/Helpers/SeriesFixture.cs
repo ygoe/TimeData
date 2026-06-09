@@ -14,26 +14,72 @@ namespace Unclassified.TimeData.UnitTests.Helpers;
 /// </summary>
 internal sealed class SeriesFixture : IDisposable
 {
-	private readonly List<string> stepFailures = new();
+	private readonly List<string> stepFailures = [];
 	private bool disposed;
 	private bool capturing;
 	private bool stepUsed;
 
+	/// <summary>
+	/// Gets the temporary directory that holds the source and destination series files used for the
+	/// test. Deleted on <see cref="Dispose"/>.
+	/// </summary>
 	public TempDirectory TempDir { get; }
+
+	/// <summary>
+	/// Gets the time anchor that relative time strings passed to <see cref="At"/> are added to.
+	/// </summary>
 	public DateTime Anchor { get; }
+
+	/// <summary>
+	/// Gets the configuration of the <see cref="Source"/> series.
+	/// </summary>
 	public TimeSeriesConfig SourceConfig { get; }
+
+	/// <summary>
+	/// Gets the configuration of the <see cref="Dest"/> series.
+	/// </summary>
 	public TimeSeriesConfig DestConfig { get; }
+
+	/// <summary>
+	/// Gets the source series that records are added to (e.g. via <see cref="Step"/> or
+	/// <see cref="AddSourceRecord"/>).
+	/// </summary>
 	public FlexibleTimeSeries Source { get; }
+
+	/// <summary>
+	/// Gets the destination series that the aggregator under test writes its aggregated records to.
+	/// </summary>
 	public FixedTimeSeries Dest { get; }
 
 	/// <summary>
-	/// Index of the step currently executing inside <see cref="Step"/>. -1 outside of a step.
+	/// Gets the index of the step currently executing inside <see cref="Step"/>. -1 outside of a
+	/// step.
 	/// </summary>
 	public int CurrentStepIndex { get; private set; } = -1;
 
+	/// <summary>
+	/// Gets the sender of the last <see cref="FixedTimeSeries.RecordAdded"/> event captured on
+	/// <see cref="Dest"/>, or <see langword="null"/> if none was captured.
+	/// See <see cref="CaptureDestEvents"/>.
+	/// </summary>
 	public object? LastEventSender { get; private set; }
+
+	/// <summary>
+	/// Gets the record of the last <see cref="FixedTimeSeries.RecordAdded"/> event captured on
+	/// <see cref="Dest"/>. See <see cref="CaptureDestEvents"/>.
+	/// </summary>
 	public TimeValue LastAddedRecord { get; private set; }
 
+	/// <summary>
+	/// Initializes a new instance of the <see cref="SeriesFixture"/> class, creating a temporary
+	/// directory with a source and a destination series.
+	/// </summary>
+	/// <param name="sourceConfig">The configuration for the source series. Defaults to
+	///   <see cref="DefaultHourlySourceConfig"/> if unset.</param>
+	/// <param name="destConfig">The configuration for the destination series. Defaults to
+	///   <see cref="DefaultHourlyDestConfigWithMinMax"/> if unset.</param>
+	/// <param name="anchor">The anchor date for relative time calculations. Defaults to
+	///   <see cref="TestHelper.TestAnchorDate"/> if unset.</param>
 	public SeriesFixture(TimeSeriesConfig? sourceConfig = null, TimeSeriesConfig? destConfig = null, DateTime? anchor = null)
 	{
 		Anchor = anchor ?? TestHelper.TestAnchorDate;
@@ -45,13 +91,25 @@ internal sealed class SeriesFixture : IDisposable
 	}
 
 	/// <summary>
-	/// Hourly source config matching the most common aggregator-test setup.
+	/// Hourly source config without min/max matching the most common aggregator-test setup.
 	/// </summary>
 	public static TimeSeriesConfig DefaultHourlySourceConfig() => new()
 	{
 		StorageType = TimeSeriesStorageType.Float64,
 		Interval = Duration.Parse("PT1H"),
 		Length = Duration.Parse("P1D")
+	};
+
+	/// <summary>
+	/// Hourly source config with min/max, for aggregating a source that carries a value range per
+	/// record.
+	/// </summary>
+	public static TimeSeriesConfig DefaultHourlySourceConfigWithMinMax() => new()
+	{
+		StorageType = TimeSeriesStorageType.Float64,
+		Interval = Duration.Parse("PT1H"),
+		Length = Duration.Parse("P1D"),
+		HasMinMaxValues = true
 	};
 
 	/// <summary>
@@ -134,6 +192,21 @@ internal sealed class SeriesFixture : IDisposable
 	public void Step(int index, string addTime, double addValue, TimeValueFlags addFlags, Action<SeriesFixture> assert)
 	{
 		Source.AddOrUpdate(new TimeValue(At(addTime), addValue, addFlags));
+		RunStep(index, assert);
+	}
+
+	public void Step(int index, string addTime, double addValue, double addMinValue, double addMaxValue, Action<SeriesFixture> assert) =>
+		Step(index, addTime, addValue, addMinValue, addMaxValue, default, assert);
+
+	/// <summary>
+	/// Like <see cref="Step(int, string, double, TimeValueFlags, Action{SeriesFixture})"/> but adds
+	/// a source record that carries a min/max value range. Requires a source config with
+	/// <see cref="TimeSeriesConfig.HasMinMaxValues"/> set (see
+	/// <see cref="DefaultHourlySourceConfigWithMinMax"/>).
+	/// </summary>
+	public void Step(int index, string addTime, double addValue, double addMinValue, double addMaxValue, TimeValueFlags addFlags, Action<SeriesFixture> assert)
+	{
+		Source.AddOrUpdate(new TimeValue(At(addTime), addValue, addMinValue, addMaxValue, addFlags));
 		RunStep(index, assert);
 	}
 
@@ -236,6 +309,12 @@ internal sealed class SeriesFixture : IDisposable
 		}
 	}
 
+	/// <summary>
+	/// Disposes the destination and source series and the temporary directory. If <see cref="Step"/>
+	/// (or <see cref="StepNoAdd"/>) was used but <see cref="AssertAllStepsPassed"/> was never called,
+	/// throws to surface the otherwise silently swallowed step failures, unless an exception is
+	/// already propagating out of the test.
+	/// </summary>
 	public void Dispose()
 	{
 		if (disposed)

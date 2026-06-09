@@ -60,6 +60,56 @@ public class MaximumAggregatorShould
 	}
 
 	[TestMethod]
+	public void AggregateSourceWithMinMaxValues()
+	{
+		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
+		// around each main value (MinValue -5 and MaxValue +5). The MaximumAggregator must fold
+		// each record into the running maximum using its MaxValue, so every interval result is the
+		// AggregateUnratedValues result raised by 5. Using Value or MinValue would yield a lower
+		// number.
+		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 20, 15, 25, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 25, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:30", 10, 5, 15, _ =>
+		{
+			f.AssertDestAt("6:00", 25, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "7:00", 40, 35, 45, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 25);
+			f.AssertDestAt("7:00", 45, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:15", 30, 25, 35, _ =>
+		{
+			f.AssertDestAt("6:00", 25);   // Unchanged
+			f.AssertDestAt("7:00", 45, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "7:30", 50, 45, 55, _ =>
+		{
+			f.AssertDestAt("7:00", 55, TimeValueFlags.Incomplete);
+		});
+		f.Step(6, "7:45", 50, 45, 55, _ =>
+		{
+			f.AssertDestAt("7:00", 55, TimeValueFlags.Incomplete);
+		});
+		f.Step(7, "8:00", 60, 55, 65, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 55);
+			f.AssertDestAt("8:00", 65, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void AggregateRatedValues()
 	{
 		// Constant value 10 keeps the maximum trivial so the test is purely about the rating
@@ -352,46 +402,6 @@ public class MaximumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
-	// TODO: Check whether this test is still needed
-	[TestMethod]
-	public void AggregateMinMaxSourceUsingMaxValue()
-	{
-		// Regression test for a copy-paste bug in MaximumAggregator.Start(): when the source carries
-		// distinct min/max ranges (HasMinMaxValues, e.g. a second-level aggregation over a min/max
-		// destination series), folding a record into the running maximum must use its MaxValue, not
-		// its MinValue. Using MinValue understated the maximum.
-		//
-		// Every record below has Value/MinValue/MaxValue deliberately spread apart so that the three
-		// candidates would each produce a different result; the assertions pin the maximum to the
-		// MaxValue.
-		var sourceConfig = new TimeSeriesConfig
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT1H"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = true
-		};
-		using var f = new SeriesFixture(sourceConfig);
-
-		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		// First record ever: Add() routes straight to Start(), which folds this single record into
-		// the running max. MaxValue (90) must win over Value (50) and MinValue (10).
-		f.Source.AddOrUpdate(new TimeValue(f.At("6:30"), 50, 10, 90));
-		Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-		f.AssertDestAt("6:00", 90, TimeValueFlags.Incomplete);
-
-		// New interval at 7:00. Start() seeds the running max from the previous interval's last
-		// record carried forward (6:30, max 90), then folds in the in-interval record (7:30, max 60).
-		// The carried-forward MaxValue 90 must dominate; the buggy MinValue path would have yielded
-		// max(20, 20) = 20 here. Finishing the 6:00 interval also clears its Incomplete flag.
-		f.Source.AddOrUpdate(new TimeValue(f.At("7:30"), 50, 20, 60));
-		Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-		f.AssertDestAt("6:00", 90);
-		f.AssertDestAt("7:00", 90, TimeValueFlags.Incomplete);
-	}
-
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -631,10 +641,6 @@ public class MaximumAggregatorShould
 				{
 					Assert.IsFalse(currentDest2Record.IsMissing);
 					Assert.IsTrue(currentDest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
-				}
-				else if (time.Minute < 40)   // TODO: unused
-				{
-					Assert.IsTrue(currentDest2Record.IsMissing);
 				}
 				else
 				{

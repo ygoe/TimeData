@@ -60,6 +60,56 @@ public class MinimumAggregatorShould
 	}
 
 	[TestMethod]
+	public void AggregateSourceWithMinMaxValues()
+	{
+		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
+		// around each main value (MinValue -5 and MaxValue +5). The MinimumAggregator must fold
+		// each record into the running minimum using its MinValue, so every interval result is the
+		// AggregateUnratedValues result lowered by 5. Using Value or MaxValue would yield a higher
+		// number.
+		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 20, 15, 25, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 15, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:30", 10, 5, 15, _ =>
+		{
+			f.AssertDestAt("6:00", 5, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "7:00", 40, 35, 45, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 5);
+			f.AssertDestAt("7:00", 35, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:15", 30, 25, 35, _ =>
+		{
+			f.AssertDestAt("6:00", 5);   // Unchanged
+			f.AssertDestAt("7:00", 25, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "7:30", 30, 25, 35, _ =>
+		{
+			f.AssertDestAt("7:00", 25, TimeValueFlags.Incomplete);
+		});
+		f.Step(6, "7:45", 50, 45, 55, _ =>
+		{
+			f.AssertDestAt("7:00", 25, TimeValueFlags.Incomplete);
+		});
+		f.Step(7, "8:00", 60, 55, 65, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 25);
+			f.AssertDestAt("8:00", 55, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void AggregateRatedValues()
 	{
 		// Constant value 10 keeps the minimum trivial so the test is purely about the rating
@@ -589,10 +639,6 @@ public class MinimumAggregatorShould
 				{
 					Assert.IsFalse(currentDest2Record.IsMissing);
 					Assert.IsTrue(currentDest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
-				}
-				else if (time.Minute < 40)   // TODO: unused
-				{
-					Assert.IsTrue(currentDest2Record.IsMissing);
 				}
 				else
 				{

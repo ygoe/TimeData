@@ -51,6 +51,46 @@ public class SumAggregatorShould
 	}
 
 	[TestMethod]
+	public void AggregateSourceWithMinMaxValues()
+	{
+		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
+		// around each main value (MinValue -5 and MaxValue +5). Sum only ever reads the main Value,
+		// so the result is identical to AggregateUnratedValues; the min/max range is ignored.
+		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.Step(1, "6:00", 20, 15, 25, _ =>
+		{
+			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+		});
+		f.Step(2, "6:30", 10, 5, 15, _ =>
+		{
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+		});
+		f.Step(3, "7:00", 40, 35, 45, _ =>
+		{
+			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
+			f.AssertDestAt("6:00", 30);
+			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
+		});
+		f.Step(4, "7:30", 30, 25, 35, _ =>
+		{
+			f.AssertDestAt("6:00", 30);   // Unchanged
+			f.AssertDestAt("7:00", 70, TimeValueFlags.Incomplete);
+		});
+		f.Step(5, "8:00", 50, 45, 55, _ =>
+		{
+			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
+			f.AssertDestAt("7:00", 70);
+			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	[TestMethod]
 	public void AggregateRatedValues()
 	{
 		// Sum ignores rating flags (Good/Warning/Error): the values are still summed, but the

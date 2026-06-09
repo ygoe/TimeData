@@ -24,7 +24,9 @@ internal static class TestHelper
 	{
 		string? msg = StepMessage(index);
 		if (expectedRecord.IsEmpty)
+		{
 			Assert.IsTrue(actualRecord.IsEmpty, msg);
+		}
 		else
 		{
 			Assert.IsFalse(actualRecord.IsEmpty, msg);
@@ -45,7 +47,9 @@ internal static class TestHelper
 	{
 		string? msg = StepMessage(index);
 		if (expectedRecord.IsEmpty)
+		{
 			Assert.IsTrue(actualRecord.IsEmpty, msg);
+		}
 		else
 		{
 			Assert.IsFalse(actualRecord.IsEmpty, msg);
@@ -67,7 +71,9 @@ internal static class TestHelper
 	{
 		string? msg = StepMessage(index);
 		if (expectedRecord.IsEmpty)
+		{
 			Assert.IsTrue(actualRecord.IsEmpty, msg);
+		}
 		else
 		{
 			Assert.IsFalse(actualRecord.IsEmpty, msg);
@@ -87,7 +93,9 @@ internal static class TestHelper
 	{
 		string? msg = StepMessage(index);
 		if (expectedRecord.IsEmpty)
+		{
 			Assert.IsTrue(actualRecord.IsEmpty, msg);
+		}
 		else
 		{
 			Assert.IsFalse(actualRecord.IsEmpty, msg);

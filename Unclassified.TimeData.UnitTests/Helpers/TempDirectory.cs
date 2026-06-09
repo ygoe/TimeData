@@ -1,5 +1,8 @@
 namespace Unclassified.TimeData.UnitTests.Helpers;
 
+/// <summary>
+/// An IDisposable wrapper for a temporary directory that is automatically deleted when disposed.
+/// </summary>
 internal class TempDirectory : IDisposable
 {
 	private readonly DirectoryInfo dirInfo;
