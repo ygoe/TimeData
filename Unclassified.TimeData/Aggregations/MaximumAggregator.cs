@@ -192,17 +192,10 @@ public class MaximumAggregator : Aggregator
 			return;
 		}
 
-		if (state.IsComplete)
-		{
-			// Complete the interval here
-			if (!state.LastRecord.IsEmpty && !state.LastRecord.IsMissing)
-			{
-				// Apply the full time span (within the interval) of the last record
-				double lastValue = source.Config.HasMinMaxValues ? state.LastRecord.MaxValue : state.LastRecord.Value;
-				AddToState(state, lastValue);
-			}
-		}
-		else
+		// Unlike the time-weighted aggregators, min/max needs no interval-completion step here: the
+		// aggregation isn't time-weighted, and the last record's value was already folded into the
+		// accumulator when the record was processed, so re-adding it would be a no-op.
+		if (!state.IsComplete)
 		{
 			// Incomplete intervals are marked incomplete to not trigger conditions prematurely
 			if (state.Flags != TimeValueFlags.Missing)
