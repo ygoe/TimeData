@@ -2,7 +2,7 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
 
-// TODO: avg/min/max aggregators should be pretty much identical except for the value calculation, so maybe a common base class can be extracted from them to reduce code duplication and make it easier to maintain.
+// TODO: avg/min/max aggregators should be pretty much identical except for the value calculation, so maybe a common base class can be extracted from them to reduce code duplication and make it easier to maintain. If Avg is too different (it uses time-weighing), consider only merging min and max.
 
 /// <summary>
 /// Implements an aggregator that calculates the average value of the source records for each
@@ -182,11 +182,14 @@ public class AverageAggregator : Aggregator
 								UpdateFlags(ref otherState.Flags, records[i].Flags);
 							}
 						}
-						// TODO: Maybe the missing-entry logic from Start() needs to be added here, too?
-						// otherState.LastRecord must not be set because it would be used to fill
-						// the interval with it, but to the wrong (current global) interval end
-						// time. We have already filled the interval so that shouldn't be done
-						// anymore.
+						// otherState.LastRecord is deliberately left empty: setting it would make
+						// GenerateValue fill the interval with that value up to the (wrong, current
+						// global) interval end time, but the interval is already filled here. The
+						// all-missing-to-Missing preservation from Start() is not needed in this
+						// path: ApplyAllMissingToMissing only adjusts the flags when every record
+						// is missing, but then no value is accumulated and, with LastRecord empty,
+						// GenerateValue writes no record at all, so there is nothing to fix up.
+
 						//Log($"UpdateFollowingIntervals (new interval) -> GenerateValue");
 						GenerateValue(otherState, intervalStartUtc, intervalEndUtc, forceComplete: nextRecordExists);
 					}

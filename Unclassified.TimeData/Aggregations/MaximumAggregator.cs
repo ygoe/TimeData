@@ -153,11 +153,14 @@ public class MaximumAggregator : Aggregator
 								UpdateFlags(ref otherState.Flags, records[i].Flags);
 							}
 						}
-						// TODO: Maybe the missing-entry logic from Start() needs to be added here, too?
-						// otherState.LastRecord must not be set because it would be used to fill
-						// the interval with it, but to the wrong (current global) interval end
-						// time. We have already filled the interval so that shouldn't be done
-						// anymore.
+						// otherState.LastRecord is deliberately left empty: setting it would make
+						// GenerateValue fill the interval with that value up to the (wrong, current
+						// global) interval end time, but the interval is already filled here. The
+						// all-missing-to-Missing preservation from Start() is not needed in this
+						// path: ApplyAllMissingToMissing only adjusts the flags when every record
+						// is missing, but then no value is accumulated and, with LastRecord empty,
+						// GenerateValue writes no record at all, so there is nothing to fix up.
+
 						//Log($"UpdateFollowingIntervals (new interval) -> GenerateValue");
 						GenerateValue(otherState, intervalStartUtc, intervalEndUtc, forceComplete: nextRecordExists);
 					}

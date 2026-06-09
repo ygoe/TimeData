@@ -113,5 +113,6 @@ There is no CI coverage gate – but before declaring a feature "tested" check t
 - File-scoped namespaces.
 - `Nullable` and `ImplicitUsings` are enabled solution-wide.
 - Public API XML doc comments are expected on `TimeSeries`-level classes and aggregators; internal helpers don't need them.
+- If any branch in an `if` statement needs or has braces around the body, add them to all other branches as well. Always add braces around the body of other types (loops, locks etc.).
 - Use the explicit language type keyword instead of `var` for simple types (.editorconfig `csharp_style_var_for_built_in_types = false`).
 - You may leave away braces for single-line bodys of conditions, but all other block types (for/foreach/while loops etc.) always need braces for the body.
