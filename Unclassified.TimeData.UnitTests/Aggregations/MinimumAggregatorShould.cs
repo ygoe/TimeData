@@ -67,6 +67,7 @@ public class MinimumAggregatorShould
 		// each record into the running minimum using its MinValue, so every interval result is the
 		// AggregateUnratedValues result lowered by 5. Using Value or MaxValue would yield a higher
 		// number.
+
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -113,6 +114,7 @@ public class MinimumAggregatorShould
 	public void AggregateRatedValues()
 	{
 		// Constant value 10 keeps the minimum trivial so the test is purely about the rating
+
 		using var f = new SeriesFixture();
 		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -458,6 +460,7 @@ public class MinimumAggregatorShould
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
+
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[

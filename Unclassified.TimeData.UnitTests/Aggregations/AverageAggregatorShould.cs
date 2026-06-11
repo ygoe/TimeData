@@ -62,6 +62,7 @@ public class AverageAggregatorShould
 		// AggregateUnratedValues. The destination min/max columns, however, are taken from the
 		// source's MinValue/MaxValue range, so they reach 5 wider on each side than the plain
 		// main-value range that AggregateUnratedValues produces.
+
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -100,6 +101,7 @@ public class AverageAggregatorShould
 	public void AggregateRatedValues()
 	{
 		// Constant value 10 keeps the average trivial so the test is purely about the rating
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -250,6 +252,7 @@ public class AverageAggregatorShould
 	{
 		// Records sit a few minutes into the interval so the previous interval's last value carries
 		// into the next interval (a record exactly at the interval start would suppress that).
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -401,6 +404,7 @@ public class AverageAggregatorShould
 		// arrives exactly at the interval start, it supersedes the carry-forward completely: the
 		// interval is restarted from scratch, so value AND min/max reflect only the new record,
 		// with no trace of the earlier value 10.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -429,6 +433,7 @@ public class AverageAggregatorShould
 		// Same as above, but the value carried into 7:00 is Missing. FinishInterval still writes no
 		// record for the current interval. When the real 7:00 record arrives at the interval start,
 		// it supersedes the missing carry-forward, so 7:00 is a clean 20 and is not marked Missing.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -459,6 +464,7 @@ public class AverageAggregatorShould
 		// carry-forward-only interval, because the raw source proves data already covers that
 		// interval's time. The "don't write the current interval" suppression only applies when
 		// nothing covers the interval at all (no own record AND no raw-source extension).
+
 		using var f = new SeriesFixture();   // the higher-level aggregator under test
 		using var g = new SeriesFixture();   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
 		using var rawAggregator = new AverageAggregator(g.Source, g.Dest) { IsRawSourceAggregator = true };
@@ -491,6 +497,7 @@ public class AverageAggregatorShould
 	{
 		// Minimal scenario: establish state with one in-window record, then add a record from
 		// before the destination's P1D length window and verify nothing changed.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -609,6 +616,7 @@ public class AverageAggregatorShould
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
+
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[

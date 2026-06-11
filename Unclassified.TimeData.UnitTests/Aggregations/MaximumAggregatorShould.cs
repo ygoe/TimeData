@@ -67,6 +67,7 @@ public class MaximumAggregatorShould
 		// each record into the running maximum using its MaxValue, so every interval result is the
 		// AggregateUnratedValues result raised by 5. Using Value or MinValue would yield a lower
 		// number.
+
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -113,6 +114,7 @@ public class MaximumAggregatorShould
 	public void AggregateRatedValues()
 	{
 		// Constant value 10 keeps the maximum trivial so the test is purely about the rating
+
 		using var f = new SeriesFixture();
 		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -261,6 +263,7 @@ public class MaximumAggregatorShould
 	{
 		// Descending values so the carried-forward value is the interval maximum and the
 		// carry-forward effect is visible.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -460,6 +463,7 @@ public class MaximumAggregatorShould
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
+
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[

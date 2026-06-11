@@ -80,13 +80,18 @@ internal sealed class SeriesFixture : IDisposable
 	///   <see cref="DefaultHourlyDestConfigWithMinMax"/> if unset.</param>
 	/// <param name="anchor">The anchor date for relative time calculations. Defaults to
 	///   <see cref="TestHelper.TestAnchorDate"/> if unset.</param>
-	public SeriesFixture(TimeSeriesConfig? sourceConfig = null, TimeSeriesConfig? destConfig = null, DateTime? anchor = null)
+	/// <param name="sourceFactory">An optional factory to create the source series, called with the
+	///   temporary directory, the file name prefix, and the source config. Use it to inject a derived
+	///   source (e.g. a counting/spying one). Defaults to a plain <see cref="FlexibleTimeSeries"/>.</param>
+	public SeriesFixture(TimeSeriesConfig? sourceConfig = null, TimeSeriesConfig? destConfig = null, DateTime? anchor = null, Func<string, string, TimeSeriesConfig, FlexibleTimeSeries>? sourceFactory = null)
 	{
 		Anchor = anchor ?? TestHelper.TestAnchorDate;
 		SourceConfig = sourceConfig ?? DefaultHourlySourceConfig();
 		DestConfig = destConfig ?? DefaultHourlyDestConfigWithMinMax();
 		TempDir = new TempDirectory();
-		Source = new FlexibleTimeSeries(TempDir.FullName, "src_", SourceConfig);
+		Source = sourceFactory is not null ?
+			sourceFactory(TempDir.FullName, "src_", SourceConfig) :
+			new FlexibleTimeSeries(TempDir.FullName, "src_", SourceConfig);
 		Dest = new FixedTimeSeries(TempDir.FullName, DestConfig.Interval.ToString(), DestConfig);
 	}
 

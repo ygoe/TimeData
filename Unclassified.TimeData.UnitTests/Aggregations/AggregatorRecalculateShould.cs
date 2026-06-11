@@ -18,6 +18,7 @@ public class AggregatorRecalculateShould
 	{
 		// Live-aggregate a few intervals, then recalculate the whole range. A clean full replay
 		// must reproduce exactly the same destination it built live (idempotency).
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -41,6 +42,7 @@ public class AggregatorRecalculateShould
 		// populated middle interval must leave the earlier intervals untouched and regenerate the
 		// later ones identically, including the carry-forward read from the 7:15 record that lies
 		// just before the recalculation point.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -63,6 +65,7 @@ public class AggregatorRecalculateShould
 		// 6:00 and 7:00 are finalized intervals. Corrupt both, then recalculate from 7:30. The 7:30
 		// point is floored to the 7:00 interval start, so 7:00 is rebuilt while 6:00 (an earlier
 		// interval) stays corrupted, proving the floor boundary in both directions.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -91,6 +94,7 @@ public class AggregatorRecalculateShould
 	{
 		// Recalculate must recompute from the source, not merely preserve whatever the destination
 		// holds. Corrupt two destination records and confirm a full recalculation repairs them.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -115,6 +119,7 @@ public class AggregatorRecalculateShould
 		// Recalculate deletes every destination record from the (floored) point onward before
 		// replaying the source. A stray destination record with no source backing must therefore be
 		// removed, while the legitimately backed intervals stay correct.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -139,6 +144,7 @@ public class AggregatorRecalculateShould
 	{
 		// Recalculate re-attaches the source event handlers (exactly once) and leaves the in-memory
 		// interval state consistent, so a subsequent live record continues aggregation seamlessly.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -166,6 +172,7 @@ public class AggregatorRecalculateShould
 	{
 		// Recalculating from a point past all data deletes nothing (no destination records at or
 		// after it) and replays nothing, leaving the destination as it was.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -186,6 +193,7 @@ public class AggregatorRecalculateShould
 	{
 		// Recalculating with no source and no destination data must not throw and must leave the
 		// destination empty.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -204,6 +212,7 @@ public class AggregatorRecalculateShould
 		// after 8:00. Recalculate seeds the interval state to the interval ending at 8:00, so the
 		// first replayed record (9:30) runs the same skip-fill path and refills 8:00 with the carried
 		// value, matching the live result.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();

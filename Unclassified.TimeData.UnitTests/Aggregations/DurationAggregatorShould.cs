@@ -59,6 +59,7 @@ public class DurationAggregatorShould
 		// are deliberately set so that the MinValue/MaxValue of the "active" records (value 1) fall
 		// outside the [1, 1] active range: had the aggregator looked at them instead of Value,
 		// those records would count as inactive and the durations would change.
+
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax(), SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
@@ -98,6 +99,7 @@ public class DurationAggregatorShould
 	{
 		// Duration ignores rating flags entirely (the result is a time, not a value); only the
 		// in-range duration accrues.
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
@@ -132,6 +134,7 @@ public class DurationAggregatorShould
 	{
 		// Duration also ignores Implausible and a source-provided Incomplete flag; only Missing
 		// affects the result flags. The finished interval therefore carries no flags.
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
@@ -414,6 +417,7 @@ public class DurationAggregatorShould
 		// carry-forward-only interval, because the raw source proves data already covers that
 		// interval's time. The "don't write the current interval" suppression only applies when
 		// nothing covers the interval at all (no own record AND no raw-source extension).
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // the higher-level aggregator under test
 		using var g = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
 		using var rawAggregator = new DurationAggregator(g.Source, g.Dest, [(1, 1)]) { IsRawSourceAggregator = true };
@@ -566,6 +570,7 @@ public class DurationAggregatorShould
 	{
 		// NormalizeValueRanges sorts by Min before comparing, so the same ranges in a different
 		// order are considered equal.
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(5, 7), (1, 3)]);
 
@@ -578,6 +583,7 @@ public class DurationAggregatorShould
 		// NormalizeValueRanges merges overlapping ranges, so the aggregator's two overlapping
 		// ranges normalize to the single covering range it is compared against. This works in both
 		// directions (own ranges and the other ranges are both normalized).
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (3, 8)]);
 
@@ -592,6 +598,7 @@ public class DurationAggregatorShould
 	{
 		// Touching ranges (the next Min equals the previous Max) are merged because the
 		// non-overlap condition is strictly greater-than.
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (5, 10)]);
 
@@ -612,6 +619,7 @@ public class DurationAggregatorShould
 	{
 		// A gap between the ranges (the next Min is strictly greater than the previous Max) keeps
 		// them separate, so they do not merge into the single covering range.
+
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (6, 10)]);
 

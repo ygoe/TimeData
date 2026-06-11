@@ -53,8 +53,10 @@ public abstract class Aggregator : IDisposable
 	/// destination's configured length) is replayed into the aggregation to back-fill an
 	/// aggregation created after source data already exists. If the destination is not empty, the
 	/// interval state is re-seeded from the last source record so that a still-open interval
-	/// continues seamlessly after an application restart. Destination records that are no longer
-	/// backed by any source data are trimmed.
+	/// continues seamlessly after an application restart. Existing destination records are kept
+	/// as-is, including the completed carry-forward fill beyond the last source record; nothing is
+	/// trimmed here (changing the source while aggregators are disconnected is unsupported, use
+	/// <see cref="Recalculate"/> to repair).
 	/// </remarks>
 	public void Initialize()
 	{
@@ -226,6 +228,19 @@ public abstract class Aggregator : IDisposable
 	/// </remarks>
 	protected abstract void Finish();
 
+	/// <summary>
+	/// Gets a value indicating whether this aggregator writes a destination record for a completed
+	/// interval that has no source records of its own, by carrying the last known value forward
+	/// into it. When <see langword="false"/>, intervals without their own source records produce no
+	/// destination record, so <see cref="FinishInterval"/> can skip the entire gap between the last
+	/// source record and the current time instead of stepping through every empty interval.
+	/// </summary>
+	/// <remarks>
+	/// This is intentionally abstract so every aggregator has to make an explicit decision; it must
+	/// not be forgotten when adding a new aggregator.
+	/// </remarks>
+	protected abstract bool FillsEmptyIntervals { get; }
+
 	#endregion Aggregator state operations
 
 	#region Public methods
@@ -240,8 +255,6 @@ public abstract class Aggregator : IDisposable
 	///   the current interval or earlier, this method does nothing.</param>
 	public void FinishInterval(DateTime currentTime)
 	{
-		// TODO: This causes a lot of work for abandoned source metrics (in Debug build). If the destination is already at a newer interval than the last source record, continue from there.
-
 		lock (locker)
 		{
 			// Make sure we can only go into the intended branch of the Add method.
@@ -386,6 +399,51 @@ public abstract class Aggregator : IDisposable
 							// That interval has just been finished, don't do it again
 							SetNextInterval();
 						}
+						if (finishIntervalOnly && !FillsEmptyIntervals)
+						{
+							// This aggregator writes nothing for intervals without their own source
+							// records, so the entire gap between the last source record and now
+							// stays empty. The last interval with data was already finalized by the
+							// Finish() above, so jump straight to the target interval instead of
+							// stepping through every empty interval (each of which would query the
+							// source and write nothing). Avoids O(gap) startup work for such
+							// aggregators over source series that no longer receive new records.
+							SetIntervalFromTime(targetIntervalStartUtc);
+						}
+						else if (finishIntervalOnly)
+						{
+							// Fast path for an abandoned source whose last record is far in the
+							// past: every interval between it and now is filled with the same
+							// carried-forward value, and a previous run already wrote those
+							// completed intervals to the destination (they survive a restart, see
+							// UpdateLastSourceRecordTime). Each iteration below rebuilds its state
+							// from the source independently (Start(default)), so we can resume
+							// right after the latest existing destination record instead of
+							// regenerating thousands of identical records. This avoids minutes of
+							// startup work for source series that no longer receive new records.
+							var lastDest = destination.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
+							if (!lastDest.IsEmpty)
+							{
+								var lastDestStartUtc = lastDest.Time;
+								destination.AdaptTimeZone(ref lastDestStartUtc, useUniversalTime: true);
+								// Only ever skip forward (the destination must already cover the
+								// start of the gap), and never past the target interval, because
+								// the Start after the loop must open the target interval.
+								if (lastDestStartUtc >= IntervalStartUtc)
+								{
+									SetIntervalFromTime(lastDestStartUtc);
+									// Skip the latest existing record's interval only if it is
+									// complete: a complete interval is final and will not change.
+									// An incomplete one means the previous run stopped mid-interval
+									// (or only had a provisional value), so it must be reprocessed;
+									// resume at it rather than after it.
+									if (!lastDest.Flags.HasFlag(TimeValueFlags.Incomplete))
+										SetNextInterval();
+									if (IntervalStartUtc > targetIntervalStartUtc)
+										SetIntervalFromTime(targetIntervalStartUtc);
+								}
+							}
+						}
 						while (IntervalStartUtc < targetIntervalStartUtc)
 						{
 							Log($"Add (skipped): {record} -> Start");
@@ -399,9 +457,9 @@ public abstract class Aggregator : IDisposable
 				}
 				else if (record.Time < IntervalStartUtc)
 				{
-					// Switch to an earlier interval and continue there, if the record is within an interval
-					// that is still completely available in the source series (incomplete intervals could
-					// not be processed so these old changes must be ignored)
+					// Switch to an earlier interval and continue there, if the record is within an
+					// interval that is still completely available in the source series (incomplete
+					// intervals could not be processed so these old changes must be ignored)
 					var sourceStartTime = source.StartTime;
 					source.AdaptTimeZone(ref sourceStartTime, useUniversalTime: true);
 					if (record.Time >= destination.Config.Interval.Ceiling(sourceStartTime))
@@ -413,11 +471,12 @@ public abstract class Aggregator : IDisposable
 				}
 				else if (record.Time == IntervalStartUtc && record.Time > LastAddRecordTime)
 				{
-					// A record arrives exactly at the interval start while the interval so far holds
-					// only a carried-forward value from before it (LastAddRecordTime is before the
-					// interval start). It supersedes the carry-forward entirely, so restart the interval
-					// cleanly: Start re-reads the source and skips the carry-forward, discarding the
-					// carried value's effect on the value, min/max, counts and flags.
+					// A record arrives exactly at the interval start while the interval so far
+					// holds only a carried-forward value from before it (LastAddRecordTime is
+					// before the interval start). It supersedes the carry-forward entirely, so
+					// restart the interval cleanly: Start re-reads the source and skips the
+					// carry-forward, discarding the carried value's effect on the value, min/max,
+					// counts and flags.
 					if (!record.IsEmpty)
 					{
 						Log($"Add (interval start supersede): {record} -> Start");
@@ -500,16 +559,27 @@ public abstract class Aggregator : IDisposable
 		}
 		else if (record.IsEmpty && record.Time == LastSourceRecordTime)
 		{
-			// The last record was deleted (or initialization call): find the (new) last record
+			// The last record was deleted (or initialization call): find the (new) last record. The
+			// initialization call passes TimeValue.Empty (time DateTime.MinValue); an actual
+			// deletion of the current last record passes that record's real time.
+			bool initializationLookup = record.Time == default;
 			var lastRecord = source.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
 			LastSourceRecordTime = lastRecord.Time;
 
-			// Delete destination records after the new LastSourceRecordTime, there is no reason to
-			// exist for those anymore
-			var excessRecords = destination.GetRange(LastSourceRecordTime.AddTicks(1), DateTime.MaxValue).ToList();
-			foreach (var excessRecord in excessRecords)
+			// On an actual deletion of the current last record, the destination records after the
+			// new last source record are now orphaned and must be removed.
+			// The initialization lookup deletes nothing: completed destination records beyond the
+			// last source record are the carry-forward fill that FinishInterval wrote for
+			// already-ended intervals; they are kept so FinishInterval can resume from there (see
+			// its skip-ahead) instead of regenerating the whole gap on every restart, and the
+			// still-open last interval is replayed by the re-seed in Initialize anyway.
+			if (!initializationLookup)
 			{
-				destination.AddOrUpdate(TimeValue.EmptyFor(excessRecord.Time));
+				var excessRecords = destination.GetRange(LastSourceRecordTime.AddTicks(1), DateTime.MaxValue).ToList();
+				foreach (var excessRecord in excessRecords)
+				{
+					destination.AddOrUpdate(TimeValue.EmptyFor(excessRecord.Time));
+				}
 			}
 			record = lastRecord;
 		}

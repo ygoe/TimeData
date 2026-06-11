@@ -39,6 +39,9 @@ public class SumAggregator : Aggregator
 	{
 	}
 
+	// Writes no record for an interval that has no source records of its own (no carry-forward).
+	protected override bool FillsEmptyIntervals => false;
+
 	protected override void Start(TimeValue record)
 	{
 		state = new();

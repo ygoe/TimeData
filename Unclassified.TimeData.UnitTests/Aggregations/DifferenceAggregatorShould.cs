@@ -59,6 +59,7 @@ public class DifferenceAggregatorShould
 		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
 		// around each main value (MinValue -5 and MaxValue +5). Difference only reads the main
 		// Value, so the result is identical to AggregateUnratedValues; the min/max range is ignored.
+
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -100,6 +101,7 @@ public class DifferenceAggregatorShould
 	public void AggregateRatedValues()
 	{
 		// Difference ignores rating flags (Good/Warning/Error); the differences are still computed.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -133,6 +135,7 @@ public class DifferenceAggregatorShould
 	public void AggregateValuesWithOtherFlags()
 	{
 		// Unlike ratings, Implausible and a source-provided Incomplete flag pass through.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -223,6 +226,7 @@ public class DifferenceAggregatorShould
 	{
 		// Difference can only emit a record once it computes a difference between two valid records.
 		// An all-missing interval therefore produces nothing at all (not even a Missing record).
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -255,6 +259,7 @@ public class DifferenceAggregatorShould
 	{
 		// Difference neither carries forward nor fills: skipped intervals stay empty. A missing
 		// last record also breaks the baseline for the next interval after the gap.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -288,6 +293,7 @@ public class DifferenceAggregatorShould
 	{
 		// The previous interval's last record is the baseline for the first difference of the next
 		// interval, even though that interval had only a single (non-differencable) record.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -403,6 +409,7 @@ public class DifferenceAggregatorShould
 	{
 		// A record exactly on the interval start still differences against the previous interval's
 		// last record (baseline): 130 - 110 = 20, not zero.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -430,6 +437,7 @@ public class DifferenceAggregatorShould
 	{
 		// maxPositiveChangeRate = 1 per second. The 6:15 -> 6:30 jump (+9890 over 900 s = 10.99/s)
 		// exceeds the limit and is excluded; the slow changes around it are still counted.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, 1.0, 1.0);
 		aggregator.Initialize();
@@ -488,6 +496,7 @@ public class DifferenceAggregatorShould
 	public void NegateDifferences()
 	{
 		// With NegateDifferences, a falling counter produces positive differences.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, true, null, null);
 		aggregator.Initialize();
@@ -513,6 +522,7 @@ public class DifferenceAggregatorShould
 	{
 		// Minimal scenario: two in-window records to establish a non-zero diff, then a record
 		// older than the P1D length window. State must not change.
+
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -572,6 +582,7 @@ public class DifferenceAggregatorShould
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
+
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[

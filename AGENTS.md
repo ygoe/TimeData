@@ -57,6 +57,8 @@ The library has two main layers: **storage** (`Storage/`) and **aggregations** (
 3. `FinishInterval(currentTime)` lets callers finalize past intervals even without new data (so destination doesn't lag).
 4. `Recalculate(fromTime)` detaches the event handlers, wipes destination records from `fromTime` onward, replays all source records, then re-attaches.
 
+**Connectivity invariant**: an aggregator that maintains a destination must stay subscribed to its source whenever the source changes. Add or delete source records only while all aggregators are connected; making those changes while disconnected corrupts the destination and is unsupported. Consequently `Initialize` trims nothing: it re-seeds the still-open last interval and preserves the completed carry-forward fill beyond the last source record, so `FinishInterval` can resume from the destination's latest interval instead of regenerating the whole gap for an abandoned source. Orphaned destination records are cleaned up only on a live delete of the current last source record. To repair a destination after unsupported offline source edits, call `Recalculate(fromTime)`.
+
 The `BufferRecordAddedEvent` mechanism on `TimeSeries` and the `destinationBufferedOverride` flag on `Aggregator` are how chained aggregators (e.g. 15s → 1min → 5min) avoid emitting one event per intermediate write. When source-buffering starts, destination-buffering is forced on for the duration.
 
 Concrete aggregators: `AverageAggregator`, `SumAggregator`, `MinimumAggregator`, `MaximumAggregator`, `DurationAggregator`, `DifferenceAggregator`.

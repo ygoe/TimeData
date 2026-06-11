@@ -23,6 +23,7 @@ public class AggregatorInitializeShould
 		// into it. After the restart, Initialize re-seeds the interval state from the last source
 		// record, so the next record continues the still-open 6:00 interval exactly as if the
 		// aggregator had never stopped.
+
 		var expected = BuildContinuous("6:15", "6:30", "6:45");
 
 		using var f = new SeriesFixture();
@@ -50,6 +51,7 @@ public class AggregatorInitializeShould
 		// Like the previous test, but the first record after the restart lands in a later interval.
 		// The resumed state must correctly finalize the 6:00 interval and carry its last value
 		// forward across the skipped 7:00 interval, matching an uninterrupted run.
+
 		var expected = BuildContinuous("6:15", "6:30", "8:30");
 
 		using var f = new SeriesFixture();
@@ -74,6 +76,7 @@ public class AggregatorInitializeShould
 		// Creating an aggregation after source data already exists must back-fill the destination
 		// from the source on Initialize (the empty-destination catch-up branch). The result must
 		// match feeding the same records live one by one.
+
 		var expected = BuildContinuous("6:15", "7:15", "8:15");
 
 		using var f = new SeriesFixture();
@@ -90,34 +93,42 @@ public class AggregatorInitializeShould
 	}
 
 	[TestMethod]
-	public void TrimDestinationRecordsBeyondLastSourceRecordOnResume()
+	public void PreserveCompletedFillRecordsBeyondLastSourceRecordOnResume()
 	{
-		// If source data was removed while the aggregator was down, the resume path must drop the
-		// now-orphaned destination records beyond the new last source record, so the destination
-		// does not keep stale intervals that no source data backs anymore. The remaining
-		// destination must match what an uninterrupted run of just the surviving source records
-		// would have produced (the previously finalized 7:00 interval legitimately re-opens as the
-		// new current interval once the 8:15 record that had finalized it is gone).
-		var expected = BuildContinuous("6:15", "7:15");
+		// An abandoned source (no new records) whose last record is in the past has its trailing
+		// intervals filled with the carried-forward value by FinishInterval. Those completed fill
+		// records must survive a restart: Initialize must not delete destination records beyond the
+		// last source record, so FinishInterval can later resume from there instead of regenerating
+		// the whole gap. (Changing the source while aggregators are disconnected is unsupported;
+		// use Recalculate to repair the destination if that happened.) Only the still-open last
+		// interval is replayed by the re-seed.
 
 		using var f = new SeriesFixture();
 		using (var aggregator1 = new AverageAggregator(f.Source, f.Dest))
 		{
 			aggregator1.Initialize();
-			f.AddSourceRecord("6:15", 10);
-			f.AddSourceRecord("7:15", 20);
-			f.AddSourceRecord("8:15", 30);
+			f.AddSourceRecord("6:00", 10);
+			aggregator1.FinishInterval(f.At("10:00"));
+			// The gap is filled with the carried-forward value, completed (no Incomplete flag).
+			f.AssertDestAtWithMinMax("8:00", 10, 10, 10);
 		}
 
-		// The last source record disappears while no aggregator is listening.
-		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("8:15")));
+		// Overwrite one fill record with a sentinel value the aggregation would never produce. If a
+		// fresh Initialize preserves the fill, the sentinel survives unchanged; if it instead
+		// trimmed the record, it would be empty, and if it regenerated it, it would be back to the
+		// carried-forward 10. Asserting the sentinel therefore proves the record is kept as-is, not
+		// recreated.
+		f.Dest.AddOrUpdate(new TimeValue(f.At("8:00"), 999));
 
+		// Restart: a fresh aggregator initializes against the now non-empty destination.
 		using var aggregator2 = new AverageAggregator(f.Source, f.Dest);
 		aggregator2.Initialize();
 
-		// 8:00 had no source backing anymore and was trimmed.
-		f.AssertDestEmptyAt("8:00");
-		AssertRecordsWithMinMax(expected, [.. f.Dest.GetRange(f.Anchor, DateTime.MaxValue)]);
+		// The manipulated fill record is preserved untouched (not trimmed, not regenerated)...
+		f.AssertDestAtWithMinMax("8:00", 999, 999, 999);
+		// ...and so are the surrounding completed fill records.
+		f.AssertDestAtWithMinMax("7:00", 10, 10, 10);
+		f.AssertDestAtWithMinMax("9:00", 10, 10, 10);
 	}
 
 	/// <summary>

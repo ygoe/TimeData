@@ -57,6 +57,9 @@ public class AverageAggregator : Aggregator
 	{
 	}
 
+	// Carries the last value forward, so a completed interval without its own records still gets a record.
+	protected override bool FillsEmptyIntervals => true;
+
 	protected override void Start(TimeValue record)
 	{
 		state = new();
