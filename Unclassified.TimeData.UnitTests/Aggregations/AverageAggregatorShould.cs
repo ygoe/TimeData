@@ -5,6 +5,9 @@ using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="AverageAggregator"/>.
+/// </summary>
 [TestClass]
 public class AverageAggregatorShould
 {
@@ -53,16 +56,15 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
+	/// min/max range (±5) around each main value. The time-weighted average Value reads only the main
+	/// Value, so the value column is identical; the destination min/max columns instead come from the
+	/// source's MinValue/MaxValue range and reach 5 wider on each side.
+	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
-		// around each main value (MinValue -5 and MaxValue +5). The time-weighted average Value is
-		// computed from the main Value only, so the value column is identical to
-		// AggregateUnratedValues. The destination min/max columns, however, are taken from the
-		// source's MinValue/MaxValue range, so they reach 5 wider on each side than the plain
-		// main-value range that AggregateUnratedValues produces.
-
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -97,11 +99,12 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Constant value 10 keeps the average trivial so the test is purely about rating propagation.
+	/// </summary>
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		// Constant value 10 keeps the average trivial so the test is purely about the rating
-
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -247,12 +250,13 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Records sit a few minutes into each interval so the previous interval's last value carries into
+	/// the next one (a record exactly at the interval start would suppress that).
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
-		// Records sit a few minutes into the interval so the previous interval's last value carries
-		// into the next interval (a record exactly at the interval start would suppress that).
-
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -396,15 +400,15 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// FinishInterval advances the interval but writes no record (a carry-forward value alone must not
+	/// produce one). When that interval's own first record then arrives exactly at the interval start,
+	/// it supersedes the carry-forward completely: the interval restarts from scratch, so value and
+	/// min/max reflect only the new record.
+	/// </summary>
 	[TestMethod]
 	public void ResetIntervalWhenRecordArrivesAtIntervalStartAfterFinishInterval()
 	{
-		// FinishInterval advances the current interval to 7:00 but writes no record for it (the
-		// carry-forward value alone must not produce a record). When 7:00's own first record then
-		// arrives exactly at the interval start, it supersedes the carry-forward completely: the
-		// interval is restarted from scratch, so value AND min/max reflect only the new record,
-		// with no trace of the earlier value 10.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -427,13 +431,14 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Like <see cref="ResetIntervalWhenRecordArrivesAtIntervalStartAfterFinishInterval"/>, but the
+	/// carried-forward value is Missing. The record arriving at the interval start supersedes the
+	/// missing carry-forward, so the interval is a clean value and is not marked Missing.
+	/// </summary>
 	[TestMethod]
 	public void ResetMissingCarryForwardWhenRecordArrivesAtIntervalStartAfterFinishInterval()
 	{
-		// Same as above, but the value carried into 7:00 is Missing. FinishInterval still writes no
-		// record for the current interval. When the real 7:00 record arrives at the interval start,
-		// it supersedes the missing carry-forward, so 7:00 is a clean 20 and is not marked Missing.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -456,15 +461,16 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// A higher-level aggregator connected to its raw-source aggregator (via RawSourceAggregator) must
+	/// still write a provisional value for a carry-forward-only current interval when the raw source
+	/// proves data already covers that interval's time. The "don't write the current interval"
+	/// suppression applies only when nothing covers the interval at all (no own record and no
+	/// raw-source extension).
+	/// </summary>
 	[TestMethod]
 	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
 	{
-		// A higher-level downsampling aggregator that is connected to the raw-source aggregator
-		// (via RawSourceAggregator) must still write a provisional value for its current
-		// carry-forward-only interval, because the raw source proves data already covers that
-		// interval's time. The "don't write the current interval" suppression only applies when
-		// nothing covers the interval at all (no own record AND no raw-source extension).
-
 		using var f = new SeriesFixture();   // the higher-level aggregator under test
 		using var g = new SeriesFixture();   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
 		using var rawAggregator = new AverageAggregator(g.Source, g.Dest) { IsRawSourceAggregator = true };
@@ -492,12 +498,13 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// A record older than the destination's length window is ignored: after establishing state with
+	/// one in-window record, adding a record from before the window leaves everything unchanged.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
-		// Minimal scenario: establish state with one in-window record, then add a record from
-		// before the destination's P1D length window and verify nothing changed.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -516,17 +523,15 @@ public class AverageAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
+	/// record's interval and forward-fill the intermediate intervals with its value (Average fills
+	/// empty intervals from the prior last value). Record times sit a few minutes into each hour, off
+	/// the interval boundary, so the carry-forward into the next interval is exercised.
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
-		// Minimal scenario: establish state at 10:15, then add an earlier in-window record at 5:15.
-		// Aggregator must rewind IntervalStart to 5:00 and forward-fill intermediate intervals with
-		// the earlier record's value (Average forward-fills empty intervals from the prior last
-		// value).
-		// Record times are deliberately a few minutes into each hour, NOT on the interval boundary;
-		// otherwise the carry-forward of a previous interval's last value into the new interval
-		// would not be exercised.
-
 		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
@@ -566,16 +571,16 @@ public class AverageAggregatorShould
 		f.AssertDestAtWithMinMax("10:00", 3, 3, 5, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Like <see cref="UpdatePastIntervalsWhenOutOfOrderEarlierTime"/>, but the recomputed last
+	/// interval holds two in-window records. This exercises the per-record carry-forward loop in
+	/// UpdateFollowingIntervals: the carried-forward value must fill only the gap before the first
+	/// record, not be re-added for every record (the span between consecutive records is already
+	/// covered by their own values).
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTimeWithMultipleRecordsInLastInterval()
 	{
-		// Like UpdatePastIntervalsWhenOutOfOrderEarlierTime, but the recomputed (last) interval at
-		// 10:00 holds TWO in-window records (10:15 and 10:30). This exercises the per-record
-		// carry-forward loop in UpdateFollowingIntervals: the carried-forward value from before the
-		// interval must fill only the gap before the FIRST record (10:00 to 10:15), not be re-added
-		// for every record. The span between consecutive in-window records is already covered by
-		// their own values.
-
 		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
@@ -611,12 +616,15 @@ public class AverageAggregatorShould
 		f.AssertDestAtWithMinMax("10:00", 4, 3, 7, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Aggregating a realistic batch of source data must yield correct per-interval results despite
+	/// out-of-order, replaced, and out-of-window records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateExistingData()
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
-
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
@@ -670,6 +678,11 @@ public class AverageAggregatorShould
 		f.AssertDestAtWithMinMax("15:00", 14, 14, 16, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source must
+	/// produce strictly varying values that change only gradually between adjacent destination records
+	/// at each level.
+	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevels()
 	{
@@ -735,6 +748,11 @@ public class AverageAggregatorShould
 		}
 	}
 
+	/// <summary>
+	/// Missing source records propagate correctly through two cascaded aggregation levels: the
+	/// destination intervals covering the missing span are marked Missing at both levels while the
+	/// surrounding intervals are not.
+	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevelsWithMissing()
 	{

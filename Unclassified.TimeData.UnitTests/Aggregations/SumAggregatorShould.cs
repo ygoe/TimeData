@@ -4,6 +4,9 @@ using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="SumAggregator"/>.
+/// </summary>
 [TestClass]
 public class SumAggregatorShould
 {
@@ -50,13 +53,14 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
+	/// min/max range (±5) around each main value. Sum reads only the main Value, so the result is
+	/// identical; the min/max range is ignored.
+	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
-		// around each main value (MinValue -5 and MaxValue +5). Sum only ever reads the main Value,
-		// so the result is identical to AggregateUnratedValues; the min/max range is ignored.
-
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -91,12 +95,13 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Sum ignores rating flags (Good/Warning/Error): the values are still summed, but the result
+	/// carries no rating.
+	/// </summary>
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		// Sum ignores rating flags (Good/Warning/Error): the values are still summed, but the
-		// result carries no rating.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -126,11 +131,12 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Unlike ratings, Implausible and a source-provided Incomplete flag pass through to the result.
+	/// </summary>
 	[TestMethod]
 	public void AggregateValuesWithOtherFlags()
 	{
-		// Unlike ratings, Implausible and a source-provided Incomplete flag pass through.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -210,12 +216,13 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Sum neither carries forward nor fills: the empty intervals after a missing record stay empty;
+	/// only the missing record's own interval is affected.
+	/// </summary>
 	[TestMethod]
 	public void CarryMissingForwardToFollowingIntervals()
 	{
-		// Sum neither carries forward nor fills: the empty intervals after the missing record stay
-		// empty; only the missing record's own interval is affected.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -240,11 +247,12 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Sum does not carry forward: each interval sums only its own records.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
-		// Sum does not carry forward: each interval sums only its own records.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -269,11 +277,12 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Skipped intervals are not filled; they stay empty.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardAcrossSkippedIntervals()
 	{
-		// Skipped intervals are not filled; they stay empty.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -344,16 +353,16 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Sum writes nothing for intervals without their own records (FillsEmptyIntervals is false), so
+	/// when the last source record is far in the past, FinishInterval must jump straight to the target
+	/// interval instead of stepping through every empty one. The result is the same either way: the
+	/// last interval with data is finalized, the gap stays empty, and the state advances to the target
+	/// so later live records still aggregate correctly.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalSkipsEmptyGapForAbandonedSource()
 	{
-		// Sum writes nothing for intervals without their own records (FillsEmptyIntervals is
-		// false), so when the last source record is far in the past, FinishInterval must jump
-		// straight to the target interval rather than stepping through every empty interval. The
-		// result must be the same either way: the last interval with data is finalized, the gap
-		// stays empty, and the aggregator state advances to the target so later live records still
-		// aggregate correctly.
-
 		using var f = new SeriesFixture(sourceFactory: (dir, prefix, cfg) => new CountingFlexibleTimeSeries(dir, prefix, cfg));
 		var spy = (CountingFlexibleTimeSeries)f.Source;
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
@@ -403,16 +412,15 @@ public class SumAggregatorShould
 		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
+	/// record's interval; the intermediate intervals stay empty because Sum does not forward-fill.
+	/// Record times sit a few minutes into each hour, off the interval boundary, matching the
+	/// forward-filling aggregators' setup.
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
-		// Establish state at 10:00 with one record, then add an earlier in-window record at 5:15.
-		// Aggregator rewinds IntervalStart to 5:00. Intermediate intervals 6:00 to 9:00 stay empty
-		// because SumAggregator does not forward-fill.
-		// Record times are deliberately a few minutes into each hour, NOT on the interval
-		// boundary; otherwise the carry-forward of a previous interval's last value into the new
-		// interval would not be exercised.
-
 		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
@@ -439,12 +447,15 @@ public class SumAggregatorShould
 		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Aggregating a realistic batch of source data must yield correct per-interval results despite
+	/// out-of-order, replaced, and out-of-window records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateExistingData()
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
-
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[

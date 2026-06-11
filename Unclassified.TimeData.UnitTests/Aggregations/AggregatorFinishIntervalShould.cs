@@ -12,21 +12,15 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class AggregatorFinishIntervalShould
 {
+	/// <summary>
+	/// An abandoned source (no new records) whose last record is far in the past must not regenerate
+	/// the carry-forward fill a previous run already wrote. After a restart, FinishInterval resumes
+	/// right after the latest existing destination record and fills only the intervals that elapsed
+	/// since, instead of replaying every interval from the (much earlier) last source record.
+	/// </summary>
 	[TestMethod]
 	public void ResumeFromLatestDestinationRecordForAbandonedSource()
 	{
-		// An abandoned source (no new records) whose last record is far in the past must not
-		// regenerate the carry-forward fill that a previous run already wrote up to its "now".
-		// After a restart, Initialize re-seeds the in-memory state back to the last source record,
-		// so a naive FinishInterval would replay every interval from there to the new now - minutes
-		// of work for a source whose last record is days old. Instead it resumes right after the
-		// latest existing destination record and fills only the intervals that elapsed since.
-		//
-		// The optimized and naive paths produce the same output, so the skip-ahead is verified with
-		// a sentinel: a value planted into an already-filled interval. It must survive both the
-		// restart (Initialize keeps completed fill) and FinishInterval (which skips past it); a
-		// full replay would overwrite it with the carried-forward value.
-
 		using var f = new SeriesFixture();
 
 		// First run: one source record on an interval boundary, then fill the gap up to 10:00.
@@ -65,14 +59,15 @@ public class AggregatorFinishIntervalShould
 		f.AssertDestEmptyAt("13:00");
 	}
 
+	/// <summary>
+	/// The resume skip-ahead may only skip past the latest destination record if it is complete (a
+	/// complete interval is final and will not change). An incomplete latest record means the previous
+	/// run stopped mid-interval or wrote only a provisional value, so FinishInterval must reprocess it
+	/// rather than skip over it.
+	/// </summary>
 	[TestMethod]
 	public void ReprocessIncompleteLatestDestinationRecordOnResume()
 	{
-		// The resume skip-ahead may only skip past the latest destination record if it is complete:
-		// a complete interval is final and will not change. An incomplete latest record means the
-		// previous run stopped mid-interval (or only had a provisional value), so FinishInterval
-		// must reprocess it rather than skip over it.
-
 		using var f = new SeriesFixture();
 		using (var aggregator = new AverageAggregator(f.Source, f.Dest))
 		{

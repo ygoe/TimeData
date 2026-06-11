@@ -3,26 +3,25 @@ using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for other non-virtual methods on the abstract <see cref="Aggregator"/> base class. A
+/// single concrete aggregator implementation is enough for each test. Methods tested with multiple
+/// test cases go into separate test classes.
+/// </summary>
 [TestClass]
 public class AggregatorShould
 {
 	/// <summary>
-	/// Tests for how the abstract <see cref="Aggregator"/> base class reacts when the current last
-	/// source record is deleted while the aggregator stays connected (the only supported way to remove
-	/// source data; offline deletions are unsupported and need <see cref="Aggregator.Recalculate"/>). A
-	/// single concrete implementation is enough to exercise it; <see cref="AverageAggregator"/> is used
-	/// because it is the most common downsampling case and the only one that emits distinct min/max
-	/// values.
+	/// Deleting the current last source record while the aggregator stays connected (a live
+	/// RecordAdded) must trim every destination record beyond the new last source record: the
+	/// carry-forward fill there only existed because of the deleted record. This is the live
+	/// counterpart of the offline deletion that <see cref="Aggregator.Initialize"/> deliberately
+	/// leaves untouched (offline source changes are unsupported and are repaired with
+	/// <see cref="Aggregator.Recalculate"/>).
 	/// </summary>
 	[TestMethod]
 	public void TrimOrphanedDestinationRecordsWhenLastSourceRecordDeleted()
 	{
-		// Two source records far apart leave carry-forward fill in the destination intervals
-		// between them. Deleting the later source record while connected orphans that fill (it only
-		// existed because of the deleted record), so the aggregator must remove every destination
-		// record beyond the new last source record. This is the live counterpart of the unsupported
-		// offline deletion that Initialize deliberately does not clean up.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();

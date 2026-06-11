@@ -4,6 +4,9 @@ using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="DurationAggregator"/>.
+/// </summary>
 [TestClass]
 public class DurationAggregatorShould
 {
@@ -50,16 +53,16 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
+	/// min/max range around each main value. Duration maps only the main Value through its range list,
+	/// so the result is identical; the min/max range is ignored. The ranges are deliberately set so
+	/// the active records' MinValue/MaxValue fall outside the [1, 1] active range: had the aggregator
+	/// read them instead of Value, those records would count as inactive and the durations would change.
+	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
-		// around each main value. Duration maps only the main Value through its range list, so the
-		// result is identical to AggregateUnratedValues; the min/max range is ignored. The ranges
-		// are deliberately set so that the MinValue/MaxValue of the "active" records (value 1) fall
-		// outside the [1, 1] active range: had the aggregator looked at them instead of Value,
-		// those records would count as inactive and the durations would change.
-
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax(), SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
@@ -94,12 +97,13 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Duration ignores rating flags entirely (the result is a time, not a value); only the in-range
+	/// duration accrues.
+	/// </summary>
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		// Duration ignores rating flags entirely (the result is a time, not a value); only the
-		// in-range duration accrues.
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
@@ -129,12 +133,13 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Duration also ignores Implausible and a source-provided Incomplete flag; only Missing affects
+	/// the result flags, so the finished interval carries none.
+	/// </summary>
 	[TestMethod]
 	public void AggregateValuesWithOtherFlags()
 	{
-		// Duration also ignores Implausible and a source-provided Incomplete flag; only Missing
-		// affects the result flags. The finished interval therefore carries no flags.
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
 		aggregator.Initialize();
@@ -409,15 +414,16 @@ public class DurationAggregatorShould
 		f.AssertDestAt("6:00", 45 * 60);
 	}
 
+	/// <summary>
+	/// A higher-level aggregator connected to its raw-source aggregator (via RawSourceAggregator) must
+	/// still write a provisional value for a carry-forward-only current interval when the raw source
+	/// proves data already covers that interval's time. The "don't write the current interval"
+	/// suppression applies only when nothing covers the interval at all (no own record and no
+	/// raw-source extension).
+	/// </summary>
 	[TestMethod]
 	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
 	{
-		// A higher-level downsampling aggregator that is connected to the raw-source aggregator
-		// (via RawSourceAggregator) must still write a provisional value for its current
-		// carry-forward-only interval, because the raw source proves data already covers that
-		// interval's time. The "don't write the current interval" suppression only applies when
-		// nothing covers the interval at all (no own record AND no raw-source extension).
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // the higher-level aggregator under test
 		using var g = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
 		using var rawAggregator = new DurationAggregator(g.Source, g.Dest, [(1, 1)]) { IsRawSourceAggregator = true };
@@ -470,17 +476,15 @@ public class DurationAggregatorShould
 		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
+	/// record's interval and forward-fill the intermediate intervals with its value; since value 1 is
+	/// in range, each full hour accrues the full 3600 seconds. Record times sit a few minutes into each
+	/// hour, off the interval boundary, so the carry-forward into the next interval is exercised.
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
-		// Establish state at 10:00 with value=1, then add an earlier in-window record at 5:15.
-		// Aggregator rewinds IntervalStart to 5:00. Intermediate intervals 6:00 to 9:00 inherit the
-		// rewind record's value: since value=1 matches the Eq1 trigger, each full hour gets
-		// duration=3600 seconds.
-		// Record times are deliberately a few minutes into each hour, NOT on the interval
-		// boundary; otherwise the carry-forward of a previous interval's last value into the new
-		// interval would not be exercised.
-
 		// Arrange
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
@@ -511,16 +515,16 @@ public class DurationAggregatorShould
 		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Like <see cref="UpdatePastIntervalsWhenOutOfOrderEarlierTime"/>, but the recomputed last
+	/// interval holds two in-window records. This exercises the per-record carry-forward loop in
+	/// UpdateFollowingIntervals: the carried-forward value must fill only the gap before the first
+	/// record, not be re-added for every record (the span between consecutive records is already
+	/// covered by their own values).
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTimeWithMultipleRecordsInLastInterval()
 	{
-		// Like UpdatePastIntervalsWhenOutOfOrderEarlierTime, but the recomputed (last) interval at
-		// 10:00 holds TWO in-window records (10:15 and 10:30). This exercises the per-record
-		// carry-forward loop in UpdateFollowingIntervals: the carried-forward value from before the
-		// interval must fill only the gap before the FIRST record (10:00 to 10:15), not be re-added
-		// for every record. The span between consecutive in-window records is already covered by
-		// their own values.
-
 		// Arrange
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
@@ -565,25 +569,27 @@ public class DurationAggregatorShould
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 1)]));
 	}
 
+	/// <summary>
+	/// NormalizeValueRanges sorts by Min before comparing, so the same ranges in a different order are
+	/// considered equal.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesEqualRegardlessOfOrder()
 	{
-		// NormalizeValueRanges sorts by Min before comparing, so the same ranges in a different
-		// order are considered equal.
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(5, 7), (1, 3)]);
 
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 3), (5, 7)]));
 	}
 
+	/// <summary>
+	/// NormalizeValueRanges merges overlapping ranges, so two overlapping ranges normalize to the
+	/// single covering range they are compared against. This works in both directions (both operands
+	/// are normalized).
+	/// </summary>
 	[TestMethod]
 	public void ConsiderOverlappingValueRangesEqualToTheirMergedForm()
 	{
-		// NormalizeValueRanges merges overlapping ranges, so the aggregator's two overlapping
-		// ranges normalize to the single covering range it is compared against. This works in both
-		// directions (own ranges and the other ranges are both normalized).
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (3, 8)]);
 
@@ -593,12 +599,13 @@ public class DurationAggregatorShould
 		Assert.IsTrue(aggregator2.AreValueRangesEqual([(1, 5), (3, 8)]));
 	}
 
+	/// <summary>
+	/// Touching ranges (the next Min equals the previous Max) are merged, because the non-overlap
+	/// condition is strictly greater-than.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderAdjacentValueRangesEqualToTheirMergedForm()
 	{
-		// Touching ranges (the next Min equals the previous Max) are merged because the
-		// non-overlap condition is strictly greater-than.
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (5, 10)]);
 
@@ -614,12 +621,13 @@ public class DurationAggregatorShould
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 6)]));
 	}
 
+	/// <summary>
+	/// A gap between ranges (the next Min strictly greater than the previous Max) keeps them separate,
+	/// so they do not merge into the single covering range.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesUnequalWhenSeparatedByGap()
 	{
-		// A gap between the ranges (the next Min is strictly greater than the previous Max) keeps
-		// them separate, so they do not merge into the single covering range.
-
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (6, 10)]);
 

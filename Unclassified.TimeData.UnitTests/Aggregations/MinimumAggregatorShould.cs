@@ -5,6 +5,9 @@ using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="MinimumAggregator"/>.
+/// </summary>
 [TestClass]
 public class MinimumAggregatorShould
 {
@@ -59,15 +62,15 @@ public class MinimumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
+	/// min/max range (±5) around each main value. The aggregator folds each record into the running
+	/// minimum using its MinValue, so every interval result is lowered by 5; using Value or MaxValue
+	/// would yield a higher number.
+	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
-		// around each main value (MinValue -5 and MaxValue +5). The MinimumAggregator must fold
-		// each record into the running minimum using its MinValue, so every interval result is the
-		// AggregateUnratedValues result lowered by 5. Using Value or MaxValue would yield a higher
-		// number.
-
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -110,11 +113,12 @@ public class MinimumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Constant value 10 keeps the minimum trivial so the test is purely about rating propagation.
+	/// </summary>
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		// Constant value 10 keeps the minimum trivial so the test is purely about the rating
-
 		using var f = new SeriesFixture();
 		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
@@ -419,16 +423,15 @@ public class MinimumAggregatorShould
 		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
+	/// record's interval and forward-fill the intermediate intervals with its value (Minimum fills
+	/// empty intervals from the prior last value). Record times sit a few minutes into each hour, off
+	/// the interval boundary, so the carry-forward into the next interval is exercised.
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
-		// Establish state at 10:00 with one record, then add an earlier in-window record at 5:15.
-		// Aggregator rewinds IntervalStart to 5:00 and forward-fills 6:00 to 9:00 with the rewind
-		// record's value (Minimum forward-fills empty intervals).
-		// Record times are deliberately a few minutes into each hour, NOT on the interval
-		// boundary; otherwise the carry-forward of a previous interval's last value into the new
-		// interval would not be exercised.
-
 		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
@@ -455,12 +458,15 @@ public class MinimumAggregatorShould
 		f.AssertDestAt("10:00", 3, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Aggregating a realistic batch of source data must yield correct per-interval results despite
+	/// out-of-order, replaced, and out-of-window records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateExistingData()
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
-
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
@@ -514,6 +520,11 @@ public class MinimumAggregatorShould
 		f.AssertDestAt("15:00", 14, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source must
+	/// produce strictly varying values that change only gradually between adjacent destination records
+	/// at each level.
+	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevels()
 	{
@@ -579,6 +590,11 @@ public class MinimumAggregatorShould
 		}
 	}
 
+	/// <summary>
+	/// Missing source records propagate correctly through two cascaded aggregation levels: the
+	/// destination intervals covering the missing span are marked Missing at both levels while the
+	/// surrounding intervals are not.
+	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevelsWithMissing()
 	{

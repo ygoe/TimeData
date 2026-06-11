@@ -16,14 +16,14 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class AggregatorInitializeShould
 {
+	/// <summary>
+	/// A restart in the middle of an open interval must not lose the records already aggregated into
+	/// it: Initialize re-seeds the interval state from the last source record, so the next record
+	/// continues the still-open interval exactly as if the aggregator had never stopped.
+	/// </summary>
 	[TestMethod]
 	public void ResumePartialIntervalSeamlesslyAfterRestart()
 	{
-		// A restart in the middle of an open interval must not lose the records already aggregated
-		// into it. After the restart, Initialize re-seeds the interval state from the last source
-		// record, so the next record continues the still-open 6:00 interval exactly as if the
-		// aggregator had never stopped.
-
 		var expected = BuildContinuous("6:15", "6:30", "6:45");
 
 		using var f = new SeriesFixture();
@@ -45,13 +45,14 @@ public class AggregatorInitializeShould
 		AssertRecordsWithMinMax(expected, [.. f.Dest.GetRange(f.Anchor, DateTime.MaxValue)]);
 	}
 
+	/// <summary>
+	/// Like <see cref="ResumePartialIntervalSeamlesslyAfterRestart"/>, but the first record after the
+	/// restart lands in a later interval. The resumed state must finalize the open interval and carry
+	/// its last value forward across the skipped interval, matching an uninterrupted run.
+	/// </summary>
 	[TestMethod]
 	public void FinishCarriedIntervalAfterRestartWhenNextRecordIsLater()
 	{
-		// Like the previous test, but the first record after the restart lands in a later interval.
-		// The resumed state must correctly finalize the 6:00 interval and carry its last value
-		// forward across the skipped 7:00 interval, matching an uninterrupted run.
-
 		var expected = BuildContinuous("6:15", "6:30", "8:30");
 
 		using var f = new SeriesFixture();
@@ -70,13 +71,14 @@ public class AggregatorInitializeShould
 		AssertRecordsWithMinMax(expected, [.. f.Dest.GetRange(f.Anchor, DateTime.MaxValue)]);
 	}
 
+	/// <summary>
+	/// Creating an aggregation after source data already exists must back-fill the destination from
+	/// the source on Initialize (the empty-destination catch-up branch), producing the same result as
+	/// feeding the records live one by one.
+	/// </summary>
 	[TestMethod]
 	public void LoadExistingSourceDataWhenDestinationIsEmpty()
 	{
-		// Creating an aggregation after source data already exists must back-fill the destination
-		// from the source on Initialize (the empty-destination catch-up branch). The result must
-		// match feeding the same records live one by one.
-
 		var expected = BuildContinuous("6:15", "7:15", "8:15");
 
 		using var f = new SeriesFixture();
@@ -92,17 +94,15 @@ public class AggregatorInitializeShould
 		AssertRecordsWithMinMax(expected, [.. f.Dest.GetRange(f.Anchor, DateTime.MaxValue)]);
 	}
 
+	/// <summary>
+	/// Completed fill records that FinishInterval wrote into the trailing intervals of an abandoned
+	/// source must survive a restart: Initialize must not delete destination records beyond the last
+	/// source record (only the still-open last interval is replayed), so FinishInterval can later
+	/// resume from there instead of regenerating the whole gap.
+	/// </summary>
 	[TestMethod]
 	public void PreserveCompletedFillRecordsBeyondLastSourceRecordOnResume()
 	{
-		// An abandoned source (no new records) whose last record is in the past has its trailing
-		// intervals filled with the carried-forward value by FinishInterval. Those completed fill
-		// records must survive a restart: Initialize must not delete destination records beyond the
-		// last source record, so FinishInterval can later resume from there instead of regenerating
-		// the whole gap. (Changing the source while aggregators are disconnected is unsupported;
-		// use Recalculate to repair the destination if that happened.) Only the still-open last
-		// interval is replayed by the re-seed.
-
 		using var f = new SeriesFixture();
 		using (var aggregator1 = new AverageAggregator(f.Source, f.Dest))
 		{

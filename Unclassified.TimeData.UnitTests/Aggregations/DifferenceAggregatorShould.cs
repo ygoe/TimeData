@@ -4,6 +4,9 @@ using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="DifferenceAggregator"/>.
+/// </summary>
 [TestClass]
 public class DifferenceAggregatorShould
 {
@@ -53,13 +56,14 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
+	/// min/max range (±5) around each main value. Difference reads only the main Value, so the result
+	/// is identical; the min/max range is ignored.
+	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		// Same scenario as AggregateUnratedValues, but the source carries a deviating min/max range
-		// around each main value (MinValue -5 and MaxValue +5). Difference only reads the main
-		// Value, so the result is identical to AggregateUnratedValues; the min/max range is ignored.
-
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -97,11 +101,12 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Difference ignores rating flags (Good/Warning/Error); the differences are still computed.
+	/// </summary>
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		// Difference ignores rating flags (Good/Warning/Error); the differences are still computed.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -131,11 +136,12 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Unlike ratings, Implausible and a source-provided Incomplete flag pass through to the result.
+	/// </summary>
 	[TestMethod]
 	public void AggregateValuesWithOtherFlags()
 	{
-		// Unlike ratings, Implausible and a source-provided Incomplete flag pass through.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -221,12 +227,13 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Difference can only emit a record once it computes a difference between two valid records, so an
+	/// all-missing interval produces nothing at all (not even a Missing record).
+	/// </summary>
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
-		// Difference can only emit a record once it computes a difference between two valid records.
-		// An all-missing interval therefore produces nothing at all (not even a Missing record).
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -254,12 +261,13 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Difference neither carries forward nor fills: skipped intervals stay empty, and a missing last
+	/// record also breaks the baseline for the next interval after the gap.
+	/// </summary>
 	[TestMethod]
 	public void CarryMissingForwardToFollowingIntervals()
 	{
-		// Difference neither carries forward nor fills: skipped intervals stay empty. A missing
-		// last record also breaks the baseline for the next interval after the gap.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -288,12 +296,13 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// The previous interval's last record is the baseline for the first difference of the next
+	/// interval, even when that interval held only a single (non-differencable) record.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
-		// The previous interval's last record is the baseline for the first difference of the next
-		// interval, even though that interval had only a single (non-differencable) record.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -404,12 +413,13 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// A record exactly on the interval start still differences against the previous interval's last
+	/// record (the baseline), so the result is the actual difference, not zero.
+	/// </summary>
 	[TestMethod]
 	public void SuppressCarryForwardForRecordAtIntervalStart()
 	{
-		// A record exactly on the interval start still differences against the previous interval's
-		// last record (baseline): 130 - 110 = 20, not zero.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -432,12 +442,13 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// maxPositiveChangeRate is 1 per second: the 6:15→6:30 jump (≈11/s) exceeds the limit and is
+	/// excluded, while the slower changes around it are still counted.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreChangesExceedingMaxChangeRate()
 	{
-		// maxPositiveChangeRate = 1 per second. The 6:15 -> 6:30 jump (+9890 over 900 s = 10.99/s)
-		// exceeds the limit and is excluded; the slow changes around it are still counted.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, 1.0, 1.0);
 		aggregator.Initialize();
@@ -492,11 +503,12 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// With NegateDifferences, a falling counter produces positive differences.
+	/// </summary>
 	[TestMethod]
 	public void NegateDifferences()
 	{
-		// With NegateDifferences, a falling counter produces positive differences.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, true, null, null);
 		aggregator.Initialize();
@@ -517,12 +529,13 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// A record older than the destination's length window is ignored: after two in-window records
+	/// establish a non-zero difference, adding a record from before the window leaves state unchanged.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
-		// Minimal scenario: two in-window records to establish a non-zero diff, then a record
-		// older than the P1D length window. State must not change.
-
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
 		aggregator.Initialize();
@@ -538,15 +551,15 @@ public class DifferenceAggregatorShould
 		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
+	/// record's interval, which then becomes the new baseline for the recomputed last interval. Record
+	/// times sit a few minutes into each hour, off the interval boundary, matching the forward-filling
+	/// aggregators' setup.
+	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
-		// Minimal scenario: establish a non-zero diff in 10:00, then add an earlier in-window
-		// record at 5:15. Aggregator must rewind IntervalStart to 5:00.
-		// Record times are deliberately a few minutes into each hour, NOT on the interval
-		// boundary; otherwise the carry-forward of a previous interval's last value into the new
-		// interval would not be exercised.
-
 		// Arrange
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, null, null);
@@ -577,12 +590,15 @@ public class DifferenceAggregatorShould
 		f.AssertDestAt("10:00", 55, TimeValueFlags.Incomplete);
 	}
 
+	/// <summary>
+	/// Aggregating a realistic batch of source data must yield correct per-interval results despite
+	/// out-of-order, replaced, and out-of-window records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateExistingData()
 	{
 		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
 		// so a local array beats inlining 18 records twice.
-
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
