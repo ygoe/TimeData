@@ -433,11 +433,11 @@ public abstract class Aggregator : IDisposable
 								{
 									SetIntervalFromTime(lastDestStartUtc);
 									// Skip the latest existing record's interval only if it is
-									// complete: a complete interval is final and will not change.
-									// An incomplete one means the previous run stopped mid-interval
-									// (or only had a provisional value), so it must be reprocessed;
-									// resume at it rather than after it.
-									if (!lastDest.Flags.HasFlag(TimeValueFlags.Incomplete))
+									// final and will not change. A provisional one means the
+									// previous run stopped mid-interval (the interval was not
+									// finished yet), so it must be reprocessed; resume at it
+									// rather than after it.
+									if (!lastDest.Flags.HasFlag(TimeValueFlags.Provisional))
 										SetNextInterval();
 									if (IntervalStartUtc > targetIntervalStartUtc)
 										SetIntervalFromTime(targetIntervalStartUtc);
@@ -644,7 +644,7 @@ public abstract class Aggregator : IDisposable
 	///   the Incomplete flag instead.</item>
 	/// <item>A higher non-missing rating(Good &lt; Warning &lt; Error) is propagated and raises the
 	///   interval rating.</item>
-	/// <item>Incomplete and Implausible are OR-ed in.</item>
+	/// <item>Implausible, Incomplete and Provisional are OR-ed in.</item>
 	/// </list>
 	/// </remarks>
 	protected static void UpdateFlags(ref TimeValueFlags flags, TimeValueFlags newFlags, bool allRatings = true)
@@ -652,10 +652,12 @@ public abstract class Aggregator : IDisposable
 		var rating = flags & TimeValueFlags.RatingMask;
 		bool implausible = flags.HasFlag(TimeValueFlags.Implausible);
 		bool incomplete = flags.HasFlag(TimeValueFlags.Incomplete);
+		bool provisional = flags.HasFlag(TimeValueFlags.Provisional);
 
 		var newRating = newFlags & TimeValueFlags.RatingMask;
 		bool newImplausible = newFlags.HasFlag(TimeValueFlags.Implausible);
 		bool newIncomplete = newFlags.HasFlag(TimeValueFlags.Incomplete);
+		bool newProvisional = newFlags.HasFlag(TimeValueFlags.Provisional);
 
 		if (newRating == TimeValueFlags.Missing)
 		{
@@ -675,12 +677,15 @@ public abstract class Aggregator : IDisposable
 			implausible = true;
 		if (newIncomplete)
 			incomplete = true;
+		if (newProvisional)
+			provisional = true;
 
 		flags = rating;
 		if (flags != TimeValueFlags.Missing)
 		{
 			if (implausible) flags |= TimeValueFlags.Implausible;
 			if (incomplete) flags |= TimeValueFlags.Incomplete;
+			if (provisional) flags |= TimeValueFlags.Provisional;
 		}
 	}
 

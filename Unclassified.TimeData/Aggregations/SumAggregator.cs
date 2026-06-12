@@ -104,9 +104,9 @@ public class SumAggregator : Aggregator
 
 		if (!state.IsComplete)
 		{
-			// Incomplete intervals are marked incomplete to not trigger conditions prematurely
+			// Unfinished intervals are marked provisional to not trigger conditions prematurely
 			if (state.Flags != TimeValueFlags.Missing)
-				state.Flags |= TimeValueFlags.Incomplete;
+				state.Flags |= TimeValueFlags.Provisional;
 		}
 
 		if (state.TotalCountInInterval > 0)

@@ -68,10 +68,11 @@ public class AggregatorShould
 			f.AssertDestMissingAt("6:00");
 		});
 		// A rated record arrives within the same interval (an Update, not a new interval), so the
-		// Missing rating is replaced by the record's Good rating and the interval is Incomplete.
+		// Missing rating is replaced by the record's Good rating and the interval is Incomplete
+		// (and still Provisional because it is not finished yet).
 		f.Step(2, "6:30", 10, TimeValueFlags.Good, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Good | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Good | TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();

@@ -52,15 +52,16 @@ public enum TimeValueFlags : byte
 	// TODO: Change Aggregations to consider these values as Missing, add tests
 
 	/// <summary>
-	/// The aggregated value is incomplete because some source values were missing.
+	/// The aggregated value is incomplete because some source values were missing or were
+	/// excluded from the aggregation.
 	/// </summary>
 	Incomplete = 0b1_0000,
 
 	/// <summary>
-	/// The aggregated value is preliminary because the aggregation interval is not finished yet.
+	/// The aggregated value is provisional because the aggregation interval is not finished yet
+	/// and more source records are expected.
 	/// </summary>
-	Preliminary = 0b10_0000,
-	// TODO: Rename to Provisional; Split out flag from Incomplete
+	Provisional = 0b10_0000,
 
 	/// <summary>
 	/// The time in this record is in a local time zone. This flag should never be saved to the

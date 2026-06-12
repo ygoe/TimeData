@@ -109,7 +109,7 @@ public class AggregatorInitializeShould
 			aggregator1.Initialize();
 			f.AddSourceRecord("6:00", 10);
 			aggregator1.FinishInterval(f.At("10:00"));
-			// The gap is filled with the carried-forward value, completed (no Incomplete flag).
+			// The gap is filled with the carried-forward value, completed (no Provisional flag).
 			f.AssertDestAtWithMinMax("8:00", 10, 10, 10);
 		}
 

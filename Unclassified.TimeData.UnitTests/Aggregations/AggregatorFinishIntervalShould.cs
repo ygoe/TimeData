@@ -60,13 +60,12 @@ public class AggregatorFinishIntervalShould
 	}
 
 	/// <summary>
-	/// The resume skip-ahead may only skip past the latest destination record if it is complete (a
-	/// complete interval is final and will not change). An incomplete latest record means the previous
-	/// run stopped mid-interval or wrote only a provisional value, so FinishInterval must reprocess it
-	/// rather than skip over it.
+	/// The resume skip-ahead may only skip past the latest destination record if it is final (a
+	/// finished interval will not change). A provisional latest record means the previous run
+	/// stopped mid-interval, so FinishInterval must reprocess it rather than skip over it.
 	/// </summary>
 	[TestMethod]
-	public void ReprocessIncompleteLatestDestinationRecordOnResume()
+	public void ReprocessProvisionalLatestDestinationRecordOnResume()
 	{
 		using var f = new SeriesFixture();
 		using (var aggregator = new AverageAggregator(f.Source, f.Dest))
@@ -78,9 +77,9 @@ public class AggregatorFinishIntervalShould
 			f.AssertDestAtWithMinMax("7:00", 10, 10, 10);
 		}
 
-		// Simulate a previous run that stopped mid-interval, leaving an incomplete trailing record
+		// Simulate a previous run that stopped mid-interval, leaving a provisional trailing record
 		// beyond the last source record (with a sentinel value the aggregation would never produce).
-		f.Dest.AddOrUpdate(new TimeValue(f.At("8:00"), 999, TimeValueFlags.Incomplete));
+		f.Dest.AddOrUpdate(new TimeValue(f.At("8:00"), 999, TimeValueFlags.Provisional));
 
 		using (var aggregator = new AverageAggregator(f.Source, f.Dest))
 		{
@@ -90,8 +89,8 @@ public class AggregatorFinishIntervalShould
 			Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
 		}
 
-		// The incomplete latest record (8:00) was reprocessed: the sentinel is replaced by the proper
-		// carried-forward value and the Incomplete flag is cleared...
+		// The provisional latest record (8:00) was reprocessed: the sentinel is replaced by the
+		// proper carried-forward value and the Provisional flag is cleared...
 		f.AssertDestAtWithMinMax("8:00", 10, 10, 10);
 		// ...the intervals after it were filled...
 		f.AssertDestAtWithMinMax("9:00", 10, 10, 10);

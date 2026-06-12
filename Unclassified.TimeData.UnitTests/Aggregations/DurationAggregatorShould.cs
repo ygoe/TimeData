@@ -21,33 +21,33 @@ public class DurationAggregatorShould
 		f.Step(1, "6:00", 1, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 			// Test aggregator's RecordAdded event
 			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordNoTime(new TimeValue(0, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(0, TimeValueFlags.Provisional), f.LastAddedRecord);
 		});
 		f.Step(2, "6:30", 0, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Provisional);
 			// Test aggregator's RecordAdded event
-			AssertRecordNoTime(new TimeValue(30 * 60, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(30 * 60, TimeValueFlags.Provisional), f.LastAddedRecord);
 		});
 		f.Step(3, "7:00", 1, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 30 * 60);
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 1, _ =>
 		{
 			f.AssertDestAt("6:00", 30 * 60);   // Unchanged
-			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 0, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 60 * 60);
-			f.AssertDestAt("8:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -70,36 +70,36 @@ public class DurationAggregatorShould
 		f.Step(1, "6:00", 1, -4, 6, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:30", 0, -5, 5, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 1, -4, 6, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 30 * 60);
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 1, -4, 6, _ =>
 		{
 			f.AssertDestAt("6:00", 30 * 60);   // Unchanged
-			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 0, -5, 5, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 60 * 60);
-			f.AssertDestAt("8:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
 	}
 
 	/// <summary>
-	/// Duration ignores rating flags entirely (the result is a time, not a value); only the in-range
-	/// duration accrues.
+	/// Duration ignores rating flags (except Missing) entirely (the result is a time, not a value);
+	/// only the in-range duration accrues.
 	/// </summary>
 	[TestMethod]
 	public void AggregateRatedValues()
@@ -110,32 +110,32 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:00", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:15", 1, TimeValueFlags.Good, _ =>
 		{
-			f.AssertDestAt("6:00", 15 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 15 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 1, TimeValueFlags.Error, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "6:45", 1, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAt("6:00", 45 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 45 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "7:00", 1, _ =>
 		{
 			f.AssertDestAt("6:00", 60 * 60);
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
 	}
 
 	/// <summary>
-	/// Duration also ignores Implausible and a source-provided Incomplete flag; only Missing affects
-	/// the result flags, so the finished interval carries none.
+	/// Duration also ignores Implausible and a source-provided Incomplete flag; so the finished
+	/// interval carries none.
 	/// </summary>
 	[TestMethod]
 	public void AggregateValuesWithOtherFlags()
@@ -146,20 +146,20 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:00", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:15", 1, TimeValueFlags.Implausible, _ =>
 		{
-			f.AssertDestAt("6:00", 15 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 15 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 1, TimeValueFlags.Incomplete, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:00", 1, _ =>
 		{
 			f.AssertDestAt("6:00", 60 * 60);
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -174,17 +174,17 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:00", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		// The span from the missing record (6:30) until the next valid record (6:45) is not counted
 		// because the value is unknown there; the interval is marked Incomplete.
 		f.Step(2, "6:30", 1, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:45", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:00", 1, _ =>
 		{
@@ -214,7 +214,7 @@ public class DurationAggregatorShould
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestMissingAt("6:00");
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -229,11 +229,11 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:00", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:30", 1, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(3, "9:00", 1, _ =>
 		{
@@ -241,7 +241,7 @@ public class DurationAggregatorShould
 			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Incomplete);
 			f.AssertDestMissingAt("7:00");
 			f.AssertDestMissingAt("8:00");
-			f.AssertDestAt("9:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("9:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -256,7 +256,7 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:15", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "7:30", 0, _ =>
 		{
@@ -264,13 +264,13 @@ public class DurationAggregatorShould
 			// 6:00: the in-range value 1 spans 6:15 to 7:00 (45 minutes).
 			f.AssertDestAt("6:00", 45 * 60);
 			// 7:00: the carried-forward 1 counts from 7:00 until 7:30 (30 minutes).
-			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "8:30", 1, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 30 * 60);
-			f.AssertDestAt("8:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -285,7 +285,7 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:15", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "9:30", 0, _ =>
 		{
@@ -294,7 +294,7 @@ public class DurationAggregatorShould
 			// The in-range value 1 carries across the skipped intervals, filling each full hour.
 			f.AssertDestAt("7:00", 60 * 60);
 			f.AssertDestAt("8:00", 60 * 60);
-			f.AssertDestAt("9:00", 30 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("9:00", 30 * 60, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -309,17 +309,17 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:00", 1, _ =>
 		{
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:40", 0, _ =>
 		{
-			f.AssertDestAt("6:00", 40 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 40 * 60, TimeValueFlags.Provisional);
 		});
 		// 6:20 (value 0) arrives after 6:40 (out of order) but within the same interval: the interval
 		// restarts and the in-range span is recomputed, ending at 6:20 instead of 6:40.
 		f.Step(3, "6:20", 0, _ =>
 		{
-			f.AssertDestAt("6:00", 20 * 60, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20 * 60, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -335,7 +335,7 @@ public class DurationAggregatorShould
 		f.Step(1, "6:15", 1, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		aggregator.FinishInterval(f.At("7:00"));
 		f.StepNoAdd(2, _ =>
@@ -434,8 +434,8 @@ public class DurationAggregatorShould
 
 		f.Step(1, "6:15", 1, _ =>
 		{
-			// A single record alone has no elapsed span yet, so the duration is 0 (Incomplete).
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Incomplete);
+			// A single record alone has no elapsed span yet, so the duration is 0 (Provisional).
+			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
 		// The raw source has meanwhile advanced to 7:30, past the 7:00 interval start and beyond the
 		// higher-level aggregator's own last source record (6:15).
@@ -448,8 +448,8 @@ public class DurationAggregatorShould
 			// extends coverage into 7:00, so a provisional value is written. The in-range value 1
 			// carried from the last source record (6:15) accrues until the raw source's latest time
 			// (7:30): 75 minutes. (The span is measured from the carry-forward record's time, so it
-			// reaches across the 7:00 interval boundary.) The interval is still Incomplete.
-			f.AssertDestAt("7:00", 75 * 60, TimeValueFlags.Incomplete);
+			// reaches across the 7:00 interval boundary.) The interval is still Provisional.
+			f.AssertDestAt("7:00", 75 * 60, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -463,17 +463,17 @@ public class DurationAggregatorShould
 		aggregator.Initialize();
 
 		// Establish 15 minutes of value=1 starting at 10:15 (no second record yet, so dest at 10:00
-		// is Incomplete with duration=0).
+		// is Provisional with duration=0).
 		f.AddSourceRecord("10:15", 1);
 		f.AddSourceRecord("10:30", 5);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
 		// 15 minutes of value=1 between 10:15 and 10:30.
-		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Provisional);
 
 		f.AddSourceRecord("-2.04:00", 1);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -493,7 +493,7 @@ public class DurationAggregatorShould
 		f.AddSourceRecord("10:15", 1);
 		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 0, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 0, TimeValueFlags.Provisional);
 
 		// Act
 		f.AddSourceRecord("5:15", 1);
@@ -511,8 +511,8 @@ public class DurationAggregatorShould
 		// 10:00 is recomputed by the rewind: the carry-forward value=1 covers 10:00 to 10:15
 		// (15 minutes in range); 10:15 is the last source record so its own time carries no weight
 		// yet. 10:15 still being the last record means the interval stays open and must keep its
-		// Incomplete flag (adding an earlier record must not finish it).
-		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
+		// Provisional flag (adding an earlier record must not finish it).
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -536,7 +536,7 @@ public class DurationAggregatorShould
 		// 10:15 to 10:30 = 15 minutes; 10:30 (value=5) is the last source record so it carries no
 		// weight yet.
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 15 * 60, TimeValueFlags.Provisional);
 
 		// Act
 		f.AddSourceRecord("5:15", 1);
@@ -556,8 +556,8 @@ public class DurationAggregatorShould
 		// - 10:30 (value=5) is the last source record so its own time carries no weight yet.
 		// Total in-range duration = 1800s. The carry value must NOT also be counted over the
 		// 10:15 to 10:30 span (that would inflate the result to 3600s). 10:30 still being the last
-		// record keeps the interval Incomplete.
-		f.AssertDestAt("10:00", 30 * 60, TimeValueFlags.Incomplete);
+		// record keeps the interval Provisional.
+		f.AssertDestAt("10:00", 30 * 60, TimeValueFlags.Provisional);
 	}
 
 	[TestMethod]

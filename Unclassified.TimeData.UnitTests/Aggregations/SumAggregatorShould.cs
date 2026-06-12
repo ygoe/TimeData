@@ -21,33 +21,33 @@ public class SumAggregatorShould
 		f.Step(1, "6:00", 20, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Provisional);
 			// Test aggregator's RecordAdded event
 			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Provisional), f.LastAddedRecord);
 		});
 		f.Step(2, "6:30", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
 			// Test aggregator's RecordAdded event
-			AssertRecordNoTime(new TimeValue(30, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(30, TimeValueFlags.Provisional), f.LastAddedRecord);
 		});
 		f.Step(3, "7:00", 40, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 30);
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 40, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 30, _ =>
 		{
 			f.AssertDestAt("6:00", 30);   // Unchanged
-			f.AssertDestAt("7:00", 70, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 70, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 50, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 70);
-			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 50, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -68,28 +68,28 @@ public class SumAggregatorShould
 		f.Step(1, "6:00", 20, 15, 25, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:30", 10, 5, 15, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 40, 35, 45, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 30);
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 40, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 30, 25, 35, _ =>
 		{
 			f.AssertDestAt("6:00", 30);   // Unchanged
-			f.AssertDestAt("7:00", 70, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 70, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 50, 45, 55, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 70);
-			f.AssertDestAt("8:00", 50, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 50, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -108,24 +108,24 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:15", 10, TimeValueFlags.Good, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 10, TimeValueFlags.Error, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "6:45", 10, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAt("6:00", 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 40, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "7:00", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 40);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -143,20 +143,20 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:15", 10, TimeValueFlags.Implausible, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Implausible | TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 10, TimeValueFlags.Incomplete, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Implausible | TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:00", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 30, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -171,16 +171,16 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
-		// Values of Missing records are ignored completely
+		// Values of Missing records are ignored completely, but they mark the interval Incomplete
 		f.Step(2, "6:30", 999, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:45", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:00", 10, _ =>
 		{
@@ -210,7 +210,7 @@ public class SumAggregatorShould
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestMissingAt("6:00");
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -229,11 +229,11 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:30", 0, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(3, "9:00", 20, _ =>
 		{
@@ -241,7 +241,7 @@ public class SumAggregatorShould
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
 			f.AssertDestEmptyAt("7:00");
 			f.AssertDestEmptyAt("8:00");
-			f.AssertDestAt("9:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("9:00", 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -259,19 +259,19 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "7:30", 20, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 10);
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "8:30", 30, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 20);
-			f.AssertDestAt("8:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 30, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -289,7 +289,7 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "9:30", 20, _ =>
 		{
@@ -297,7 +297,7 @@ public class SumAggregatorShould
 			f.AssertDestAt("6:00", 10);
 			f.AssertDestEmptyAt("7:00");
 			f.AssertDestEmptyAt("8:00");
-			f.AssertDestAt("9:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("9:00", 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -312,17 +312,17 @@ public class SumAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:40", 40, _ =>
 		{
-			f.AssertDestAt("6:00", 50, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 50, TimeValueFlags.Provisional);
 		});
 		// 6:20 arrives after 6:40 (out of order) but within the same interval: the interval
 		// restarts and the sum is recomputed over all three records.
 		f.Step(3, "6:20", 20, _ =>
 		{
-			f.AssertDestAt("6:00", 70, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 70, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -338,13 +338,13 @@ public class SumAggregatorShould
 		f.Step(1, "6:15", 10, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		aggregator.FinishInterval(f.At("7:00"));
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 6:00 is finished (Incomplete cleared). Sum does not carry forward, so the new empty
+			// 6:00 is finished (Provisional cleared). Sum does not carry forward, so the new empty
 			// interval 7:00 produces no record.
 			f.AssertDestAt("6:00", 10);
 			f.AssertDestEmptyAt("7:00");
@@ -392,7 +392,7 @@ public class SumAggregatorShould
 		// The state advanced to the target interval, so a later live record aggregates there.
 		f.AddSourceRecord("23:15", 5);
 		Assert.AreEqual(f.At("23:00"), aggregator.IntervalStart);
-		f.AssertDestAt("23:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("23:00", 5, TimeValueFlags.Provisional);
 	}
 
 	[TestMethod]
@@ -404,12 +404,12 @@ public class SumAggregatorShould
 
 		f.AddSourceRecord("10:15", 5);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 
 		f.AddSourceRecord("-2.04:00", 99);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -429,7 +429,7 @@ public class SumAggregatorShould
 		f.AddSourceRecord("10:15", 5);
 		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 
 		// Act
 		f.AddSourceRecord("5:15", 3);
@@ -442,9 +442,9 @@ public class SumAggregatorShould
 		f.AssertDestEmptyAt("8:00");
 		f.AssertDestEmptyAt("9:00");
 		// Sum does not forward-fill or recompute following intervals, so the earlier record never
-		// touches 10:00: it stays exactly as established in step 1 (value 5, Incomplete). Adding a
+		// touches 10:00: it stays exactly as established in step 1 (value 5, Provisional). Adding a
 		// value for an earlier interval must not finish a still-open last interval.
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -510,6 +510,6 @@ public class SumAggregatorShould
 		f.AssertDestEmptyAt("12:00");
 		f.AssertDestAt("13:00", 13);
 		f.AssertDestAt("14:00", 14);
-		f.AssertDestAt("15:00", 16, TimeValueFlags.Incomplete);
+		f.AssertDestAt("15:00", 16, TimeValueFlags.Provisional);
 	}
 }

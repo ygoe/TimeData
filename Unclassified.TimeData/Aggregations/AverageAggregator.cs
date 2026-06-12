@@ -229,9 +229,9 @@ public class AverageAggregator : Aggregator
 		}
 		else
 		{
-			// Incomplete intervals are marked incomplete to not trigger conditions prematurely
+			// Unfinished intervals are marked provisional to not trigger conditions prematurely
 			if (state.Flags != TimeValueFlags.Missing)
-				state.Flags |= TimeValueFlags.Incomplete;
+				state.Flags |= TimeValueFlags.Provisional;
 
 			// Consider the latest source value time for the seconds really covered in the interval
 			if (!state.LastRecord.IsEmpty && !state.LastRecord.IsMissing)

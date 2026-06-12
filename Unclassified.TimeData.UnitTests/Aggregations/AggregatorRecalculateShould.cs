@@ -162,14 +162,14 @@ public class AggregatorRecalculateShould
 		// A new live record arrives after the recalculation.
 		f.AddSourceRecord("8:15", 30);
 
-		// 7:00 got finalized by the new record, 8:00 opened as the current (incomplete) interval.
+		// 7:00 got finalized by the new record, 8:00 opened as the current (provisional) interval.
 		var r7 = f.GetDestAt("7:00");
 		Assert.IsFalse(r7.IsEmpty, "7:00 should exist");
-		Assert.IsFalse(r7.Flags.HasFlag(TimeValueFlags.Incomplete), "7:00 should be finalized");
+		Assert.IsFalse(r7.Flags.HasFlag(TimeValueFlags.Provisional), "7:00 should be finalized");
 
 		var r8 = f.GetDestAt("8:00");
 		Assert.IsFalse(r8.IsEmpty, "8:00 should exist");
-		Assert.IsTrue(r8.Flags.HasFlag(TimeValueFlags.Incomplete), "8:00 should be incomplete");
+		Assert.IsTrue(r8.Flags.HasFlag(TimeValueFlags.Provisional), "8:00 should be provisional");
 	}
 
 	/// <summary>

@@ -28,10 +28,10 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:30", 10, _ =>
 		{
-			f.AssertDestAt("6:00", -10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", -10, TimeValueFlags.Provisional);
 			// Test aggregator's RecordAdded event
 			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordNoTime(new TimeValue(-10, TimeValueFlags.Incomplete), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(-10, TimeValueFlags.Provisional), f.LastAddedRecord);
 		});
 		f.Step(3, "7:00", 40, _ =>
 		{
@@ -39,18 +39,18 @@ public class DifferenceAggregatorShould
 			f.AssertDestAt("6:00", -10);
 			// 7:00's first difference uses the previous interval's last record (6:30, value 10) as
 			// the baseline: 40 - 10 = 30.
-			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 30, _ =>
 		{
 			f.AssertDestAt("6:00", -10);   // Unchanged
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 50, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 20);
-			f.AssertDestAt("8:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -76,7 +76,7 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:30", 10, 5, 15, _ =>
 		{
-			f.AssertDestAt("6:00", -10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", -10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 40, 35, 45, _ =>
 		{
@@ -84,18 +84,18 @@ public class DifferenceAggregatorShould
 			f.AssertDestAt("6:00", -10);
 			// 7:00's first difference uses the previous interval's last record (6:30, value 10) as
 			// the baseline: 40 - 10 = 30.
-			f.AssertDestAt("7:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 30, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 30, 25, 35, _ =>
 		{
 			f.AssertDestAt("6:00", -10);   // Unchanged
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 50, 45, 55, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 20);
-			f.AssertDestAt("8:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -117,20 +117,20 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 110, TimeValueFlags.Good, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 120, TimeValueFlags.Error, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "6:45", 130, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "7:00", 140, _ =>
 		{
 			f.AssertDestAt("6:00", 30);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -152,16 +152,16 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 110, TimeValueFlags.Implausible, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Implausible | TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 120, TimeValueFlags.Incomplete, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Implausible | TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:00", 140, _ =>
 		{
 			f.AssertDestAt("6:00", 20, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -180,12 +180,12 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 110, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		// A missing record contributes no difference and marks the interval Incomplete.
 		f.Step(3, "6:40", 999, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:00", 130, _ =>
 		{
@@ -220,8 +220,8 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(4, "6:45", 130, _ =>
 		{
-			// First valid pair: 6:30 to 6:45
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			// First valid pair: 6:30 to 6:45. The missing record keeps the interval Incomplete.
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -255,7 +255,7 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(4, "7:30", 140, _ =>
 		{
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -278,11 +278,11 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 110, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:40", 999, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "9:00", 130, _ =>
 		{
@@ -317,13 +317,13 @@ public class DifferenceAggregatorShould
 			f.AssertDestEmptyAt("6:00");
 			// 7:00 difference uses the previous interval's last record (6:15, value 100) as
 			// baseline: 120 - 100 = 20.
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "8:30", 150, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 20);
-			f.AssertDestAt("8:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("8:00", 30, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -342,7 +342,7 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:45", 110, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "9:30", 140, _ =>
 		{
@@ -352,7 +352,7 @@ public class DifferenceAggregatorShould
 			// 9:00's difference is 140 - 110 = 30.
 			f.AssertDestEmptyAt("7:00");
 			f.AssertDestEmptyAt("8:00");
-			f.AssertDestAt("9:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("9:00", 30, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -371,14 +371,14 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:40", 130, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
 		});
 		// 6:10 (value 90) arrives after 6:40 (out of order) and is earlier than the previous
 		// baseline, so the interval restarts and the difference is recomputed from the new earliest
 		// record: 130 - 90 = 40.
 		f.Step(3, "6:10", 90, _ =>
 		{
-			f.AssertDestAt("6:00", 40, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 40, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -398,13 +398,13 @@ public class DifferenceAggregatorShould
 		f.Step(2, "6:45", 110, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		aggregator.FinishInterval(f.At("7:00"));
 		f.StepNoAdd(3, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 6:00 is finished (Incomplete cleared).
+			// 6:00 is finished (Provisional cleared).
 			f.AssertDestAt("6:00", 10);
 			// The new interval 7:00 has no records of its own, so no difference is produced.
 			f.AssertDestEmptyAt("7:00");
@@ -430,13 +430,13 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:45", 110, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 130, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 10);
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -459,16 +459,16 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 110, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 10000, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
-			// TODO: When the Provisional flag is split out of Incomplete, both should be set from here
+			// The ignored change is excluded from the difference, marking the interval Incomplete.
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "6:45", 10010, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -487,17 +487,17 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 110, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 20, _ =>
 		{
-			// Negative change ignored, could be counter replacement
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
-			// TODO: When the Provisional flag is split out of Incomplete, both should be set from here
+			// Negative change ignored, could be counter replacement. The ignored change is excluded
+			// from the difference, marking the interval Incomplete.
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 		f.Step(4, "6:45", 30, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 20, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -519,11 +519,11 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:15", 90, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "6:30", 70, _ =>
 		{
-			f.AssertDestAt("6:00", 30, TimeValueFlags.Incomplete);
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -543,12 +543,12 @@ public class DifferenceAggregatorShould
 		f.AddSourceRecord("10:15", 100);
 		f.AddSourceRecord("10:30", 105);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 
 		f.AddSourceRecord("-2.04:00", 999);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -569,7 +569,7 @@ public class DifferenceAggregatorShould
 		f.AddSourceRecord("10:30", 105);
 		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 
 		// Act
 		f.AddSourceRecord("5:15", 50);
@@ -587,7 +587,7 @@ public class DifferenceAggregatorShould
 		// before the interval (or the first in-interval record if no earlier one exists). The
 		// rewind made (5:15, 50) the new "last before 10:00", so 10:00's diff becomes
 		// (10:30 value 105) - 50 = 55, not the original 105 - 100 = 5.
-		f.AssertDestAt("10:00", 55, TimeValueFlags.Incomplete);
+		f.AssertDestAt("10:00", 55, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -649,6 +649,6 @@ public class DifferenceAggregatorShould
 		f.AssertDestEmptyAt("12:00");
 		f.AssertDestAt("13:00", -2);
 		f.AssertDestAt("14:00", 1);
-		f.AssertDestAt("15:00", 2, TimeValueFlags.Incomplete);
+		f.AssertDestAt("15:00", 2, TimeValueFlags.Provisional);
 	}
 }

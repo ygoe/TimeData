@@ -24,7 +24,9 @@ namespace Unclassified.TimeData.Aggregations;
 /// The allowed change rate can be limited by setting <see cref="MaxPositiveChangeRate"/> and
 /// <see cref="MaxNegativeChangeRate"/> to prevent unrealistic differences from being included in
 /// the calculation, which can be caused by reading errors or counter resets. When a change exceeds
-/// the allowed rate, it is ignored and not included in the difference calculation.
+/// the allowed rate, it is ignored and not included in the difference calculation; the interval is
+/// then marked as <see cref="TimeValueFlags.Incomplete"/> because its value does not include all
+/// source changes.
 /// </para>
 /// <para>
 /// Any missing-rated records will cause a gap in the difference calculation, so if any reading of
@@ -225,9 +227,9 @@ public class DifferenceAggregator : Aggregator
 
 		if (!state.IsComplete)
 		{
-			// Incomplete intervals are marked incomplete to not trigger conditions prematurely
+			// Unfinished intervals are marked provisional to not trigger conditions prematurely
 			if (state.Flags != TimeValueFlags.Missing)
-				state.Flags |= TimeValueFlags.Incomplete;
+				state.Flags |= TimeValueFlags.Provisional;
 		}
 
 		if (state.Diff != null)
@@ -249,10 +251,14 @@ public class DifferenceAggregator : Aggregator
 			double valueChange = value - state.LastRecord.Value;
 			if (NegateDifferences)
 				valueChange = -valueChange;
-			if (valueChange > 0 && valueChange / secondsPassed > MaxPositiveChangeRate)
+			if (valueChange > 0 && valueChange / secondsPassed > MaxPositiveChangeRate ||
+				valueChange < 0 && -valueChange / secondsPassed > MaxNegativeChangeRate)
+			{
+				// The ignored change is not reflected in the accumulated difference, so the
+				// aggregated value does not include all source changes and is incomplete.
+				state.Flags |= TimeValueFlags.Incomplete;
 				return;
-			if (valueChange < 0 && -valueChange / secondsPassed > MaxNegativeChangeRate)
-				return;
+			}
 
 			state.Diff ??= 0;
 			state.Diff += valueChange;

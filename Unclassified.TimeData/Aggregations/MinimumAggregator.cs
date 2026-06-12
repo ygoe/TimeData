@@ -205,9 +205,9 @@ public class MinimumAggregator : Aggregator
 		// accumulator when the record was processed, so re-adding it would be a no-op.
 		if (!state.IsComplete)
 		{
-			// Incomplete intervals are marked incomplete to not trigger conditions prematurely
+			// Unfinished intervals are marked provisional to not trigger conditions prematurely
 			if (state.Flags != TimeValueFlags.Missing)
-				state.Flags |= TimeValueFlags.Incomplete;
+				state.Flags |= TimeValueFlags.Provisional;
 		}
 
 		if (!double.IsInfinity(state.Min))
