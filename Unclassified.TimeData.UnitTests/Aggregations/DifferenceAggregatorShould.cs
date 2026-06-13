@@ -14,7 +14,7 @@ public class DifferenceAggregatorShould
 	public void AggregateUnratedValues()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 		f.CaptureDestEvents();
 
@@ -65,7 +65,7 @@ public class DifferenceAggregatorShould
 	public void AggregateSourceWithMinMaxValues()
 	{
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		// A single record cannot produce a difference, so the interval stays empty until the second.
@@ -108,7 +108,7 @@ public class DifferenceAggregatorShould
 	public void AggregateRatedValues()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -143,7 +143,7 @@ public class DifferenceAggregatorShould
 	public void AggregateValuesWithOtherFlags()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -171,7 +171,7 @@ public class DifferenceAggregatorShould
 	public void AggregateWithMissingRecordInInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -202,7 +202,7 @@ public class DifferenceAggregatorShould
 	public void AggregateWithMissingRecordBeforeFirstPair()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -235,7 +235,7 @@ public class DifferenceAggregatorShould
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 0, TimeValueFlags.Missing, _ =>
@@ -269,7 +269,7 @@ public class DifferenceAggregatorShould
 	public void CarryMissingForwardToFollowingIntervals()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -304,7 +304,7 @@ public class DifferenceAggregatorShould
 	public void SkipMissingRecordWithinInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, true, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { SkipMissingRecords = true };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -339,7 +339,7 @@ public class DifferenceAggregatorShould
 	public void SkipMissingRecordAsBaselineFromPreviousInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, true, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { SkipMissingRecords = true };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -375,7 +375,7 @@ public class DifferenceAggregatorShould
 	public void SkipConsecutiveMissingRecords()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, true, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { SkipMissingRecords = true };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -413,7 +413,7 @@ public class DifferenceAggregatorShould
 	public void SkipAllMissingIntervalWithoutBreakingBaseline()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, true, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { SkipMissingRecords = true };
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 100, _ =>
@@ -452,7 +452,7 @@ public class DifferenceAggregatorShould
 	public void SkipManyConsecutiveMissingRecords()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, true, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { SkipMissingRecords = true };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("6:00", 100);
@@ -480,7 +480,7 @@ public class DifferenceAggregatorShould
 	public void CarryForwardFromPreviousInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 100, _ =>
@@ -509,7 +509,7 @@ public class DifferenceAggregatorShould
 	public void CarryForwardAcrossSkippedIntervals()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 100, _ =>
@@ -538,7 +538,7 @@ public class DifferenceAggregatorShould
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:20", 100, _ =>
@@ -564,7 +564,7 @@ public class DifferenceAggregatorShould
 	public void FinishIntervalForcesCompletion()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 100, _ =>
@@ -597,7 +597,7 @@ public class DifferenceAggregatorShould
 	public void SuppressCarryForwardForRecordAtIntervalStart()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 100, _ =>
@@ -626,7 +626,7 @@ public class DifferenceAggregatorShould
 	public void IgnoreChangesExceedingMaxChangeRate()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, 1.0, 1.0);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { MaxPositiveChangeRate = 1.0, MaxNegativeChangeRate = 1.0 };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -654,7 +654,7 @@ public class DifferenceAggregatorShould
 	public void IgnoreNegativeChange()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, 0);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { MaxNegativeChangeRate = 0 };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -686,7 +686,7 @@ public class DifferenceAggregatorShould
 	public void NegateDifferences()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, true, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest) { NegateDifferences = true };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 100, _ =>
@@ -713,7 +713,7 @@ public class DifferenceAggregatorShould
 	public void IgnoreRecordOlderThanLength()
 	{
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 100);
@@ -738,7 +738,7 @@ public class DifferenceAggregatorShould
 	{
 		// Arrange
 		using var f = new SeriesFixture();
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 100);
@@ -803,7 +803,7 @@ public class DifferenceAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest, false, false, null, null);
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
 		foreach (var record in records)

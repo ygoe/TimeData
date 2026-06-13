@@ -36,6 +36,7 @@ public class MinimumAggregator : Aggregator
 
 	private State state = new();
 
+	/// <inheritdoc/>
 	public MinimumAggregator(TimeSeries source, FixedTimeSeries destination)
 		: base(source, destination)
 	{

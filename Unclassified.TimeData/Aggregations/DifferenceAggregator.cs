@@ -62,33 +62,37 @@ public class DifferenceAggregator : Aggregator
 
 	private State state = new();
 
-	public DifferenceAggregator(
-		TimeSeries source,
-		FixedTimeSeries destination,
-		bool negateDifferences,
-		bool skipMissingRecords,
-		double? maxPositiveChangeRate,
-		double? maxNegativeChangeRate)
+	/// <inheritdoc/>
+	public DifferenceAggregator(TimeSeries source, FixedTimeSeries destination)
 		: base(source, destination)
 	{
-		NegateDifferences = negateDifferences;
-		SkipMissingRecords = skipMissingRecords;
-		MaxPositiveChangeRate = maxPositiveChangeRate;
-		MaxNegativeChangeRate = maxNegativeChangeRate;
 	}
 
-	public bool NegateDifferences { get; }
+	/// <summary>
+	/// Gets a value indicating whether the differences are negated, i.e. an increase in the source
+	/// values results in a negative difference and a decrease results in a positive difference.
+	/// This can be used to convert a fill level to a consumption.
+	/// </summary>
+	public bool NegateDifferences { get; init; }
 
 	/// <summary>
 	/// Gets a value indicating whether missing-rated source records are skipped entirely so the
 	/// difference spans them, instead of breaking the calculation at the missing value. See the
 	/// remarks on <see cref="DifferenceAggregator"/> for details.
 	/// </summary>
-	public bool SkipMissingRecords { get; }
+	public bool SkipMissingRecords { get; init; }
 
-	public double? MaxPositiveChangeRate { get; }
+	/// <summary>
+	/// Gets the maximum allowed positive change rate in units per second. If a change exceeds this
+	/// rate, it is ignored and the interval is marked as <see cref="TimeValueFlags.Incomplete"/>.
+	/// </summary>
+	public double? MaxPositiveChangeRate { get; init; }
 
-	public double? MaxNegativeChangeRate { get; }
+	/// <summary>
+	/// Gets the maximum allowed negative change rate in units per second. If a change exceeds this
+	/// rate, it is ignored and the interval is marked as <see cref="TimeValueFlags.Incomplete"/>.
+	/// </summary>
+	public double? MaxNegativeChangeRate { get; init; }
 
 	// Needs two records to compute a difference, so an interval without its own records gets no record.
 	[ExcludeFromCodeCoverage(Justification = "Manual verification, not used in unit tests")]

@@ -36,6 +36,7 @@ public class MaximumAggregator : Aggregator
 
 	private State state = new();
 
+	/// <inheritdoc/>
 	public MaximumAggregator(TimeSeries source, FixedTimeSeries destination)
 		: base(source, destination)
 	{

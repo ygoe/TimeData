@@ -52,6 +52,7 @@ public class AverageAggregator : Aggregator
 
 	private State state = new();
 
+	/// <inheritdoc/>
 	public AverageAggregator(TimeSeries source, FixedTimeSeries destination)
 		: base(source, destination)
 	{

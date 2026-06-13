@@ -40,19 +40,23 @@ public class DurationAggregator : Aggregator
 		}
 	}
 
-	private readonly (double Min, double Max)[] valueRanges;
-
 	private State state = new();
 
-	public DurationAggregator(TimeSeries source, FixedTimeSeries destination, (double Min, double Max)[] valueRanges)
+	/// <inheritdoc/>
+	public DurationAggregator(TimeSeries source, FixedTimeSeries destination)
 		: base(source, destination)
 	{
-		this.valueRanges = valueRanges;
 	}
+
+	/// <summary>
+	/// Gets the value ranges whose durations are accumulated. A source value counts towards the
+	/// result for as long as it lies within any of these (inclusive) ranges.
+	/// </summary>
+	public required (double Min, double Max)[] ValueRanges { get; init; }
 
 	public bool AreValueRangesEqual((double Min, double Max)[] otherValueRanges)
 	{
-		var ranges = NormalizeValueRanges(valueRanges);
+		var ranges = NormalizeValueRanges(ValueRanges);
 		var otherRanges = NormalizeValueRanges(otherValueRanges);
 		return ranges.SequenceEqual(otherRanges);
 	}
@@ -323,5 +327,5 @@ public class DurationAggregator : Aggregator
 			state.InRangeSeconds += partSeconds;
 	}
 
-	private bool IsInRange(double value) => valueRanges.Any(r => r.Min <= value && value <= r.Max);
+	private bool IsInRange(double value) => ValueRanges.Any(r => r.Min <= value && value <= r.Max);
 }

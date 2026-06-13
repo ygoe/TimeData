@@ -14,7 +14,7 @@ public class DurationAggregatorShould
 	public void AggregateUnratedValues()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 		f.CaptureDestEvents();
 
@@ -64,7 +64,7 @@ public class DurationAggregatorShould
 	public void AggregateSourceWithMinMaxValues()
 	{
 		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax(), SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, -4, 6, _ =>
@@ -105,7 +105,7 @@ public class DurationAggregatorShould
 	public void AggregateRatedValues()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, _ =>
@@ -141,7 +141,7 @@ public class DurationAggregatorShould
 	public void AggregateValuesWithOtherFlags()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, _ =>
@@ -169,7 +169,7 @@ public class DurationAggregatorShould
 	public void AggregateWithMissingRecordInInterval()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, _ =>
@@ -198,7 +198,7 @@ public class DurationAggregatorShould
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, TimeValueFlags.Missing, _ =>
@@ -224,7 +224,7 @@ public class DurationAggregatorShould
 	public void CarryMissingForwardToFollowingIntervals()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, _ =>
@@ -251,7 +251,7 @@ public class DurationAggregatorShould
 	public void CarryForwardFromPreviousInterval()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 1, _ =>
@@ -280,7 +280,7 @@ public class DurationAggregatorShould
 	public void CarryForwardAcrossSkippedIntervals()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 1, _ =>
@@ -304,7 +304,7 @@ public class DurationAggregatorShould
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, _ =>
@@ -329,7 +329,7 @@ public class DurationAggregatorShould
 	public void FinishIntervalForcesCompletion()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:15", 1, _ =>
@@ -353,7 +353,7 @@ public class DurationAggregatorShould
 	public void AggregateDurationForSingleValue()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("6:00", 1);   // in range
@@ -369,7 +369,7 @@ public class DurationAggregatorShould
 	public void AggregateDurationForFiniteRange()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(2, 5)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(2, 5)] };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("6:00", 2);   // in range (lower boundary, inclusive)
@@ -386,7 +386,7 @@ public class DurationAggregatorShould
 	public void AggregateDurationForOpenRange()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(5, double.PositiveInfinity)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(5, double.PositiveInfinity)] };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("6:00", 5);     // in range (boundary, inclusive)
@@ -402,7 +402,7 @@ public class DurationAggregatorShould
 	public void AggregateDurationForMultipleRanges()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1), (5, 7)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1), (5, 7)] };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("6:00", 1);   // in first range
@@ -426,8 +426,8 @@ public class DurationAggregatorShould
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // the higher-level aggregator under test
 		using var g = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
-		using var rawAggregator = new DurationAggregator(g.Source, g.Dest, [(1, 1)]) { IsRawSourceAggregator = true };
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var rawAggregator = new DurationAggregator(g.Source, g.Dest) { ValueRanges = [(1, 1)], IsRawSourceAggregator = true };
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		rawAggregator.Initialize();
 		aggregator.Initialize();
 		aggregator.RawSourceAggregator = rawAggregator;
@@ -459,7 +459,7 @@ public class DurationAggregatorShould
 	public void IgnoreRecordOlderThanLength()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		// Establish 15 minutes of value=1 starting at 10:15 (no second record yet, so dest at 10:00
@@ -487,7 +487,7 @@ public class DurationAggregatorShould
 	{
 		// Arrange
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 1);
@@ -527,7 +527,7 @@ public class DurationAggregatorShould
 	{
 		// Arrange
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.AddSourceRecord("10:15", 1);
@@ -564,7 +564,7 @@ public class DurationAggregatorShould
 	public void ConsiderValueRangesEqualWhenIdentical()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 1)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 1)]));
 	}
@@ -577,7 +577,7 @@ public class DurationAggregatorShould
 	public void ConsiderValueRangesEqualRegardlessOfOrder()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(5, 7), (1, 3)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(5, 7), (1, 3)] };
 
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 3), (5, 7)]));
 	}
@@ -591,11 +591,11 @@ public class DurationAggregatorShould
 	public void ConsiderOverlappingValueRangesEqualToTheirMergedForm()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (3, 8)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 5), (3, 8)] };
 
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 8)]));
 
-		using var aggregator2 = new DurationAggregator(f.Source, f.Dest, [(1, 8)]);
+		using var aggregator2 = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 8)] };
 		Assert.IsTrue(aggregator2.AreValueRangesEqual([(1, 5), (3, 8)]));
 	}
 
@@ -607,7 +607,7 @@ public class DurationAggregatorShould
 	public void ConsiderAdjacentValueRangesEqualToTheirMergedForm()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (5, 10)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 5), (5, 10)] };
 
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 10)]));
 	}
@@ -616,7 +616,7 @@ public class DurationAggregatorShould
 	public void ConsiderValueRangesUnequalWhenBoundariesDiffer()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 5)] };
 
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 6)]));
 	}
@@ -629,7 +629,7 @@ public class DurationAggregatorShould
 	public void ConsiderValueRangesUnequalWhenSeparatedByGap()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (6, 10)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 5), (6, 10)] };
 
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 10)]));
 	}
@@ -638,7 +638,7 @@ public class DurationAggregatorShould
 	public void ConsiderValueRangesUnequalWhenCountDiffers()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
-		using var aggregator = new DurationAggregator(f.Source, f.Dest, [(1, 5), (7, 10)]);
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 5), (7, 10)] };
 
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 5)]));
 	}

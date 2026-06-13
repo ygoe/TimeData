@@ -34,6 +34,7 @@ public class SumAggregator : Aggregator
 
 	private State state = new();
 
+	/// <inheritdoc/>
 	public SumAggregator(TimeSeries source, FixedTimeSeries destination)
 		: base(source, destination)
 	{
