@@ -221,6 +221,12 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	public bool IsIncomplete => (Flags & TimeValueFlags.Incomplete) == TimeValueFlags.Incomplete;
 
 	/// <summary>
+	/// Gets a value indicating whether the record is marked provisional, i.e. its aggregation
+	/// interval is not finished yet and more source values are still expected.
+	/// </summary>
+	public bool IsProvisional => (Flags & TimeValueFlags.Provisional) == TimeValueFlags.Provisional;
+
+	/// <summary>
 	/// Gets only the rating flags of the record.
 	/// </summary>
 	public TimeValueFlags Rating => Flags & TimeValueFlags.RatingMask;
@@ -310,9 +316,9 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	}
 
 	/// <summary>
-	/// Validates the record by checking that the value, minimum value and maximum value are not NaN or
-	/// infinity, and that if the record is marked as missing, it is not also marked as implausible or
-	/// incomplete.
+	/// Validates the record by checking that the value, minimum value and maximum value are not NaN
+	/// or infinity, and that a Missing-rated record does not have other flags that would qualify a
+	/// value because there is none.
 	/// </summary>
 	/// <exception cref="InvalidOperationException">The record is invalid.</exception>
 	public readonly void Validate()

@@ -62,7 +62,8 @@ public class AggregatorFinishIntervalShould
 	/// <summary>
 	/// The resume skip-ahead may only skip past the latest destination record if it is final (a
 	/// finished interval will not change). A provisional latest record means the previous run
-	/// stopped mid-interval, so FinishInterval must reprocess it rather than skip over it.
+	/// stopped mid-interval or wrote only a provisional value, so FinishInterval must reprocess it
+	/// rather than skip over it.
 	/// </summary>
 	[TestMethod]
 	public void ReprocessProvisionalLatestDestinationRecordOnResume()

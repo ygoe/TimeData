@@ -52,14 +52,14 @@ public enum TimeValueFlags : byte
 	// TODO: Change Aggregations to consider these values as Missing, add tests
 
 	/// <summary>
-	/// The aggregated value is incomplete because some source values were missing or were
-	/// excluded from the aggregation.
+	/// The aggregated value is incomplete because some source values were missing or were excluded
+	/// from the aggregation.
 	/// </summary>
 	Incomplete = 0b1_0000,
 
 	/// <summary>
-	/// The aggregated value is provisional because the aggregation interval is not finished yet
-	/// and more source records are expected.
+	/// The aggregated value is provisional because the aggregation interval is not finished yet and
+	/// more source records are still expected.
 	/// </summary>
 	Provisional = 0b10_0000,
 

@@ -119,3 +119,13 @@ There is no CI coverage gate – but before declaring a feature "tested" check t
 - If any branch in an `if` statement needs or has braces around the body, add them to all other branches as well. Always add braces around the body of other types (loops, locks etc.).
 - Use the explicit language type keyword instead of `var` for simple types (.editorconfig `csharp_style_var_for_built_in_types = false`).
 - You may leave away braces for single-line bodys of conditions, but all other block types (for/foreach/while loops etc.) always need braces for the body.
+
+## Comment policy
+
+- Only comment code whose purpose isn't obvious from naming.
+- One short line per comment; no full sentences, no trailing periods.
+- Never restate what the code does ("// increment counter").
+- Don't add comments to code that had none, unless the logic is non-obvious.
+- Preserve existing comments verbatim unless they become incorrect.
+- Don't compare with a previous version of the code, only mention what is there now.
+- When mentioning a code symbol (e.g. an enum flag like "Complete") that happens to be an adjective or other existing word, preserve the symbol's casing for differentiation.

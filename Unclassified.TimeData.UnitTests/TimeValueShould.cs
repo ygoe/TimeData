@@ -41,6 +41,14 @@ public class TimeValueShould
 		Assert.IsFalse(record.IsError);
 		Assert.IsFalse(record.IsMissing);
 		Assert.IsFalse(record.IsEmpty);
+		Assert.IsTrue(record.IsIncomplete);
+		Assert.IsFalse(record.IsProvisional);
+
+		record = new TimeValue(3.14, TimeValueFlags.Provisional);
+
+		Assert.AreEqual(TimeValueFlags.Provisional, record.FlagsWithoutRating);
+		Assert.IsTrue(record.IsProvisional);
+		Assert.IsFalse(record.IsIncomplete);
 	}
 
 	[TestMethod]
@@ -92,7 +100,13 @@ public class TimeValueShould
 		record = new TimeValue(0, TimeValueFlags.Incomplete);
 		record.Validate();
 
+		record = new TimeValue(0, TimeValueFlags.Provisional);
+		record.Validate();
+
 		record = new TimeValue(0, TimeValueFlags.Implausible | TimeValueFlags.Incomplete);
+		record.Validate();
+
+		record = new TimeValue(0, TimeValueFlags.Missing | TimeValueFlags.Provisional);
 		record.Validate();
 
 		record = new TimeValue(0, TimeValueFlags.Missing | TimeValueFlags.Implausible);
