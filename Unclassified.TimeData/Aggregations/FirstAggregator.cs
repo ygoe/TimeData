@@ -15,8 +15,11 @@ namespace Unclassified.TimeData.Aggregations;
 /// (with minimum/maximum range and flags), which does not change for the rest of the interval.
 /// </para>
 /// <para>
-/// Missing-rated records are skipped when choosing the value. If all source records in the interval
-/// are <see cref="TimeValueFlags.Missing"/> (and also the previous interval's last record, if
+/// Missing-rated records are skipped when choosing the value. While an interval has so far produced
+/// only a missing record and is not finished yet, that record is marked
+/// <see cref="TimeValueFlags.Provisional"/> because a later non-missing record would become the
+/// first value and replace it. If all source records in the interval are
+/// <see cref="TimeValueFlags.Missing"/> (and also the previous interval's last record, if
 /// considered), the resulting record is also marked as <see cref="TimeValueFlags.Missing"/> to
 /// preserve that mark.
 /// </para>
@@ -178,20 +181,22 @@ public class FirstAggregator : Aggregator
 
 		if (state.HasValue)
 		{
-			// Only the chosen record's flags apply; Provisional is derived from our own completion
+			// The first value is final as soon as it is known: later in-order records never change
+			// it, so the result is never provisional
 			var flags = state.Flags & ~TimeValueFlags.Provisional;
-			if (!state.IsComplete && flags != TimeValueFlags.Missing)
-				flags |= TimeValueFlags.Provisional;
-
 			var newRecord = new TimeValue(intervalStartUtc, state.Value, state.MinValue, state.MaxValue, flags);
 			Log($"GenerateValue (value set): Writing record: {newRecord}");
 			destination.AddOrUpdate(newRecord);
 		}
 		else if (!state.LastRecord.IsEmpty)
 		{
-			// No non-missing record was found, only a missing one: preserve its Missing mark
-			var newRecord = CarryRecord(intervalStartUtc, state.LastRecord, state.LastRecord.Flags);
-			Log($"GenerateValue (all missing): Writing record: {newRecord}");
+			// Only a missing record so far: preserve its Missing mark, but mark it provisional while
+			// the interval is open because a later non-missing record would become the first value
+			var flags = state.LastRecord.Flags;
+			if (!state.IsComplete)
+				flags |= TimeValueFlags.Provisional;
+			var newRecord = CarryRecord(intervalStartUtc, state.LastRecord, flags);
+			Log($"GenerateValue (missing): Writing record: {newRecord}");
 			destination.AddOrUpdate(newRecord);
 		}
 	}

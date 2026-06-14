@@ -22,42 +22,42 @@ public class FirstAggregatorShould
 		f.Step(1, "6:00", 20, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 20);
 			// Test aggregator's RecordAdded event
 			Assert.AreEqual(f.Dest, f.LastEventSender);
-			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Provisional), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(20), f.LastAddedRecord);
 		});
 		// The first value stays fixed, later in-interval records do not change it
 		f.Step(2, "6:30", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 20);
 			// Test aggregator's RecordAdded event
-			AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Provisional), f.LastAddedRecord);
+			AssertRecordNoTime(new TimeValue(20), f.LastAddedRecord);
 		});
 		f.Step(3, "7:00", 40, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 20);
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 40);
 		});
 		f.Step(4, "7:15", 30, _ =>
 		{
 			f.AssertDestAt("6:00", 20);   // Unchanged
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 40);
 		});
 		f.Step(5, "7:30", 30, _ =>
 		{
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 40);
 		});
 		f.Step(6, "7:45", 50, _ =>
 		{
-			f.AssertDestAt("7:00", 40, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 40);
 		});
 		f.Step(7, "8:00", 60, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 40);
-			f.AssertDestAt("8:00", 60, TimeValueFlags.Provisional);
+			f.AssertDestAt("8:00", 60);
 		});
 
 		f.AssertAllStepsPassed();
@@ -78,36 +78,36 @@ public class FirstAggregatorShould
 		f.Step(1, "6:00", 20, 15, 25, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAtWithMinMax("6:00", 20, 15, 25, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 20, 15, 25);
 		});
 		f.Step(2, "6:30", 10, 5, 15, _ =>
 		{
-			f.AssertDestAtWithMinMax("6:00", 20, 15, 25, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 20, 15, 25);
 		});
 		f.Step(3, "7:00", 40, 35, 45, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAtWithMinMax("6:00", 20, 15, 25);
-			f.AssertDestAtWithMinMax("7:00", 40, 35, 45, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 40, 35, 45);
 		});
 		f.Step(4, "7:15", 30, 25, 35, _ =>
 		{
 			f.AssertDestAtWithMinMax("6:00", 20, 15, 25);   // Unchanged
-			f.AssertDestAtWithMinMax("7:00", 40, 35, 45, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 40, 35, 45);
 		});
 		f.Step(5, "7:30", 30, 25, 35, _ =>
 		{
-			f.AssertDestAtWithMinMax("7:00", 40, 35, 45, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 40, 35, 45);
 		});
 		f.Step(6, "7:45", 50, 45, 55, _ =>
 		{
-			f.AssertDestAtWithMinMax("7:00", 40, 35, 45, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 40, 35, 45);
 		});
 		f.Step(7, "8:00", 60, 55, 65, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAtWithMinMax("7:00", 40, 35, 45);
-			f.AssertDestAtWithMinMax("8:00", 60, 55, 65, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("8:00", 60, 55, 65);
 		});
 
 		f.AssertAllStepsPassed();
@@ -126,31 +126,31 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		// The first record (6:00, unrated) is kept; later ratings do not change it
 		f.Step(2, "6:15", 10, TimeValueFlags.Good, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(3, "6:30", 10, TimeValueFlags.Error, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(4, "6:45", 10, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		// 7:00 carries forward 6:45 (Warning) as the value valid at the interval start
 		f.Step(5, "7:15", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 10);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning | TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning);
 		});
 		f.Step(6, "8:00", 10, _ =>
 		{
 			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning);
-			f.AssertDestAt("8:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("8:00", 10);
 		});
 
 		f.AssertAllStepsPassed();
@@ -165,21 +165,21 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		// Only the first record's flags are kept, later Implausible/Incomplete are not merged in
 		f.Step(2, "6:15", 10, TimeValueFlags.Implausible, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(3, "6:30", 10, TimeValueFlags.Incomplete, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(4, "7:00", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 10);
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 10);
 		});
 
 		f.AssertAllStepsPassed();
@@ -194,16 +194,16 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		// The first record (6:00) is kept; a later missing record is skipped and adds no flag
 		f.Step(2, "6:30", 999, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(3, "6:45", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(4, "7:00", 10, _ =>
 		{
@@ -220,20 +220,51 @@ public class FirstAggregatorShould
 		using var aggregator = new FirstAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
+		// The interval has only a missing record so far and is still open, so the Missing is provisional
 		f.Step(1, "6:00", 0, TimeValueFlags.Missing, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
 			f.AssertDestMissingAt("6:00");
+			Assert.IsTrue(f.GetDestAt("6:00").IsProvisional);
 		});
 		f.Step(2, "6:30", 0, TimeValueFlags.Missing, _ =>
 		{
 			f.AssertDestMissingAt("6:00");
+			Assert.IsTrue(f.GetDestAt("6:00").IsProvisional);
 		});
+		// 7:00 finishes the all-missing 6:00 interval, so its Missing becomes final
 		f.Step(3, "7:00", 10, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestMissingAt("6:00");
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
+			Assert.IsFalse(f.GetDestAt("6:00").IsProvisional);
+			f.AssertDestAt("7:00", 10);
+		});
+
+		f.AssertAllStepsPassed();
+	}
+
+	/// <summary>
+	/// An interval that begins with only a missing record emits a provisional Missing, because a
+	/// later non-missing record in the same interval becomes the first value and replaces it.
+	/// </summary>
+	[TestMethod]
+	public void MarkMissingProvisionalUntilFirstValueArrives()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new FirstAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		// Interval starts missing: the value is not yet known, so it is provisional
+		f.Step(1, "6:00", 0, TimeValueFlags.Missing, _ =>
+		{
+			f.AssertDestMissingAt("6:00");
+			Assert.IsTrue(f.GetDestAt("6:00").IsProvisional);
+		});
+		// A non-missing record arrives later in the same interval and becomes the first value
+		f.Step(2, "6:30", 20, _ =>
+		{
+			f.AssertDestAt("6:00", 20);
 		});
 
 		f.AssertAllStepsPassed();
@@ -248,12 +279,12 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:00", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		// First keeps the 6:00 value; the missing record is skipped (no Incomplete)
 		f.Step(2, "6:30", 0, TimeValueFlags.Missing, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(3, "9:15", 20, _ =>
 		{
@@ -262,7 +293,7 @@ public class FirstAggregatorShould
 			f.AssertDestMissingAt("7:00");
 			f.AssertDestMissingAt("8:00");
 			// 9:00 gets the 9:15 value because the carry-forward was Missing
-			f.AssertDestAt("9:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAt("9:00", 20);
 		});
 
 		f.AssertAllStepsPassed();
@@ -277,20 +308,20 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(2, "7:30", 20, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 10);
 			// 7:00 first value is the carried-forward 10 (valid at the interval start), not 20
-			f.AssertDestAt("7:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 10);
 		});
 		f.Step(3, "8:30", 30, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
 			f.AssertDestAt("7:00", 10);
-			f.AssertDestAt("8:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAt("8:00", 20);
 		});
 
 		f.AssertAllStepsPassed();
@@ -305,7 +336,7 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		f.Step(2, "9:30", 20, _ =>
 		{
@@ -314,7 +345,7 @@ public class FirstAggregatorShould
 			f.AssertDestAt("7:00", 10);
 			f.AssertDestAt("8:00", 10);
 			// 9:00 first value is still the carried-forward 10; 9:30 arrives later in the interval
-			f.AssertDestAt("9:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("9:00", 10);
 		});
 
 		f.AssertAllStepsPassed();
@@ -329,13 +360,13 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:15", 10, TimeValueFlags.Warning, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Warning | TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10, TimeValueFlags.Warning);
 		});
 		f.Step(2, "8:30", 20, _ =>
 		{
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Warning);
 			f.AssertDestAt("7:00", 10, TimeValueFlags.Warning);
-			f.AssertDestAt("8:00", 10, TimeValueFlags.Warning | TimeValueFlags.Provisional);
+			f.AssertDestAt("8:00", 10, TimeValueFlags.Warning);
 		});
 
 		f.AssertAllStepsPassed();
@@ -350,17 +381,17 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:30", 40, _ =>
 		{
-			f.AssertDestAt("6:00", 40, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 40);
 		});
 		f.Step(2, "6:45", 30, _ =>
 		{
-			f.AssertDestAt("6:00", 40, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 40);
 		});
 		// 6:15 arrives after 6:45 (out of order) but within the same interval: the interval restarts
 		// and the first value is re-derived as the earliest by time, which is now 6:15 (value 10).
 		f.Step(3, "6:15", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 
 		f.AssertAllStepsPassed();
@@ -376,13 +407,13 @@ public class FirstAggregatorShould
 		f.Step(1, "6:15", 10, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		aggregator.FinishInterval(f.At("7:00"));
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// 6:00 is finished (Provisional cleared)
+			// The first value was already final; FinishInterval just advances to the next interval
 			f.AssertDestAt("6:00", 10);
 			f.AssertDestEmptyAt("7:00");
 		});
@@ -399,7 +430,7 @@ public class FirstAggregatorShould
 
 		f.Step(1, "6:15", 10, _ =>
 		{
-			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
+			f.AssertDestAt("6:00", 10);
 		});
 		// 7:00 lands exactly on the interval start, so 10 is NOT carried forward: 7:00's first
 		// value is the in-interval 20.
@@ -407,7 +438,7 @@ public class FirstAggregatorShould
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
 			f.AssertDestAt("6:00", 10);
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAt("7:00", 20);
 		});
 
 		f.AssertAllStepsPassed();
@@ -422,12 +453,12 @@ public class FirstAggregatorShould
 
 		f.AddSourceRecord("10:15", 5);
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
+		f.AssertDestAt("10:00", 5);
 
 		f.AddSourceRecord("-2.04:00", 99);
 
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
+		f.AssertDestAt("10:00", 5);
 	}
 
 	/// <summary>
@@ -447,7 +478,7 @@ public class FirstAggregatorShould
 		f.AddSourceRecord("10:15", 5);
 		// Just some pre-act assertions to verify the test setup
 		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
-		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
+		f.AssertDestAt("10:00", 5);
 
 		// Act
 		f.AddSourceRecord("5:15", 3);
@@ -459,9 +490,9 @@ public class FirstAggregatorShould
 		f.AssertDestAt("7:00", 3);
 		f.AssertDestAt("8:00", 3);
 		f.AssertDestAt("9:00", 3);
-		// 10:00 first value is the carried-forward 3 (valid at the interval start); 10:15 is still
-		// the last source record, so the interval stays open and keeps its Provisional flag.
-		f.AssertDestAt("10:00", 3, TimeValueFlags.Provisional);
+		// 10:00 first value is the carried-forward 3 (valid at the interval start); 10:15 arrives
+		// later in the interval, so the first value stays 3.
+		f.AssertDestAt("10:00", 3);
 	}
 
 	/// <summary>
@@ -525,7 +556,8 @@ public class FirstAggregatorShould
 		// 13:00 first value is the carried-forward 10:12 (=15); 13:30 arrives later in the interval
 		f.AssertDestAt("13:00", 15);
 		f.AssertDestAt("14:00", 14);
-		f.AssertDestAt("15:00", 14, TimeValueFlags.Provisional);
+		// 15:00 first value is the carried-forward 14:00 (=14); 15:45 arrives later in the interval
+		f.AssertDestAt("15:00", 14);
 	}
 
 	/// <summary>
