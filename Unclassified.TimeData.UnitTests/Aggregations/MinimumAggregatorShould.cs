@@ -65,8 +65,8 @@ public class MinimumAggregatorShould
 	/// <summary>
 	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
 	/// min/max range (±5) around each main value. The aggregator folds each record into the running
-	/// minimum using its MinValue, so every interval result is lowered by 5; using Value or MaxValue
-	/// would yield a higher number.
+	/// minimum using its MinValue, so every interval result is lowered by 5; using Value or
+	/// MaxValue would yield a higher number.
 	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
