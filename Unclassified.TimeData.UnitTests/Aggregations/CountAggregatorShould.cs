@@ -366,6 +366,49 @@ public class CountAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Count writes nothing for intervals without their own records (FillsEmptyIntervals is false),
+	/// so when the last source record is far in the past, FinishInterval jumps straight to the
+	/// target interval instead of stepping through every empty one. The result is the same either
+	/// way: the last interval with data is finalized, the gap stays empty, and the state advances
+	/// to the target so a later live record still aggregates correctly.
+	/// </summary>
+	[TestMethod]
+	public void FinishIntervalSkipsEmptyGapForAbandonedSource()
+	{
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfig(),
+			sourceFactory: (dir, prefix, cfg) => new CountingFlexibleTimeSeries(dir, prefix, cfg));
+		var spy = (CountingFlexibleTimeSeries)f.Source;
+		using var aggregator = new CountAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("6:10", 10);
+		f.AddSourceRecord("6:40", 20);
+
+		// Finish many intervals past the last record. The output is identical whether the gap is
+		// walked or jumped, so a spy source counts reads: a per-interval walk would query the source
+		// once per skipped interval (7:00 to 22:00), the jump only a constant number of times. The gap
+		// stays within the destination's one-day length so the 6:00 and 23:00 records can coexist.
+		spy.ResetCounts();
+		aggregator.FinishInterval(f.At("23:00"));
+
+		// The interval with data is finalized (two records counted); the empty gap up to now stays empty.
+		Assert.AreEqual(f.At("23:00"), aggregator.IntervalStart);
+		f.AssertDestAt("6:00", 2);
+		f.AssertDestEmptyAt("7:00");
+		f.AssertDestEmptyAt("15:00");
+		f.AssertDestEmptyAt("23:00");
+		Assert.IsTrue(
+			spy.GetRangeCallCount <= 2,
+			$"expected O(1) source range queries for the empty gap, but GetRange was called {spy.GetRangeCallCount} times");
+
+		// The state advanced to the target interval, so a later live record aggregates there.
+		f.AddSourceRecord("23:15", 5);
+		Assert.AreEqual(f.At("23:00"), aggregator.IntervalStart);
+		f.AssertDestAt("23:00", 1, TimeValueFlags.Provisional);
+	}
+
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{

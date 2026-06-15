@@ -396,6 +396,31 @@ public class LastAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Last carries the last value forward (FillsEmptyIntervals is true), so FinishInterval over an
+	/// abandoned source fills every interval in the gap with that carried-forward value rather than
+	/// leaving them empty, and advances the state to the target interval.
+	/// </summary>
+	[TestMethod]
+	public void FinishIntervalFillsEmptyGapForAbandonedSource()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new LastAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("6:00", 10);
+		aggregator.FinishInterval(f.At("10:00"));
+
+		// Every interval in the gap is filled with the carried-forward value; the target interval
+		// is opened but holds no data of its own yet.
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("6:00", 10);
+		f.AssertDestAt("7:00", 10);
+		f.AssertDestAt("8:00", 10);
+		f.AssertDestAt("9:00", 10);
+		f.AssertDestEmptyAt("10:00");
+	}
+
 	[TestMethod]
 	public void SuppressCarryForwardForRecordAtIntervalStart()
 	{

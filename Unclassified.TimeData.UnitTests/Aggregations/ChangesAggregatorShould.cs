@@ -416,6 +416,50 @@ public class ChangesAggregatorShould
 	}
 
 	/// <summary>
+	/// Changes writes nothing for intervals without their own records (FillsEmptyIntervals is
+	/// false), so when the last source record is far in the past, FinishInterval jumps straight to
+	/// the target interval instead of stepping through every empty one. The result is the same
+	/// either way: the last interval with data is finalized, the gap stays empty, and the state
+	/// advances to the target so a later live record still compares against the pre-gap baseline.
+	/// </summary>
+	[TestMethod]
+	public void FinishIntervalSkipsEmptyGapForAbandonedSource()
+	{
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfig(),
+			sourceFactory: (dir, prefix, cfg) => new CountingFlexibleTimeSeries(dir, prefix, cfg));
+		var spy = (CountingFlexibleTimeSeries)f.Source;
+		using var aggregator = new ChangesAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("6:10", 100);
+		f.AddSourceRecord("6:40", 120);
+
+		// A per-interval walk would query the source once per skipped interval; the jump only a
+		// constant number of times. The gap stays within the destination's one-day length so the 6:00
+		// and 23:00 records can coexist.
+		spy.ResetCounts();
+		aggregator.FinishInterval(f.At("23:00"));
+
+		// The interval with data is finalized: the first record has no baseline, the second differs,
+		// so one change is counted. The empty gap up to now stays empty.
+		Assert.AreEqual(f.At("23:00"), aggregator.IntervalStart);
+		f.AssertDestAt("6:00", 1);
+		f.AssertDestEmptyAt("7:00");
+		f.AssertDestEmptyAt("15:00");
+		f.AssertDestEmptyAt("23:00");
+		Assert.IsTrue(
+			spy.GetRangeCallCount <= 2,
+			$"expected O(1) source range queries for the empty gap, but GetRange was called {spy.GetRangeCallCount} times");
+
+		// The state advanced to the target interval, so a later live record compares against the
+		// pre-gap baseline (6:40, value 120): 130 differs, one change.
+		f.AddSourceRecord("23:15", 130);
+		Assert.AreEqual(f.At("23:00"), aggregator.IntervalStart);
+		f.AssertDestAt("23:00", 1, TimeValueFlags.Provisional);
+	}
+
+	/// <summary>
 	/// A record exactly on the interval start still compares against the previous interval's last
 	/// record (the baseline), so a differing value counts as a change.
 	/// </summary>

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
@@ -50,7 +49,6 @@ public class ChangesAggregator : Aggregator
 	}
 
 	// Compares against the previous record, so an interval without its own records gets no record.
-	[ExcludeFromCodeCoverage(Justification = "Manual verification, not used in unit tests")]
 	protected override bool FillsEmptyIntervals => false;
 
 	protected override void Start(TimeValue record)

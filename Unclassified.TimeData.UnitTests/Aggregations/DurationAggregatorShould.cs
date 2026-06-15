@@ -358,6 +358,31 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Duration carries the last value forward (FillsEmptyIntervals is true), so FinishInterval
+	/// over an abandoned source fills every interval in the gap from that carried-forward value
+	/// rather than leaving them empty, and advances the state to the target interval.
+	/// </summary>
+	[TestMethod]
+	public void FinishIntervalFillsEmptyGapForAbandonedSource()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(0, 100)] };
+		aggregator.Initialize();
+
+		f.AddSourceRecord("6:00", 10);
+		aggregator.FinishInterval(f.At("10:00"));
+
+		// The in-range value carries forward, so every full hour in the gap accumulates a full hour
+		// of in-range duration; the target interval is opened but holds no data of its own yet.
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		f.AssertDestAt("6:00", 60 * 60);
+		f.AssertDestAt("7:00", 60 * 60);
+		f.AssertDestAt("8:00", 60 * 60);
+		f.AssertDestAt("9:00", 60 * 60);
+		f.AssertDestEmptyAt("10:00");
+	}
+
 	[TestMethod]
 	public void AggregateDurationForSingleValue()
 	{

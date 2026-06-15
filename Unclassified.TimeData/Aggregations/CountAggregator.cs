@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.Aggregations;
@@ -46,7 +45,6 @@ public class CountAggregator : Aggregator
 	}
 
 	// Writes no record for an interval that has no source records of its own (no carry-forward).
-	//[ExcludeFromCodeCoverage(Justification = "Manual verification, not used in unit tests")]
 	protected override bool FillsEmptyIntervals => false;
 
 	protected override void Start(TimeValue record)
