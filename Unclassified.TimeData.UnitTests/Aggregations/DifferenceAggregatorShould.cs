@@ -58,13 +58,15 @@ public class DifferenceAggregatorShould
 
 	/// <summary>
 	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
-	/// min/max range (±5) around each main value. Difference reads only the main Value, so the result
-	/// is identical; the min/max range is ignored.
+	/// min/max range (±5) around each main value. Difference reads only the main Value, so the
+	/// result is identical; the min/max range is ignored.
 	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var f = new SeriesFixture(
+			SeriesFixture.DefaultHourlySourceConfigWithMinMax(),
+			SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -76,26 +78,26 @@ public class DifferenceAggregatorShould
 		});
 		f.Step(2, "6:30", 10, 5, 15, _ =>
 		{
-			f.AssertDestAt("6:00", -10, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", -10, -10, -10, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 40, 35, 45, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", -10);
+			f.AssertDestAtWithMinMax("6:00", -10, -10, -10);
 			// 7:00's first difference uses the previous interval's last record (6:30, value 10) as
 			// the baseline: 40 - 10 = 30.
-			f.AssertDestAt("7:00", 30, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 30, 30, 30, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 30, 25, 35, _ =>
 		{
-			f.AssertDestAt("6:00", -10);   // Unchanged
-			f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", -10, -10, -10);   // Unchanged
+			f.AssertDestAtWithMinMax("7:00", 20, 20, 20, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 50, 45, 55, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("7:00", 20);
-			f.AssertDestAt("8:00", 20, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 20, 20, 20);
+			f.AssertDestAtWithMinMax("8:00", 20, 20, 20, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -228,8 +230,8 @@ public class DifferenceAggregatorShould
 	}
 
 	/// <summary>
-	/// Difference can only emit a record once it computes a difference between two valid records, so an
-	/// all-missing interval produces nothing at all (not even a Missing record).
+	/// Difference can only emit a record once it computes a difference between two valid records,
+	/// so an all-missing interval produces nothing at all (not even a Missing record).
 	/// </summary>
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
@@ -262,11 +264,11 @@ public class DifferenceAggregatorShould
 	}
 
 	/// <summary>
-	/// Difference neither carries forward nor fills: skipped intervals stay empty, and a missing last
-	/// record also breaks the baseline for the next interval after the gap.
+	/// Difference neither carries forward nor fills: skipped intervals stay empty, and a missing
+	/// last record also breaks the baseline for the next interval after the gap.
 	/// </summary>
 	[TestMethod]
-	public void CarryMissingForwardToFollowingIntervals()
+	public void NotCarryMissingForwardToFollowingIntervals()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
@@ -477,7 +479,7 @@ public class DifferenceAggregatorShould
 	/// interval, even when that interval held only a single (non-differencable) record.
 	/// </summary>
 	[TestMethod]
-	public void CarryForwardFromPreviousInterval()
+	public void NotCarryForwardFromPreviousInterval()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
@@ -506,7 +508,7 @@ public class DifferenceAggregatorShould
 	}
 
 	[TestMethod]
-	public void CarryForwardAcrossSkippedIntervals()
+	public void NotCarryForwardAcrossSkippedIntervals()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
@@ -556,6 +558,12 @@ public class DifferenceAggregatorShould
 		{
 			f.AssertDestAt("6:00", 40, TimeValueFlags.Provisional);
 		});
+		// Replace the 6:10 baseline record (value 90) with a new value: the difference is
+		// recomputed against the new baseline (130 - 80 = 50), proving the old baseline is erased.
+		f.Step(4, "6:10", 80, _ =>
+		{
+			f.AssertDestAt("6:00", 50, TimeValueFlags.Provisional);
+		});
 
 		f.AssertAllStepsPassed();
 	}
@@ -590,8 +598,8 @@ public class DifferenceAggregatorShould
 	}
 
 	/// <summary>
-	/// A record exactly on the interval start still differences against the previous interval's last
-	/// record (the baseline), so the result is the actual difference, not zero.
+	/// A record exactly on the interval start still differences against the previous interval's
+	/// last record (the baseline), so the result is the actual difference, not zero.
 	/// </summary>
 	[TestMethod]
 	public void SuppressCarryForwardForRecordAtIntervalStart()
@@ -707,7 +715,8 @@ public class DifferenceAggregatorShould
 
 	/// <summary>
 	/// A record older than the destination's length window is ignored: after two in-window records
-	/// establish a non-zero difference, adding a record from before the window leaves state unchanged.
+	/// establish a non-zero difference, adding a record from before the window leaves state
+	/// unchanged.
 	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
@@ -728,10 +737,10 @@ public class DifferenceAggregatorShould
 	}
 
 	/// <summary>
-	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
-	/// record's interval, which then becomes the new baseline for the recomputed last interval. Record
-	/// times sit a few minutes into each hour, off the interval boundary, matching the forward-filling
-	/// aggregators' setup.
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the
+	/// earlier record's interval, which then becomes the new baseline for the recomputed last
+	/// interval. Record times sit a few minutes into each hour, off the interval boundary, matching
+	/// the forward-filling aggregators' setup.
 	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()

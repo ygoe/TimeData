@@ -78,36 +78,36 @@ public class MinimumAggregatorShould
 		f.Step(1, "6:00", 20, 15, 25, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 15, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 15, 15, 15, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:30", 10, 5, 15, _ =>
 		{
-			f.AssertDestAt("6:00", 5, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 5, 5, 5, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 40, 35, 45, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 5);
-			f.AssertDestAt("7:00", 35, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 5, 5, 5);
+			f.AssertDestAtWithMinMax("7:00", 35, 35, 35, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:15", 30, 25, 35, _ =>
 		{
-			f.AssertDestAt("6:00", 5);   // Unchanged
-			f.AssertDestAt("7:00", 25, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 5, 5, 5);   // Unchanged
+			f.AssertDestAtWithMinMax("7:00", 25, 25, 25, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "7:30", 30, 25, 35, _ =>
 		{
-			f.AssertDestAt("7:00", 25, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 25, 25, 25, TimeValueFlags.Provisional);
 		});
 		f.Step(6, "7:45", 50, 45, 55, _ =>
 		{
-			f.AssertDestAt("7:00", 25, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 25, 25, 25, TimeValueFlags.Provisional);
 		});
 		f.Step(7, "8:00", 60, 55, 65, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("7:00", 25);
-			f.AssertDestAt("8:00", 55, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 25, 25, 25);
+			f.AssertDestAtWithMinMax("8:00", 55, 55, 55, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -355,6 +355,13 @@ public class MinimumAggregatorShould
 		{
 			f.AssertDestAt("6:00", 10, TimeValueFlags.Provisional);
 		});
+		// Replace the 6:20 record that currently holds the minimum (value 10) with a higher value:
+		// the old minimum must be erased so the result rises to the next lowest value (30), rather
+		// than sticking at the replaced 10.
+		f.Step(4, "6:20", 50, _ =>
+		{
+			f.AssertDestAt("6:00", 30, TimeValueFlags.Provisional);
+		});
 
 		f.AssertAllStepsPassed();
 	}
@@ -424,10 +431,11 @@ public class MinimumAggregatorShould
 	}
 
 	/// <summary>
-	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
-	/// record's interval and forward-fill the intermediate intervals with its value (Minimum fills
-	/// empty intervals from the prior last value). Record times sit a few minutes into each hour, off
-	/// the interval boundary, so the carry-forward into the next interval is exercised.
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the
+	/// earlier record's interval and forward-fill the intermediate intervals with its value
+	/// (Minimum fills empty intervals from the prior last value). Record times sit a few minutes
+	/// into each hour, off the interval boundary, so the carry-forward into the next interval is
+	/// exercised.
 	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
@@ -521,9 +529,9 @@ public class MinimumAggregatorShould
 	}
 
 	/// <summary>
-	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source must
-	/// produce strictly varying values that change only gradually between adjacent destination records
-	/// at each level.
+	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source
+	/// must produce strictly varying values that change only gradually between adjacent destination
+	/// records at each level.
 	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevels()

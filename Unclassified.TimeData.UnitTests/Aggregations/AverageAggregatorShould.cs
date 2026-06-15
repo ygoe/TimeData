@@ -58,9 +58,9 @@ public class AverageAggregatorShould
 
 	/// <summary>
 	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
-	/// min/max range (±5) around each main value. The time-weighted average Value reads only the main
-	/// Value, so the value column is identical; the destination min/max columns instead come from the
-	/// source's MinValue/MaxValue range and reach 5 wider on each side.
+	/// min/max range (±5) around each main value. The time-weighted average Value reads only the
+	/// main Value, so the value column is identical; the destination min/max columns instead come
+	/// from the source's MinValue/MaxValue range and reach 5 wider on each side.
 	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
@@ -251,8 +251,8 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// Records sit a few minutes into each interval so the previous interval's last value carries into
-	/// the next one (a record exactly at the interval start would suppress that).
+	/// Records sit a few minutes into each interval so the previous interval's last value carries
+	/// into the next one (a record exactly at the interval start would suppress that).
 	/// </summary>
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
@@ -349,6 +349,11 @@ public class AverageAggregatorShould
 		{
 			f.AssertDestAtWithMinMax("6:00", 15, 10, 40, TimeValueFlags.Provisional);
 		});
+		// Replace existing value, update result
+		f.Step(4, "6:00", 80, _ =>
+		{
+			f.AssertDestAtWithMinMax("6:00", 50, 20, 80, TimeValueFlags.Provisional);
+		});
 
 		f.AssertAllStepsPassed();
 	}
@@ -401,10 +406,10 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// FinishInterval advances the interval but writes no record (a carry-forward value alone must not
-	/// produce one). When that interval's own first record then arrives exactly at the interval start,
-	/// it supersedes the carry-forward completely: the interval restarts from scratch, so value and
-	/// min/max reflect only the new record.
+	/// FinishInterval advances the interval but writes no record (a carry-forward value alone must
+	/// not produce one). When that interval's own first record then arrives exactly at the interval
+	/// start, it supersedes the carry-forward completely: the interval restarts from scratch, so
+	/// value and min/max reflect only the new record.
 	/// </summary>
 	[TestMethod]
 	public void ResetIntervalWhenRecordArrivesAtIntervalStartAfterFinishInterval()
@@ -462,11 +467,11 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// A higher-level aggregator connected to its raw-source aggregator (via RawSourceAggregator) must
-	/// still write a provisional value for a carry-forward-only current interval when the raw source
-	/// proves data already covers that interval's time. The "don't write the current interval"
-	/// suppression applies only when nothing covers the interval at all (no own record and no
-	/// raw-source extension).
+	/// A higher-level aggregator connected to its raw-source aggregator (via RawSourceAggregator)
+	/// must still write a provisional value for a carry-forward-only current interval when the raw
+	/// source proves data already covers that interval's time. The "don't write the current
+	/// interval" suppression applies only when nothing covers the interval at all (no own record
+	/// and no raw-source extension).
 	/// </summary>
 	[TestMethod]
 	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
@@ -499,8 +504,9 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// A record older than the destination's length window is ignored: after establishing state with
-	/// one in-window record, adding a record from before the window leaves everything unchanged.
+	/// A record older than the destination's length window is ignored: after establishing state
+	/// with one in-window record, adding a record from before the window leaves everything
+	/// unchanged.
 	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
@@ -524,10 +530,11 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
-	/// record's interval and forward-fill the intermediate intervals with its value (Average fills
-	/// empty intervals from the prior last value). Record times sit a few minutes into each hour, off
-	/// the interval boundary, so the carry-forward into the next interval is exercised.
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the
+	/// earlier record's interval and forward-fill the intermediate intervals with its value
+	/// (Average fills empty intervals from the prior last value). Record times sit a few minutes
+	/// into each hour, off the interval boundary, so the carry-forward into the next interval is
+	/// exercised.
 	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
@@ -679,9 +686,9 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source must
-	/// produce strictly varying values that change only gradually between adjacent destination records
-	/// at each level.
+	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source
+	/// must produce strictly varying values that change only gradually between adjacent destination
+	/// records at each level.
 	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevels()

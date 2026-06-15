@@ -217,11 +217,11 @@ public class SumAggregatorShould
 	}
 
 	/// <summary>
-	/// Sum neither carries forward nor fills: the empty intervals after a missing record stay empty;
-	/// only the missing record's own interval is affected.
+	/// Sum neither carries forward nor fills: the empty intervals after a missing record stay
+	/// empty; only the missing record's own interval is affected.
 	/// </summary>
 	[TestMethod]
-	public void CarryMissingForwardToFollowingIntervals()
+	public void NotCarryMissingForwardToFollowingIntervals()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
@@ -251,7 +251,7 @@ public class SumAggregatorShould
 	/// Sum does not carry forward: each interval sums only its own records.
 	/// </summary>
 	[TestMethod]
-	public void CarryForwardFromPreviousInterval()
+	public void NotCarryForwardFromPreviousInterval()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
@@ -281,7 +281,7 @@ public class SumAggregatorShould
 	/// Skipped intervals are not filled; they stay empty.
 	/// </summary>
 	[TestMethod]
-	public void CarryForwardAcrossSkippedIntervals()
+	public void NotCarryForwardAcrossSkippedIntervals()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
@@ -324,6 +324,12 @@ public class SumAggregatorShould
 		{
 			f.AssertDestAt("6:00", 70, TimeValueFlags.Provisional);
 		});
+		// Replace the existing 6:00 record (value 10) with a new value: the old value is erased
+		// from the sum, not added on top of it (80 + 40 + 20 = 140, not 150).
+		f.Step(4, "6:00", 80, _ =>
+		{
+			f.AssertDestAt("6:00", 140, TimeValueFlags.Provisional);
+		});
 
 		f.AssertAllStepsPassed();
 	}
@@ -354,11 +360,11 @@ public class SumAggregatorShould
 	}
 
 	/// <summary>
-	/// Sum writes nothing for intervals without their own records (FillsEmptyIntervals is false), so
-	/// when the last source record is far in the past, FinishInterval must jump straight to the target
-	/// interval instead of stepping through every empty one. The result is the same either way: the
-	/// last interval with data is finalized, the gap stays empty, and the state advances to the target
-	/// so later live records still aggregate correctly.
+	/// Sum writes nothing for intervals without their own records (FillsEmptyIntervals is false),
+	/// so when the last source record is far in the past, FinishInterval must jump straight to the
+	/// target interval instead of stepping through every empty one. The result is the same either
+	/// way: the last interval with data is finalized, the gap stays empty, and the state advances
+	/// to the target so later live records still aggregate correctly.
 	/// </summary>
 	[TestMethod]
 	public void FinishIntervalSkipsEmptyGapForAbandonedSource()
@@ -413,10 +419,10 @@ public class SumAggregatorShould
 	}
 
 	/// <summary>
-	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
-	/// record's interval; the intermediate intervals stay empty because Sum does not forward-fill.
-	/// Record times sit a few minutes into each hour, off the interval boundary, matching the
-	/// forward-filling aggregators' setup.
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the
+	/// earlier record's interval; the intermediate intervals stay empty because Sum does not
+	/// forward-fill. Record times sit a few minutes into each hour, off the interval boundary,
+	/// matching the forward-filling aggregators' setup.
 	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()

@@ -55,43 +55,46 @@ public class DurationAggregatorShould
 
 	/// <summary>
 	/// Same scenario as <see cref="AggregateUnratedValues"/>, but the source carries a deviating
-	/// min/max range around each main value. Duration maps only the main Value through its range list,
-	/// so the result is identical; the min/max range is ignored. The ranges are deliberately set so
-	/// the active records' MinValue/MaxValue fall outside the [1, 1] active range: had the aggregator
-	/// read them instead of Value, those records would count as inactive and the durations would change.
+	/// min/max range around each main value. Duration maps only the main Value through its range
+	/// list, so the result is identical; the min/max range is ignored. The ranges are deliberately
+	/// set so the active records' MinValue/MaxValue fall outside the [1, 1] active range: had the
+	/// aggregator read them instead of Value, those records would count as inactive and the
+	/// durations would change.
 	/// </summary>
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax(), SeriesFixture.DefaultHourlyDestConfig());
+		using var f = new SeriesFixture(
+			SeriesFixture.DefaultHourlySourceConfigWithMinMax(),
+			SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
 		aggregator.Initialize();
 
 		f.Step(1, "6:00", 1, -4, 6, _ =>
 		{
 			Assert.AreEqual(f.At("6:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 0, 0, 0, TimeValueFlags.Provisional);
 		});
 		f.Step(2, "6:30", 0, -5, 5, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 30 * 60, 30 * 60, 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(3, "7:00", 1, -4, 6, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			f.AssertDestAt("6:00", 30 * 60);
-			f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 30 * 60, 30 * 60, 30 * 60);
+			f.AssertDestAtWithMinMax("7:00", 0, 0, 0, TimeValueFlags.Provisional);
 		});
 		f.Step(4, "7:30", 1, -4, 6, _ =>
 		{
-			f.AssertDestAt("6:00", 30 * 60);   // Unchanged
-			f.AssertDestAt("7:00", 30 * 60, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("6:00", 30 * 60, 30 * 60, 30 * 60);   // Unchanged
+			f.AssertDestAtWithMinMax("7:00", 30 * 60, 30 * 60, 30 * 60, TimeValueFlags.Provisional);
 		});
 		f.Step(5, "8:00", 0, -5, 5, _ =>
 		{
 			Assert.AreEqual(f.At("8:00"), aggregator.IntervalStart);
-			f.AssertDestAt("7:00", 60 * 60);
-			f.AssertDestAt("8:00", 0, TimeValueFlags.Provisional);
+			f.AssertDestAtWithMinMax("7:00", 60 * 60, 60 * 60, 60 * 60);
+			f.AssertDestAtWithMinMax("8:00", 0, 0, 0, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -315,11 +318,17 @@ public class DurationAggregatorShould
 		{
 			f.AssertDestAt("6:00", 40 * 60, TimeValueFlags.Provisional);
 		});
-		// 6:20 (value 0) arrives after 6:40 (out of order) but within the same interval: the interval
-		// restarts and the in-range span is recomputed, ending at 6:20 instead of 6:40.
+		// 6:20 (value 0) arrives after 6:40 (out of order) but within the same interval: the
+		// interval restarts and the in-range span is recomputed, ending at 6:20 instead of 6:40.
 		f.Step(3, "6:20", 0, _ =>
 		{
 			f.AssertDestAt("6:00", 20 * 60, TimeValueFlags.Provisional);
+		});
+		// Replace the 6:20 out-of-range value (0) with an in-range value (1): the in-range span no
+		// longer ends at 6:20 but extends to 6:40, proving the old 6:20 value is erased.
+		f.Step(4, "6:20", 1, _ =>
+		{
+			f.AssertDestAt("6:00", 40 * 60, TimeValueFlags.Provisional);
 		});
 
 		f.AssertAllStepsPassed();
@@ -415,11 +424,11 @@ public class DurationAggregatorShould
 	}
 
 	/// <summary>
-	/// A higher-level aggregator connected to its raw-source aggregator (via RawSourceAggregator) must
-	/// still write a provisional value for a carry-forward-only current interval when the raw source
-	/// proves data already covers that interval's time. The "don't write the current interval"
-	/// suppression applies only when nothing covers the interval at all (no own record and no
-	/// raw-source extension).
+	/// A higher-level aggregator connected to its raw-source aggregator (via RawSourceAggregator)
+	/// must still write a provisional value for a carry-forward-only current interval when the raw
+	/// source proves data already covers that interval's time. The "don't write the current
+	/// interval" suppression applies only when nothing covers the interval at all (no own record
+	/// and no raw-source extension).
 	/// </summary>
 	[TestMethod]
 	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
@@ -437,18 +446,19 @@ public class DurationAggregatorShould
 			// A single record alone has no elapsed span yet, so the duration is 0 (Provisional).
 			f.AssertDestAt("6:00", 0, TimeValueFlags.Provisional);
 		});
-		// The raw source has meanwhile advanced to 7:30, past the 7:00 interval start and beyond the
-		// higher-level aggregator's own last source record (6:15).
+		// The raw source has meanwhile advanced to 7:30, past the 7:00 interval start and beyond
+		// the higher-level aggregator's own last source record (6:15).
 		g.AddSourceRecord("7:30", 1);
 		aggregator.FinishInterval(f.At("7:00"));
 		f.StepNoAdd(2, _ =>
 		{
 			Assert.AreEqual(f.At("7:00"), aggregator.IntervalStart);
-			// Unlike the plain carry-forward case (which would stay empty), the connected raw source
-			// extends coverage into 7:00, so a provisional value is written. The in-range value 1
-			// carried from the last source record (6:15) accrues until the raw source's latest time
-			// (7:30): 75 minutes. (The span is measured from the carry-forward record's time, so it
-			// reaches across the 7:00 interval boundary.) The interval is still Provisional.
+			// Unlike the plain carry-forward case (which would stay empty), the connected raw
+			// source extends coverage into 7:00, so a provisional value is written. The in-range
+			// value 1 carried from the last source record (6:15) accrues until the raw source's
+			// latest time (7:30): 75 minutes. (The span is measured from the carry-forward record's
+			// time, so it reaches across the 7:00 interval boundary.) The interval is still
+			// Provisional.
 			f.AssertDestAt("7:00", 75 * 60, TimeValueFlags.Provisional);
 		});
 
@@ -477,10 +487,11 @@ public class DurationAggregatorShould
 	}
 
 	/// <summary>
-	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
-	/// record's interval and forward-fill the intermediate intervals with its value; since value 1 is
-	/// in range, each full hour accrues the full 3600 seconds. Record times sit a few minutes into each
-	/// hour, off the interval boundary, so the carry-forward into the next interval is exercised.
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the
+	/// earlier record's interval and forward-fill the intermediate intervals with its value; since
+	/// value 1 is in range, each full hour accrues the full 3600 seconds. Record times sit a few
+	/// minutes into each hour, off the interval boundary, so the carry-forward into the next
+	/// interval is exercised.
 	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
@@ -570,8 +581,8 @@ public class DurationAggregatorShould
 	}
 
 	/// <summary>
-	/// NormalizeValueRanges sorts by Min before comparing, so the same ranges in a different order are
-	/// considered equal.
+	/// NormalizeValueRanges sorts by Min before comparing, so the same ranges in a different order
+	/// are considered equal.
 	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesEqualRegardlessOfOrder()
@@ -584,8 +595,8 @@ public class DurationAggregatorShould
 
 	/// <summary>
 	/// NormalizeValueRanges merges overlapping ranges, so two overlapping ranges normalize to the
-	/// single covering range they are compared against. This works in both directions (both operands
-	/// are normalized).
+	/// single covering range they are compared against. This works in both directions (both
+	/// operands are normalized).
 	/// </summary>
 	[TestMethod]
 	public void ConsiderOverlappingValueRangesEqualToTheirMergedForm()
@@ -622,8 +633,8 @@ public class DurationAggregatorShould
 	}
 
 	/// <summary>
-	/// A gap between ranges (the next Min strictly greater than the previous Max) keeps them separate,
-	/// so they do not merge into the single covering range.
+	/// A gap between ranges (the next Min strictly greater than the previous Max) keeps them
+	/// separate, so they do not merge into the single covering range.
 	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesUnequalWhenSeparatedByGap()

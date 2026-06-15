@@ -387,11 +387,18 @@ public class FirstAggregatorShould
 		{
 			f.AssertDestAt("6:00", 40);
 		});
-		// 6:15 arrives after 6:45 (out of order) but within the same interval: the interval restarts
-		// and the first value is re-derived as the earliest by time, which is now 6:15 (value 10).
+		// 6:15 arrives after 6:45 (out of order) but within the same interval: the interval
+		// restarts and the first value is re-derived as the earliest by time, which is now 6:15
+		// (value 10).
 		f.Step(3, "6:15", 10, _ =>
 		{
 			f.AssertDestAt("6:00", 10);
+		});
+		// Replace the 6:15 record that is currently the earliest (value 10) with a new value: the
+		// first value follows the replacement to 5, proving the old value is erased.
+		f.Step(4, "6:15", 5, _ =>
+		{
+			f.AssertDestAt("6:00", 5);
 		});
 
 		f.AssertAllStepsPassed();
@@ -462,10 +469,10 @@ public class FirstAggregatorShould
 	}
 
 	/// <summary>
-	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the earlier
-	/// record's interval and forward-fill the intermediate intervals with its value (First fills
-	/// empty intervals from the prior last value). Record times sit a few minutes into each hour, off
-	/// the interval boundary, so the carry-forward into the next interval is exercised.
+	/// An out-of-order record earlier than all existing data must rewind IntervalStart to the
+	/// earlier record's interval and forward-fill the intermediate intervals with its value (First
+	/// fills empty intervals from the prior last value). Record times sit a few minutes into each
+	/// hour, off the interval boundary, so the carry-forward into the next interval is exercised.
 	/// </summary>
 	[TestMethod]
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
@@ -561,9 +568,9 @@ public class FirstAggregatorShould
 	}
 
 	/// <summary>
-	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source must
-	/// produce strictly varying values that change only gradually between adjacent destination records
-	/// at each level.
+	/// Chaining two aggregation levels (source → 1-minute → 5-minute) over a smooth sine source
+	/// must produce strictly varying values that change only gradually between adjacent destination
+	/// records at each level.
 	/// </summary>
 	[TestMethod]
 	public void AggregateTwoLevels()
@@ -691,8 +698,8 @@ public class FirstAggregatorShould
 				Assert.AreEqual(record.IsMissing, currentDest1Record.IsMissing);
 
 				var currentDest2Record = dest2Series.GetLatest(time, 1).First();
-				// First keeps the chosen record's flags only, so the partly-missing 5-minute interval
-				// is never marked Incomplete.
+				// First keeps the chosen record's flags only, so the partly-missing 5-minute
+				// interval is never marked Incomplete.
 				Assert.IsFalse(currentDest2Record.IsMissing);
 				Assert.IsFalse(currentDest2Record.Flags.HasFlag(TimeValueFlags.Incomplete));
 			}
