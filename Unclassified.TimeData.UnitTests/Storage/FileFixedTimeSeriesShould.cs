@@ -4,7 +4,7 @@ using Unclassified.TimeData.UnitTests.Helpers;
 namespace Unclassified.TimeData.UnitTests.Storage;
 
 [TestClass]
-public class FixedTimeSeriesShould
+public class FileFixedTimeSeriesShould
 {
 	//[TestMethod]
 	public void Create()
@@ -18,7 +18,7 @@ public class FixedTimeSeriesShould
 			HasMinMaxValues = false
 		};
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 		}
 
@@ -42,7 +42,7 @@ public class FixedTimeSeriesShould
 		// TODO: Write from test sample
 		File.WriteAllBytes(fileName, []);
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		Assert.AreEqual(Duration.Parse("PT5M"), series.Config.Interval);
 		Assert.AreEqual(Duration.Parse("P2D"), series.Config.Length);
@@ -55,7 +55,7 @@ public class FixedTimeSeriesShould
 		using var tempDir = new TempDirectory();
 		Assert.ThrowsException<ArgumentException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.None,
 				Interval = Duration.Parse("PT5M"),
@@ -64,7 +64,7 @@ public class FixedTimeSeriesShould
 		});
 		Assert.ThrowsException<ArgumentOutOfRangeException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.Int16,
 				StorageFactor = 0,
@@ -74,7 +74,7 @@ public class FixedTimeSeriesShould
 		});
 		Assert.ThrowsException<ArgumentOutOfRangeException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.Int16,
 				StorageFactor = -1,
@@ -84,7 +84,7 @@ public class FixedTimeSeriesShould
 		});
 		Assert.ThrowsException<ArgumentException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.Int16,
 				Interval = Duration.Parse("-PT5M"),
@@ -93,7 +93,7 @@ public class FixedTimeSeriesShould
 		});
 		Assert.ThrowsException<ArgumentException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.Int16,
 				Interval = Duration.Parse("PT5M"),
@@ -102,7 +102,7 @@ public class FixedTimeSeriesShould
 		});
 		Assert.ThrowsException<ArgumentException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.Int16,
 				Interval = Duration.Parse("P1D"),
@@ -111,7 +111,7 @@ public class FixedTimeSeriesShould
 		});
 		Assert.ThrowsException<ArgumentException>(() =>
 		{
-			using var series = new FixedTimeSeries(tempDir.FullName, "test", new()
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
 			{
 				StorageType = TimeSeriesStorageType.Int16,
 				Interval = Duration.Parse("P2D"),
@@ -135,7 +135,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 20, 45, 0, DateTimeKind.Utc), 0.01),
 		];
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			foreach (var record in records)
 			{
@@ -145,7 +145,7 @@ public class FixedTimeSeriesShould
 
 		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "test.db")));
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			Assert.AreEqual(TimeSeriesStorageType.Float64, series.Config.StorageType);
 			Assert.AreEqual(Duration.Parse("PT15M"), series.Config.Interval);
@@ -180,7 +180,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 3, 1), 0.01),
 		];
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			foreach (var record in records)
 			{
@@ -188,7 +188,7 @@ public class FixedTimeSeriesShould
 			}
 		}
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			Assert.AreEqual(Duration.Parse("P1M"), series.Config.Interval);
 			Assert.AreEqual(Duration.Parse("P1Y"), series.Config.Length);
@@ -216,7 +216,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 20, 45, 0, DateTimeKind.Utc), 0.01),
 		];
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			foreach (var record in records)
 			{
@@ -226,7 +226,7 @@ public class FixedTimeSeriesShould
 
 		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "test.db")));
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			TestHelper.AssertRecord(records[0], series.Get(records[0].Time));
 			TestHelper.AssertRecord(TimeValue.Empty, series.Get(records[1].Time));
@@ -258,7 +258,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 15, 0, DateTimeKind.Utc), 34, 31, 35),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		Assert.AreEqual(storageType, series.Config.StorageType);
 		Assert.AreEqual(1, series.Config.StorageFactor);
@@ -300,7 +300,7 @@ public class FixedTimeSeriesShould
 				TimeValueFlags.Incomplete),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -333,7 +333,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -398,7 +398,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -435,7 +435,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 9, 30, 0, DateTimeKind.Utc), 78),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		Assert.AreEqual(TimeSeriesStorageType.Int8, series.Config.StorageType);
 		Assert.AreEqual(1, series.Config.StorageFactor);
@@ -494,7 +494,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 34),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		var readRecords = series.GetRange(
 			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
@@ -540,7 +540,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 7, 30, 0, DateTimeKind.Utc), 78),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -574,7 +574,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -629,7 +629,7 @@ public class FixedTimeSeriesShould
 			Length = Duration.Parse("P1D")
 		};
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		var readRecords = series.GetLatest(DateTime.MinValue, 1).ToArray();
 
@@ -659,7 +659,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -714,7 +714,7 @@ public class FixedTimeSeriesShould
 			Length = Duration.Parse("P1D")
 		};
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		var readRecords = series.GetFirst(DateTime.MinValue, 1).ToArray();
 
@@ -735,7 +735,7 @@ public class FixedTimeSeriesShould
 			Interval = Duration.Parse("PT15M"),
 			Length = Duration.Parse("P1D")
 		};
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		Assert.ThrowsException<ArgumentException>(() => series.AddOrUpdate(
 			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 2, DateTimeKind.Utc), 12)));
@@ -755,7 +755,7 @@ public class FixedTimeSeriesShould
 			Interval = Duration.Parse("PT15M"),
 			Length = Duration.Parse("P1D")
 		};
-		var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		Assert.IsFalse(series.IsDisposed);
 
@@ -797,7 +797,7 @@ public class FixedTimeSeriesShould
 		};
 		var time = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		series.AddOrUpdate(new TimeValue(time, value));
 
@@ -844,7 +844,7 @@ public class FixedTimeSeriesShould
 		};
 		var time = new DateTime(2024, 1, 10, hour, 0, 0, kind);
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		series.AddOrUpdate(new TimeValue(time, 123.45));
 
@@ -873,7 +873,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		using var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
 		foreach (var record in records)
 		{
@@ -908,7 +908,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
 		{
 			foreach (var record in records)
 			{
@@ -922,7 +922,7 @@ public class FixedTimeSeriesShould
 			Interval = Duration.Parse("PT5M"),
 			Length = Duration.Parse("PT2H")
 		};
-		using (var series = new FixedTimeSeries(tempDir.FullName, "test", config, allowRecreate: true))
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config, allowRecreate: true))
 		{
 			Assert.AreEqual(Duration.Parse("PT2H"), series.Config.Length);
 
@@ -951,7 +951,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 66),
 		];
 
-		var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		foreach (var record in records)
 		{
 			series.AddOrUpdate(record);
@@ -967,14 +967,14 @@ public class FixedTimeSeriesShould
 		file.Close();
 		Assert.AreEqual(80, new FileInfo(series.fileName).Length);
 
-		series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
 		Assert.AreEqual(records.Length - 1, readRecords.Length);
 		TestHelper.AssertRecords(records[..^1], readRecords);
 		series.Dispose();
 		Assert.AreEqual(78, new FileInfo(series.fileName).Length);
 
-		series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
 		Assert.AreEqual(records.Length - 1, readRecords.Length);
 		TestHelper.AssertRecords(records[..^1], readRecords);
@@ -990,7 +990,7 @@ public class FixedTimeSeriesShould
 			Interval = Duration.Parse("PT5M"),
 			Length = Duration.Parse("PT1H")
 		};
-		var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		series.Dispose();
 
 		Assert.IsTrue(File.Exists(series.fileName));
@@ -1025,7 +1025,7 @@ public class FixedTimeSeriesShould
 			new TimeValue(new DateTime(2024, 1, 1, 23, 0, 0, DateTimeKind.Utc), 66),
 		];
 
-		var series = new FixedTimeSeries(tempDir.FullName, "test", config);
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		foreach (var record in records)
 		{
 			series.AddOrUpdate(record);

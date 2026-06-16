@@ -9,7 +9,7 @@ namespace Unclassified.TimeData.Storage;
 /// A time series that stores records at arbitrary times in multiple files, each covering a specific
 /// time interval.
 /// </summary>
-public class FlexibleTimeSeries : TimeSeries
+public class FileFlexibleTimeSeries : TimeSeries
 {
 	#region Constants
 
@@ -44,7 +44,7 @@ public class FlexibleTimeSeries : TimeSeries
 	#region Constructors
 
 	// TODO: Add allowRecreate parameter from FixedTimeSeries, then use it in Hausgeist and allow changing storage type & factor in the UI
-	public FlexibleTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig, bool autoConfig = false)
+	public FileFlexibleTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig, bool autoConfig = false)
 		: base(directory, fileNamePrefix)
 	{
 		if (!autoConfig)

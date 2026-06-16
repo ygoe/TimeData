@@ -5,7 +5,7 @@ using Unclassified.TimeData.Storage;
 namespace Unclassified.TimeData.UnitTests.Helpers;
 
 /// <summary>
-/// Owns a temporary directory plus a <see cref="FlexibleTimeSeries"/> source and a
+/// Owns a temporary directory plus a <see cref="FileFlexibleTimeSeries"/> source and a
 /// <see cref="FixedTimeSeries"/> destination configured the way aggregator tests need them.
 /// Provides a <see cref="Step"/> helper for loop-style temporal-accumulation tests where each
 /// iteration adds one record and verifies state. Failures are collected and reported once at the
@@ -44,7 +44,7 @@ internal sealed class SeriesFixture : IDisposable
 	/// Gets the source series that records are added to (e.g. via <see cref="Step"/> or
 	/// <see cref="AddSourceRecord"/>).
 	/// </summary>
-	public FlexibleTimeSeries Source { get; }
+	public FileFlexibleTimeSeries Source { get; }
 
 	/// <summary>
 	/// Gets the destination series that the aggregator under test writes its aggregated records to.
@@ -82,8 +82,8 @@ internal sealed class SeriesFixture : IDisposable
 	///   <see cref="TestHelper.TestAnchorDate"/> if unset.</param>
 	/// <param name="sourceFactory">An optional factory to create the source series, called with the
 	///   temporary directory, the file name prefix, and the source config. Use it to inject a derived
-	///   source (e.g. a counting/spying one). Defaults to a plain <see cref="FlexibleTimeSeries"/>.</param>
-	public SeriesFixture(TimeSeriesConfig? sourceConfig = null, TimeSeriesConfig? destConfig = null, DateTime? anchor = null, Func<string, string, TimeSeriesConfig, FlexibleTimeSeries>? sourceFactory = null)
+	///   source (e.g. a counting/spying one). Defaults to a plain <see cref="FileFlexibleTimeSeries"/>.</param>
+	public SeriesFixture(TimeSeriesConfig? sourceConfig = null, TimeSeriesConfig? destConfig = null, DateTime? anchor = null, Func<string, string, TimeSeriesConfig, FileFlexibleTimeSeries>? sourceFactory = null)
 	{
 		Anchor = anchor ?? TestHelper.TestAnchorDate;
 		SourceConfig = sourceConfig ?? DefaultHourlySourceConfig();
@@ -91,8 +91,8 @@ internal sealed class SeriesFixture : IDisposable
 		TempDir = new TempDirectory();
 		Source = sourceFactory is not null ?
 			sourceFactory(TempDir.FullName, "src_", SourceConfig) :
-			new FlexibleTimeSeries(TempDir.FullName, "src_", SourceConfig);
-		Dest = new FixedTimeSeries(TempDir.FullName, DestConfig.Interval.ToString(), DestConfig);
+			new FileFlexibleTimeSeries(TempDir.FullName, "src_", SourceConfig);
+		Dest = new FileFixedTimeSeries(TempDir.FullName, DestConfig.Interval.ToString(), DestConfig);
 	}
 
 	/// <summary>
@@ -189,7 +189,7 @@ internal sealed class SeriesFixture : IDisposable
 		Step(index, addTime, addValue, default, assert);
 
 	/// <summary>
-	/// Adds a source record (via <see cref="FlexibleTimeSeries.AddOrUpdate"/>) then runs a block of
+	/// Adds a source record (via <see cref="FileFlexibleTimeSeries.AddOrUpdate"/>) then runs a block of
 	/// asserts. Any exception thrown by the block is captured, tagged with the step index, and
 	/// stored; execution continues with subsequent steps. Call <see cref="AssertAllStepsPassed"/>
 	/// at the end of the loop to surface collected failures.

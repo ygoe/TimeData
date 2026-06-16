@@ -29,8 +29,8 @@ internal class Program
 		if (File.Exists(destFileName))
 			File.Delete(destFileName);
 
-		using var sourceSeries = new FlexibleTimeSeries(dir, "", sourceConfig);
-		using var destSeries = new FixedTimeSeries(dir, destConfig.Interval.ToString(), destConfig);
+		using var sourceSeries = new FileFlexibleTimeSeries(dir, "", sourceConfig);
+		using var destSeries = new FileFixedTimeSeries(dir, destConfig.Interval.ToString(), destConfig);
 
 		Console.WriteLine("Optimising source data...");
 		var stopwatch = Stopwatch.StartNew();

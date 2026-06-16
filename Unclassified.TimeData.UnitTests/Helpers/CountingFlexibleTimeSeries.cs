@@ -3,13 +3,13 @@ using Unclassified.TimeData.Storage;
 namespace Unclassified.TimeData.UnitTests.Helpers;
 
 /// <summary>
-/// A <see cref="FlexibleTimeSeries"/> that counts how often its read methods are called. Used to
+/// A <see cref="FileFlexibleTimeSeries"/> that counts how often its read methods are called. Used to
 /// verify optimizations whose effect is not visible in the output but only in how much work was
 /// done, e.g. that an aggregator skips an empty gap instead of querying the source once per
 /// interval. Call <see cref="ResetCounts"/> right before the operation under test to ignore the
 /// setup calls.
 /// </summary>
-internal sealed class CountingFlexibleTimeSeries : FlexibleTimeSeries
+internal sealed class CountingFlexibleTimeSeries : FileFlexibleTimeSeries
 {
 	public CountingFlexibleTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig)
 		: base(directory, fileNamePrefix, createConfig)

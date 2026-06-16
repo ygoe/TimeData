@@ -39,7 +39,7 @@ public enum TimeValueFlags : byte
 	RatingMask = 0b111,
 
 	/// <summary>
-	/// Indicates an empty and unused record slot in a <see cref="FixedTimeSeries"/> file. This is
+	/// Indicates an empty and unused record slot in a <see cref="FileFixedTimeSeries"/> file. This is
 	/// not a rating indication even if it matches the <see cref="RatingMask"/>.
 	/// </summary>
 	EmptyRecord = RatingMask,

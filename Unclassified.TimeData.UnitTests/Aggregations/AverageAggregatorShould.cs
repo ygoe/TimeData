@@ -716,9 +716,9 @@ public class AverageAggregatorShould
 		};
 		var startTime = TestAnchorDate.AddHours(9);
 
-		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
-		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
-		using var dest2Series = new FixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
+		using var sourceSeries = new FileFlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
+		using var dest1Series = new FileFixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
+		using var dest2Series = new FileFixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
 
 		using var aggregator1 = new AverageAggregator(sourceSeries, dest1Series);
 		using var aggregator2 = new AverageAggregator(dest1Series, dest2Series);
@@ -784,9 +784,9 @@ public class AverageAggregatorShould
 		};
 		var startTime = TestAnchorDate.AddHours(9);
 
-		using var sourceSeries = new FlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
-		using var dest1Series = new FixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
-		using var dest2Series = new FixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
+		using var sourceSeries = new FileFlexibleTimeSeries(tempDir.FullName, "src_", sourceConfig);
+		using var dest1Series = new FileFixedTimeSeries(tempDir.FullName, dest1Config.Interval.ToString(), dest1Config);
+		using var dest2Series = new FileFixedTimeSeries(tempDir.FullName, dest2Config.Interval.ToString(), dest2Config);
 
 		using var aggregator1 = new AverageAggregator(sourceSeries, dest1Series);
 		using var aggregator2 = new AverageAggregator(dest1Series, dest2Series);

@@ -29,10 +29,11 @@ The library has two main layers: **storage** (`Storage/`) and **aggregations** (
 
 ### Storage layer
 
-`TimeSeries` (abstract) is the public surface. Two implementations:
+`TimeSeries` (abstract) is the public surface. Below it sits an abstract **`FixedTimeSeries`** for the fixed, aligned grid (it implements the storage-independent grid reads `GetRange`/`GetLatest`/`GetFirst` on top of the abstract `Get`), with two concrete implementations, plus the flexible series:
 
-- **`FixedTimeSeries`** – single ring-buffer file (signature `TSDBfi`). Record slot is computed from time, so writes are in-place and bounded. Once created, the configuration (`StorageType`, `StorageFactor`, `Interval`, `Length`, `HasMinMaxValues`, `TimeZone`) is read from the file header; mismatched configs require `allowRecreate: true`.
-- **`FlexibleTimeSeries`** – one file per `Interval` chunk (signature `TSDBfl`). Files are opened lazily, kept in `openFiles`, and closed after a short idle timeout (`fileIdleTimeSpan`, default 10 s). `Interval` here is the *file* size, not the record interval; older files can be deleted via `PurgeFiles()` based on `Config.Length`.
+- **`FileFixedTimeSeries`** – single ring-buffer file (signature `TSDBfi`). Record slot is computed from time, so writes are in-place and bounded. Once created, the configuration (`StorageType`, `StorageFactor`, `Interval`, `Length`, `HasMinMaxValues`, `TimeZone`) is read from the file header; mismatched configs require `allowRecreate: true`.
+- **`MemoryFixedTimeSeries`** – the same fixed grid in a volatile in-memory ring buffer, no file and no persistence (starts empty each run). Used as a short-lived, on-demand regularizer for moving-statistics aggregators, where a persistent file would only add disk writes.
+- **`FileFlexibleTimeSeries`** – one file per `Interval` chunk (signature `TSDBfl`). Files are opened lazily, kept in `openFiles`, and closed after a short idle timeout (`fileIdleTimeSpan`, default 10 s). `Interval` here is the *file* size, not the record interval; older files can be deleted via `PurgeFiles()` based on `Config.Length`.
   - `AddOrUpdate` only inspects the **last** record. If the new time matches it, that record is overwritten in place; if the new time is earlier, the file is marked unsorted and the record is appended. Updates and deletes targeting any *older* record therefore append a duplicate or a tombstone – the file grows. This is intentional: appends minimise write I/O on the target hardware (Raspberry Pi).
   - Deletes are written as records with `Flags = EmptyRecord` (use `TimeValue.EmptyFor(time)`). `HasEmptyRecords` in the header tracks their presence. From the read API's perspective a tombstone is indistinguishable from "never existed" – gone is gone.
   - Reads reconcile duplicates and tombstones lazily: unsorted-mode reads load the file into a `Dictionary<DateTime, TimeValue>` so later writes win, then filter out empty records. Sorted-mode reads use binary search (the header flag `IsSorted` tracks whether the file is sorted ascending by time) and assume no duplicates; `AddOrUpdate` always demotes the file to unsorted if that invariant would otherwise be broken.
@@ -50,7 +51,7 @@ The library has two main layers: **storage** (`Storage/`) and **aggregations** (
 
 ### Aggregation layer
 
-`Aggregator` (abstract) wires a `source` `TimeSeries` to a `destination` `FixedTimeSeries`, listens to `source.RecordAdded`, and writes aggregated records. The full lifecycle is:
+`Aggregator` (abstract) is the shared root: it wires a `source` `TimeSeries` to a `destination` `FixedTimeSeries`, manages source-event subscription and buffered-event coordination, and provides the `UpdateMinMax`/`UpdateFlags` helpers. **`IntervalAggregator`** derives from it with the fixed-interval state machine, and all the concrete tumbling aggregators derive from `IntervalAggregator`. The interval lifecycle is:
 
 1. `Initialize()` – if destination is empty, replay source records within `destination.Config.Length`; restore in-progress interval state if a partial record exists.
 2. Live: `Add(record)` dispatches to `Start` (new interval), `Update` (newer record in current interval), `Finish` (close interval and move forward), or a restart of the current interval. Skipped intervals are filled with `Start`+`Finish` cycles.
@@ -63,7 +64,7 @@ The `BufferRecordAddedEvent` mechanism on `TimeSeries` and the `destinationBuffe
 
 Concrete aggregators: `AverageAggregator`, `SumAggregator`, `MinimumAggregator`, `MaximumAggregator`, `FirstAggregator`, `LastAggregator`, `DurationAggregator`, `DifferenceAggregator`, `CountAggregator`, `ChangesAggregator`.
 
-When implementing a new aggregator, follow the pattern: derive from `Aggregator`, implement `Start`/`Update`/`Finish`, always update `LastAddRecordTime`, and use `UpdateMinMax` / `UpdateFlags` helpers for consistency with rating propagation rules (Missing → Incomplete; max(rating) wins; Implausible/Incomplete/Provisional are sticky). Flag meanings: `Incomplete` = some source values were missing or excluded from the aggregation (persists after the interval is finished); `Provisional` = the aggregation interval is not finished yet, so the value can still change (set in the value-generation step, cleared when the interval is finished).
+When implementing a new interval aggregator, follow the pattern: derive from `IntervalAggregator`, implement `Start`/`Update`/`Finish`, always update `LastAddRecordTime`, and use `UpdateMinMax` / `UpdateFlags` helpers for consistency with rating propagation rules (Missing → Incomplete; max(rating) wins; Implausible/Incomplete/Provisional are sticky). Flag meanings: `Incomplete` = some source values were missing or excluded from the aggregation (persists after the interval is finished); `Provisional` = the aggregation interval is not finished yet, so the value can still change (set in the value-generation step, cleared when the interval is finished).
 
 ### Downsampling vs. statistics
 
