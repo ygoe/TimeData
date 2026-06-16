@@ -22,7 +22,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// For intervals without any source records, no record is written to the destination.
 /// </para>
 /// </remarks>
-public class CountAggregator : Aggregator
+public class CountAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

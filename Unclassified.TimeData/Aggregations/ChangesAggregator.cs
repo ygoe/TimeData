@@ -26,7 +26,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// changed. For intervals without any source records, no record is written to the destination.
 /// </para>
 /// </remarks>
-public class ChangesAggregator : Aggregator
+public class ChangesAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

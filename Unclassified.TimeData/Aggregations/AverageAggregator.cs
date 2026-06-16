@@ -27,7 +27,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// average.
 /// </para>
 /// </remarks>
-public class AverageAggregator : Aggregator
+public class AverageAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

@@ -42,7 +42,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// consequence of this skipping.
 /// </para>
 /// </remarks>
-public class DifferenceAggregator : Aggregator
+public class DifferenceAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

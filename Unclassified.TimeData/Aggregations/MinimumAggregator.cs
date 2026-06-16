@@ -19,7 +19,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// Other source flags are handled as described for <see cref="Aggregator.UpdateFlags"/>.
 /// </para>
 /// </remarks>
-public class MinimumAggregator : Aggregator
+public class MinimumAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

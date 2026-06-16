@@ -23,7 +23,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// preserve that mark.
 /// </para>
 /// </remarks>
-public class FirstAggregator : Aggregator
+public class FirstAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

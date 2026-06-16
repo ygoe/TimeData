@@ -18,7 +18,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// <c>allRatings</c> set to <see langword="false"/>.
 /// </para>
 /// </remarks>
-public class SumAggregator : Aggregator
+public class SumAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{

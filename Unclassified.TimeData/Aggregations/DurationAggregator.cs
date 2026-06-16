@@ -20,7 +20,7 @@ namespace Unclassified.TimeData.Aggregations;
 /// Other source flags are ignored.
 /// </para>
 /// </remarks>
-public class DurationAggregator : Aggregator
+public class DurationAggregator : IntervalAggregator
 {
 	private class State : AggregatorState
 	{
