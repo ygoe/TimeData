@@ -110,8 +110,8 @@ public abstract class Aggregator : IDisposable
 	}
 
 	/// <summary>
-	/// Handles a new record raised by the source series. Implemented by derived classes to feed their
-	/// aggregation model.
+	/// Handles a new record raised by the source series. Implemented by derived classes to feed
+	/// their aggregation model.
 	/// </summary>
 	/// <param name="record">The new source record.</param>
 	protected abstract void OnSourceRecord(TimeValue record);

@@ -4,9 +4,9 @@ namespace Unclassified.TimeData.Aggregations;
 
 /// <summary>
 /// Base class for aggregators that calculate aggregated values over fixed, aligned, non-overlapping
-/// time intervals of the destination series. The base class handles the common logic of managing the
-/// aggregation intervals, tracking the last seen source record time, and responding to new source
-/// records. The implementation of the actual aggregation logic is left to derived classes by
+/// time intervals of the destination series. The base class handles the common logic of managing
+/// the aggregation intervals, tracking the last seen source record time, and responding to new
+/// source records. The implementation of the actual aggregation logic is left to derived classes by
 /// implementing the <see cref="Start"/>, <see cref="Update"/>, and <see cref="Finish"/> methods.
 /// </summary>
 public abstract class IntervalAggregator : Aggregator
@@ -197,8 +197,8 @@ public abstract class IntervalAggregator : Aggregator
 		lock (locker)
 		{
 			// Make sure we can only go into the intended branch of the Add method.
-			// If initialization wasn't done or the specified time is not beyond the current interval,
-			// there's nothing to do for this method.
+			// If initialization wasn't done or the specified time is not beyond the current
+			// interval, there's nothing to do for this method.
 			if (IntervalStart != default && currentTime >= IntervalEndUtc)
 			{
 				Log($"FinishInterval: {currentTime:s} -> Add");

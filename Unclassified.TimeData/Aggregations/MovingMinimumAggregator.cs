@@ -3,12 +3,12 @@ using Unclassified.TimeData.Storage;
 namespace Unclassified.TimeData.Aggregations;
 
 /// <summary>
-/// Implements a moving aggregator that calculates the minimum value over the trailing window, as the
-/// minimum of the source slots' minimums (or values, if the source carries no min/max range).
+/// Implements a moving aggregator that calculates the minimum value over the trailing window, as
+/// the minimum of the source slots' minimums (or values, if the source carries no min/max range).
 /// </summary>
 /// <remarks>
-/// The still-open provisional source slot is included, so a new low is reflected immediately without
-/// waiting for the slot to complete.
+/// The still-open provisional source slot is included, so a new low is reflected immediately
+/// without waiting for the slot to complete.
 /// </remarks>
 public class MovingMinimumAggregator : MovingAggregator
 {

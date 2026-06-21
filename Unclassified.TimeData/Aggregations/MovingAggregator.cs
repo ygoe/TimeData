@@ -3,24 +3,25 @@ using Unclassified.TimeData.Storage;
 namespace Unclassified.TimeData.Aggregations;
 
 /// <summary>
-/// Base class for aggregators that calculate a moving (sliding-window) statistic over a trailing time
-/// window of a fixed-grid source series. Unlike <see cref="IntervalAggregator"/>, whose windows are
-/// fixed, aligned and non-overlapping, a moving aggregator recomputes the statistic over the last
-/// <c>N = window / sourceInterval</c> source slots on each <see cref="Tick"/>, where the window slides
-/// with the current time. Because the source is a <see cref="FixedTimeSeries"/> (equal-duration
-/// slots), the statistic is a simple reducer over those slots with no per-window time-weighting.
+/// Base class for aggregators that calculate a moving (sliding-window) statistic over a trailing
+/// time window of a fixed-grid source series. Unlike <see cref="IntervalAggregator"/>, whose
+/// windows are fixed, aligned and non-overlapping, a moving aggregator recomputes the statistic
+/// over the last <c>N = window / sourceInterval</c> source slots on each <see cref="Tick"/>, where
+/// the window slides with the current time. Because the source is a <see cref="FixedTimeSeries"/>
+/// (equal-duration slots), the statistic is a simple reducer over those slots with no per-window
+/// time-weighting.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The result is <b>end-stamped</b>: a record at time <c>T</c> covers the window <c>(T - window, T]</c>,
-/// unlike the start-stamped interval series. Nothing reads a moving series as a downsampling source,
-/// so this is a safe leaf-only convention.
+/// The result is <b>end-stamped</b>: a record at time <c>T</c> covers the window
+/// <c>(T - window, T]</c>, unlike the start-stamped interval series. Nothing reads a moving series
+/// as a downsampling source, so this is a safe leaf-only convention.
 /// </para>
 /// <para>
-/// <see cref="Tick"/> is the primary driver; it recomputes the current destination slot (and finalizes
-/// any elapsed ones) from the source on demand. Aggregators that include the still-open provisional
-/// source slot (see <see cref="IncludeProvisionalSlot"/>) additionally subscribe to the source's
-/// record events for sub-tick responsiveness.
+/// <see cref="Tick"/> is the primary driver; it recomputes the current destination slot (and
+/// finalizes any elapsed ones) from the source on demand. Aggregators that include the still-open
+/// provisional source slot (see <see cref="IncludeProvisionalSlot"/>) additionally subscribe to the
+/// source's record events for sub-tick responsiveness.
 /// </para>
 /// </remarks>
 public abstract class MovingAggregator : Aggregator
@@ -56,26 +57,26 @@ public abstract class MovingAggregator : Aggregator
 	public Duration Window => window;
 
 	/// <summary>
-	/// Gets a value indicating whether the still-open current source slot is included in the window.
-	/// Magnitude statistics (average, sum) exclude it because its partial coverage distorts the
-	/// result; idempotent statistics (minimum, maximum) include it for a faster response and accept
-	/// the slightly wider effective window.
+	/// Gets a value indicating whether the still-open current source slot is included in the
+	/// window. Magnitude statistics (average, sum) exclude it because its partial coverage distorts
+	/// the result; idempotent statistics (minimum, maximum) include it for a faster response and
+	/// accept the slightly wider effective window.
 	/// </summary>
 	protected abstract bool IncludeProvisionalSlot { get; }
 
 	/// <summary>
-	/// Gets a value indicating whether non-missing source ratings (Good/Warning/Error) are propagated
-	/// into the result. Value statistics propagate them; count-like or pure-sum statistics ignore them
-	/// (see <see cref="Aggregator.UpdateFlags"/>).
+	/// Gets a value indicating whether non-missing source ratings (Good/Warning/Error) are
+	/// propagated into the result. Value statistics propagate them; count-like or pure-sum
+	/// statistics ignore them (see <see cref="Aggregator.UpdateFlags"/>).
 	/// </summary>
 	protected virtual bool PropagateRatings => true;
 
 	/// <summary>
-	/// Reduces the non-missing source slots of the current window to a result value, and optionally a
-	/// minimum/maximum range.
+	/// Reduces the non-missing source slots of the current window to a result value, and optionally
+	/// a minimum/maximum range.
 	/// </summary>
-	/// <param name="slots">The non-missing source slots in the window, in ascending time order. Never
-	///   empty.</param>
+	/// <param name="slots">The non-missing source slots in the window, in ascending time order.
+	///   Never empty.</param>
 	/// <param name="value">The result value.</param>
 	/// <param name="minValue">The result minimum, when <paramref name="hasMinMax"/> is set.</param>
 	/// <param name="maxValue">The result maximum, when <paramref name="hasMinMax"/> is set.</param>
@@ -95,10 +96,10 @@ public abstract class MovingAggregator : Aggregator
 	}
 
 	/// <summary>
-	/// Recomputes the destination slot for the current time and finalizes any slots that elapsed since
-	/// the previous call. Call this regularly (e.g. on the same timer that drives the source
-	/// aggregators' <see cref="IntervalAggregator.FinishInterval"/>), after the source series have been
-	/// finalized for the cycle.
+	/// Recomputes the destination slot for the current time and finalizes any slots that elapsed
+	/// since the previous call. Call this regularly (e.g. on the same timer that drives the source
+	/// aggregators' <see cref="IntervalAggregator.FinishInterval"/>), after the source series have
+	/// been finalized for the cycle.
 	/// </summary>
 	/// <param name="currentTime">The current time.</param>
 	public void Tick(DateTime currentTime)
@@ -132,8 +133,8 @@ public abstract class MovingAggregator : Aggregator
 	/// <inheritdoc/>
 	protected override void OnSourceRecord(TimeValue record)
 	{
-		// Reached only when subscribed (IncludeProvisionalSlot): recompute the destination slot that
-		// the new (or updated) source record affects, for sub-tick responsiveness.
+		// Reached only when subscribed (IncludeProvisionalSlot): recompute the destination slot
+		// that the new (or updated) source record affects, for sub-tick responsiveness.
 		lock (locker)
 		{
 			var recordTime = AlignToDestGrid(record.Time);
@@ -155,10 +156,10 @@ public abstract class MovingAggregator : Aggregator
 	}
 
 	/// <summary>
-	/// Regenerates the moving records from a point in time onward by replaying the source. Destination
-	/// records from that point are deleted and recomputed up to the latest source record. A source
-	/// change at time <c>t</c> affects results up to <c>t + window</c>, so pass the earliest changed
-	/// source time as <paramref name="fromTime"/>.
+	/// Regenerates the moving records from a point in time onward by replaying the source.
+	/// Destination records from that point are deleted and recomputed up to the latest source
+	/// record. A source change at time <c>t</c> affects results up to <c>t + window</c>, so pass
+	/// the earliest changed source time as <paramref name="fromTime"/>.
 	/// </summary>
 	/// <param name="fromTime">The point in time from which to regenerate.</param>
 	public void Recalculate(DateTime fromTime)
@@ -221,17 +222,17 @@ public abstract class MovingAggregator : Aggregator
 		if (!TryReduce(usable, out double value, out double minValue, out double maxValue, out bool hasMinMax))
 			return;
 
-		// A window with no usable data at all produces no record (handled by the early return above),
-		// so the flags here always reflect at least one non-missing slot; a missing slot only OR-s in
-		// Incomplete.
+		// A window with no usable data at all produces no record (handled by the early return
+		// above), so the flags here always reflect at least one non-missing slot; a missing slot
+		// only OR-s in Incomplete.
 		TimeValueFlags flags = default;
 		foreach (var slot in slots)
 		{
 			UpdateFlags(ref flags, slot.Flags, PropagateRatings);
 		}
 
-		// Provisional while the window is not yet fully backed by source data (cold start) or it still
-		// includes a provisional source slot (the OR-in happens via UpdateFlags above)
+		// Provisional while the window is not yet fully backed by source data (cold start) or it
+		// still includes a provisional source slot (the OR-in happens via UpdateFlags above)
 		var earliest = source.GetFirst(DateTime.MinValue, 1).FirstOrDefault(TimeValue.Empty);
 		bool windowFull = !earliest.IsEmpty && earliest.Time <= windowStart;
 		if (!windowFull && flags != TimeValueFlags.Missing)

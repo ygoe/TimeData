@@ -309,8 +309,8 @@ public class FileFixedTimeSeries : FixedTimeSeries
 			}
 			else
 			{
-				// The new record is within the current file time range, just write to the designated
-				// index if not too old
+				// The new record is within the current file time range, just write to the
+				// designated index if not too old
 				recordWritten = WriteRecord(record);
 			}
 		}

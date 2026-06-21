@@ -3,15 +3,15 @@ using Unclassified.TimeData.Storage;
 namespace Unclassified.TimeData.Aggregations;
 
 /// <summary>
-/// Implements a moving aggregator that calculates the average value over the trailing window, as the
-/// equal-weight mean of the source slots (which is the time-weighted mean because the slots are of
-/// equal duration). It also carries a distinct minimum/maximum range when the destination stores one,
-/// taken from the source slots' ranges (or values), so detail is not lost like for
+/// Implements a moving aggregator that calculates the average value over the trailing window, as
+/// the equal-weight mean of the source slots (which is the time-weighted mean because the slots are
+/// of equal duration). It also carries a distinct minimum/maximum range when the destination stores
+/// one, taken from the source slots' ranges (or values), so detail is not lost like for
 /// <see cref="AverageAggregator"/>.
 /// </summary>
 /// <remarks>
-/// The still-open provisional source slot is excluded, because its partial coverage would distort the
-/// magnitude of the mean.
+/// The still-open provisional source slot is excluded, because its partial coverage would distort
+/// the magnitude of the mean.
 /// </remarks>
 public class MovingAverageAggregator : MovingAggregator
 {

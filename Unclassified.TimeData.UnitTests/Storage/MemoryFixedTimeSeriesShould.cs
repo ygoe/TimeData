@@ -22,7 +22,7 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void StoreAndReadRecord()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT10M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
 		series.AddOrUpdate(new TimeValue(Anchor, 10, TimeValueFlags.Good));
 
 		TestHelper.AssertRecord(new TimeValue(Anchor, 10, TimeValueFlags.Good), series.Get(Anchor));
@@ -31,7 +31,7 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void ReturnEmptyForMissingTime()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT10M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
 		series.AddOrUpdate(new TimeValue(Anchor, 10));
 
 		Assert.IsTrue(series.Get(Anchor + Duration.Parse("PT1M")).IsEmpty);
@@ -40,7 +40,7 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void ReturnEmptyWhenNoData()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT10M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
 
 		Assert.AreEqual(DateTime.MinValue, series.StartTime);
 		Assert.IsTrue(series.Get(Anchor).IsEmpty);
@@ -50,7 +50,7 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void OverwriteRecordAtSameTime()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT10M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
 		series.AddOrUpdate(new TimeValue(Anchor, 10));
 		series.AddOrUpdate(new TimeValue(Anchor, 20));
 
@@ -60,11 +60,11 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void ReturnRecordsInRangeAscending()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT10M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
 		var step = Duration.Parse("PT1M");
 		series.AddOrUpdate(new TimeValue(Anchor, 10));
-		series.AddOrUpdate(new TimeValue(Anchor + step, 20));
 		series.AddOrUpdate(new TimeValue(Anchor + step * 2, 30));
+		series.AddOrUpdate(new TimeValue(Anchor + step, 20));
 
 		var records = series.GetRange(Anchor, Anchor + step * 2).ToList();
 
@@ -80,7 +80,7 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void ReturnLatestAndFirstRecords()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT10M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
 		var step = Duration.Parse("PT1M");
 		series.AddOrUpdate(new TimeValue(Anchor, 10));
 		series.AddOrUpdate(new TimeValue(Anchor + step, 20));
@@ -96,7 +96,7 @@ public class MemoryFixedTimeSeriesShould
 	[TestMethod]
 	public void EraseOldSlotsWhenWindowShiftsForward()
 	{
-		using var series = new MemoryFixedTimeSeries("", "test", Config("PT1M", "PT3M"));
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT3M"));
 		var step = Duration.Parse("PT1M");
 		series.AddOrUpdate(new TimeValue(Anchor, 10));
 		series.AddOrUpdate(new TimeValue(Anchor + step, 20));

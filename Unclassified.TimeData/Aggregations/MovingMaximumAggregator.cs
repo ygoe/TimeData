@@ -3,12 +3,12 @@ using Unclassified.TimeData.Storage;
 namespace Unclassified.TimeData.Aggregations;
 
 /// <summary>
-/// Implements a moving aggregator that calculates the maximum value over the trailing window, as the
-/// maximum of the source slots' maximums (or values, if the source carries no min/max range).
+/// Implements a moving aggregator that calculates the maximum value over the trailing window, as
+/// the maximum of the source slots' maximums (or values, if the source carries no min/max range).
 /// </summary>
 /// <remarks>
-/// The still-open provisional source slot is included, so a new high is reflected immediately without
-/// waiting for the slot to complete.
+/// The still-open provisional source slot is included, so a new high is reflected immediately
+/// without waiting for the slot to complete.
 /// </remarks>
 public class MovingMaximumAggregator : MovingAggregator
 {

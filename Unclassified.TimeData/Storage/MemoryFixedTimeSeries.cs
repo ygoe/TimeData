@@ -22,8 +22,8 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 
 	#region Constructors
 
-	public MemoryFixedTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig)
-		: base(directory, fileNamePrefix)
+	public MemoryFixedTimeSeries(string name, TimeSeriesConfig createConfig)
+		: base("", name)
 	{
 		createConfig.Validate(isFlexible: false);
 		Config = createConfig;
