@@ -155,57 +155,44 @@ public abstract class MovingAggregator : Aggregator
 		}
 	}
 
-	/// <summary>
-	/// Regenerates the moving records from a point in time onward by replaying the source.
-	/// Destination records from that point are deleted and recomputed up to the latest source
-	/// record. A source change at time <c>t</c> affects results up to <c>t + window</c>, so pass
-	/// the earliest changed source time as <paramref name="fromTime"/>.
-	/// </summary>
-	/// <param name="fromTime">The point in time from which to regenerate.</param>
-	public void Recalculate(DateTime fromTime)
+	/// <inheritdoc/>
+	/// <remarks>
+	/// Records are recomputed up to the latest source record. A source change at time <c>t</c>
+	/// affects results up to <c>t + window</c>, so pass the earliest changed source time as
+	/// <paramref name="fromTime"/>.
+	/// </remarks>
+	protected override void RecalculateCore(DateTime fromTime)
 	{
-		bool resubscribe = IncludeProvisionalSlot;
-		if (resubscribe)
-			UnsubscribeFromSource();
-
-		try
+		lock (locker)
 		{
-			lock (locker)
+			var fromTimeAligned = AlignToDestGrid(fromTime);
+			var latest = source.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
+			if (latest.IsEmpty)
+				return;
+			var toAligned = AlignToDestGrid(latest.Time);
+			if (toAligned < fromTimeAligned)
+				return;
+
+			destinationBufferedOverride = true;
+			destination.BufferRecordAddedEvent = true;
+			try
 			{
-				var fromTimeAligned = AlignToDestGrid(fromTime);
-				var latest = source.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
-				if (latest.IsEmpty)
-					return;
-				var toAligned = AlignToDestGrid(latest.Time);
-				if (toAligned < fromTimeAligned)
-					return;
-
-				destinationBufferedOverride = true;
-				destination.BufferRecordAddedEvent = true;
-				try
+				// Clear existing records from fromTime onward, then recompute the covered range
+				foreach (var record in destination.GetRange(fromTimeAligned, DateTime.MaxValue).ToList())
 				{
-					// Clear existing records from fromTime onward, then recompute the covered range
-					foreach (var record in destination.GetRange(fromTimeAligned, DateTime.MaxValue).ToList())
-					{
-						destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
-					}
-					for (var t = fromTimeAligned; t <= toAligned; t += destInterval)
-					{
-						ComputeAndWrite(t);
-					}
+					destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
 				}
-				finally
+				for (var t = fromTimeAligned; t <= toAligned; t += destInterval)
 				{
-					destinationBufferedOverride = false;
-					destination.BufferRecordAddedEvent = false;
+					ComputeAndWrite(t);
 				}
-				lastRecordTime = toAligned;
 			}
-		}
-		finally
-		{
-			if (resubscribe)
-				SubscribeToSource();
+			finally
+			{
+				destinationBufferedOverride = false;
+				destination.BufferRecordAddedEvent = false;
+			}
+			lastRecordTime = toAligned;
 		}
 	}
 

@@ -41,6 +41,13 @@ public abstract class Aggregator : IDisposable
 	protected bool destinationBufferedOverride;
 
 	/// <summary>
+	/// Indicates whether the aggregator is currently subscribed to the source series events.
+	/// Toggled by <see cref="SubscribeToSource"/> and <see cref="UnsubscribeFromSource"/> so
+	/// <see cref="Recalculate"/> suspends and restores the subscription only when one is active.
+	/// </summary>
+	private bool isSubscribedToSource;
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="Aggregator"/> class.
 	/// </summary>
 	/// <param name="source">The source time series the aggregated values are calculated from.</param>
@@ -68,6 +75,29 @@ public abstract class Aggregator : IDisposable
 	}
 
 	/// <summary>
+	/// Regenerates the destination data from a specific point in time onward by replaying the
+	/// available source data. Destination records from that point are deleted and recomputed. While
+	/// it runs, an active source subscription is suspended so live records do not interfere with
+	/// the replay, and it is restored afterwards; the aggregator remains live-ready on completion.
+	/// </summary>
+	/// <param name="fromTime">The point in time from which to recalculate.</param>
+	public void Recalculate(DateTime fromTime)
+	{
+		bool wasSubscribed = isSubscribedToSource;
+		if (wasSubscribed)
+			UnsubscribeFromSource();
+		try
+		{
+			RecalculateCore(fromTime);
+		}
+		finally
+		{
+			if (wasSubscribed)
+				SubscribeToSource();
+		}
+	}
+
+	/// <summary>
 	/// Subscribes to the source series record and buffering events.
 	/// </summary>
 	protected void SubscribeToSource()
@@ -75,6 +105,7 @@ public abstract class Aggregator : IDisposable
 		source.BufferedRecordsStart += OnSourceBufferedRecordsStart;
 		source.BufferedRecordsEnd += OnSourceBufferedRecordsEnd;
 		source.RecordAdded += OnSourceRecordAdded;
+		isSubscribedToSource = true;
 	}
 
 	/// <summary>
@@ -86,6 +117,7 @@ public abstract class Aggregator : IDisposable
 		source.RecordAdded -= OnSourceRecordAdded;
 		source.BufferedRecordsStart -= OnSourceBufferedRecordsStart;
 		source.BufferedRecordsEnd -= OnSourceBufferedRecordsEnd;
+		isSubscribedToSource = false;
 	}
 
 	private void OnSourceBufferedRecordsStart(object? sender, EventArgs args)
@@ -115,6 +147,14 @@ public abstract class Aggregator : IDisposable
 	/// </summary>
 	/// <param name="record">The new source record.</param>
 	protected abstract void OnSourceRecord(TimeValue record);
+
+	/// <summary>
+	/// Performs the family-specific recalculation from <paramref name="fromTime"/> onward. The
+	/// source subscription has already been suspended by <see cref="Recalculate"/>. Implementations
+	/// delete the affected destination records and regenerate them from the source.
+	/// </summary>
+	/// <param name="fromTime">The point in time from which to recalculate.</param>
+	protected abstract void RecalculateCore(DateTime fromTime);
 
 	/// <summary>
 	/// Writes a diagnostic log message. Only compiled into DEBUG builds.

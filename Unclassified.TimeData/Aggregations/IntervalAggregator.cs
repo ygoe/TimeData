@@ -207,82 +207,71 @@ public abstract class IntervalAggregator : Aggregator
 		}
 	}
 
-	/// <summary>
-	/// Recalculates the aggregated data from a specific point in time by replaying all available
-	/// source data from that interval onwards. Destination records from that interval are deleted
-	/// and regenerated. The aggregator remains live-ready after completion.
-	/// </summary>
-	/// <param name="fromTime">The point in time from which to recalculate. The interval
-	///   containing this time and all later intervals are recalculated.</param>
-	public void Recalculate(DateTime fromTime)
+	/// <inheritdoc/>
+	/// <remarks>
+	/// The interval containing <paramref name="fromTime"/> and all later intervals are recalculated
+	/// by replaying all available source data from that interval onwards.
+	/// </remarks>
+	protected override void RecalculateCore(DateTime fromTime)
 	{
-		UnsubscribeFromSource();
+		DateTime fromTimeUtc;
+		List<TimeValue> sourceRecords;
+		lock (locker)
+		{
+			destination.AdaptTimeZone(ref fromTime);
+			var intervalStartLocal = destination.Config.Interval.Floor(fromTime);
+			fromTimeUtc = intervalStartLocal;
+			destination.AdaptTimeZone(ref fromTimeUtc, useUniversalTime: true);
+
+			foreach (var record in destination.GetRange(fromTimeUtc, DateTime.MaxValue).ToList())
+			{
+				destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
+			}
+
+			IntervalStart = default;
+			IntervalEnd = default;
+			intervalStartUtc = default;
+			intervalEndUtc = default;
+			LastAddRecordTime = default;
+			LastSourceRecordTime = default;
+
+			sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
+			if (sourceRecords.Count > 0)
+			{
+				// Seed the interval state to the interval that ends exactly at fromTime so the
+				// first replayed source record runs the same skip-fill path as live aggregation.
+				// Live aggregation forward-fills empty intervals with the previous interval's last
+				// value, but only while an interval is already open (the skip-fill loop in Add).
+				// After the state reset above, the first replayed record would otherwise open a
+				// fresh interval directly and skip that path, leaving the carry-forward intervals
+				// between fromTime and the first record empty.
+				// Positioning the state on the interval right before fromTime, with
+				// LastSourceRecordTime at fromTime, keeps the seed interval's Finish a no-op (its
+				// guard is LastSourceRecordTime < IntervalEndUtc, and both equal fromTime) so the
+				// preserved earlier records stay untouched, while the first replayed record fills
+				// the skipped carry-forward intervals just like live.
+				SetIntervalFromTime(fromTimeUtc.AddTicks(-1));
+				LastSourceRecordTime = fromTimeUtc;
+			}
+
+			destinationBufferedOverride = true;
+			destination.BufferRecordAddedEvent = true;
+		}
 
 		try
 		{
-			DateTime fromTimeUtc;
-			List<TimeValue> sourceRecords;
-			lock (locker)
+			foreach (var record in sourceRecords)
 			{
-				destination.AdaptTimeZone(ref fromTime);
-				var intervalStartLocal = destination.Config.Interval.Floor(fromTime);
-				fromTimeUtc = intervalStartLocal;
-				destination.AdaptTimeZone(ref fromTimeUtc, useUniversalTime: true);
-
-				foreach (var record in destination.GetRange(fromTimeUtc, DateTime.MaxValue).ToList())
-				{
-					destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
-				}
-
-				IntervalStart = default;
-				IntervalEnd = default;
-				intervalStartUtc = default;
-				intervalEndUtc = default;
-				LastAddRecordTime = default;
-				LastSourceRecordTime = default;
-
-				sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
-				if (sourceRecords.Count > 0)
-				{
-					// Seed the interval state to the interval that ends exactly at fromTime so the
-					// first replayed source record runs the same skip-fill path as live aggregation.
-					// Live aggregation forward-fills empty intervals with the previous interval's last
-					// value, but only while an interval is already open (the skip-fill loop in Add).
-					// After the state reset above, the first replayed record would otherwise open a
-					// fresh interval directly and skip that path, leaving the carry-forward intervals
-					// between fromTime and the first record empty.
-					// Positioning the state on the interval right before fromTime, with
-					// LastSourceRecordTime at fromTime, keeps the seed interval's Finish a no-op (its
-					// guard is LastSourceRecordTime < IntervalEndUtc, and both equal fromTime) so the
-					// preserved earlier records stay untouched, while the first replayed record fills
-					// the skipped carry-forward intervals just like live.
-					SetIntervalFromTime(fromTimeUtc.AddTicks(-1));
-					LastSourceRecordTime = fromTimeUtc;
-				}
-
-				destinationBufferedOverride = true;
-				destination.BufferRecordAddedEvent = true;
-			}
-
-			try
-			{
-				foreach (var record in sourceRecords)
-				{
-					Add(record);
-				}
-			}
-			finally
-			{
-				lock (locker)
-				{
-					destinationBufferedOverride = false;
-					destination.BufferRecordAddedEvent = false;
-				}
+				Add(record);
 			}
 		}
 		finally
 		{
-			SubscribeToSource();
+			lock (locker)
+			{
+				destinationBufferedOverride = false;
+				destination.BufferRecordAddedEvent = false;
+			}
 		}
 	}
 
