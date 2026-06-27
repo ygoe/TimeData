@@ -119,13 +119,17 @@ public abstract class TimeSeries : IDisposable
 	/// </summary>
 	/// <param name="record">The record to add. Any existing record with the same time will be
 	///   overwritten.</param>
+	/// <param name="processingFlags">Flags that control how the operation is processed, separate from
+	///   the record's own quality flags. <see cref="ProcessingFlags.DoNotPersist"/> validates the
+	///   record and raises <see cref="RecordAdded"/> (participating in buffering) but does not write
+	///   it to storage.</param>
 	/// <remarks>
 	/// To delete a record at a specific time, pass a record created with
 	/// <see cref="TimeValue.EmptyFor(DateTime)"/>. There is no separate "Delete" method for records
 	/// because technically, records can only be updated in a fixed time series, or added in a
 	/// flexible time series (only the last record in a file can be updated if it has the same time).
 	/// </remarks>
-	public abstract void AddOrUpdate(TimeValue record);
+	public abstract void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None);
 
 	/// <summary>
 	/// Gets a record at the specified time.

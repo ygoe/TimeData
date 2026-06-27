@@ -319,7 +319,7 @@ public class FileFlexibleTimeSeries : TimeSeries
 
 	#region Data access
 
-	public override void AddOrUpdate(TimeValue record)
+	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
 		record.Validate();
@@ -329,60 +329,63 @@ public class FileFlexibleTimeSeries : TimeSeries
 		if (record.Time.Kind != DateTimeKind.Utc)
 			record = record.ToUniversalTime(Config.TimeZone);
 
-		var fileTime = GetFileTime(record.Time);
-		string fileName = GetFileName(fileTime);
-		string fullFileName = Path.Combine(Directory, fileName);
-		lock (locker)
+		if (!processingFlags.HasFlag(ProcessingFlags.DoNotPersist))
 		{
-			ThrowIfDisposed();
-
-			if (!openFiles.TryGetValue(fileName, out var openFile) ||
-				openFile.File == null)
+			var fileTime = GetFileTime(record.Time);
+			string fileName = GetFileName(fileTime);
+			string fullFileName = Path.Combine(Directory, fileName);
+			lock (locker)
 			{
-				openFile = File.Exists(fullFileName) ?
-					OpenFile(fullFileName) :
-					CreateFile(fullFileName, fileTime);
-				openFiles.Add(fileName, openFile);
-				if (openFile.StartTime != fileTime)
-					throw new InvalidOperationException("The expected file has the wrong start time.");
-			}
-			openFile.LastAccessTime = stopwatch.Elapsed;
+				ThrowIfDisposed();
 
-			if (openFile.File!.Length > openFile.HeaderLength)
-			{
-				// At least one record exists in the file, inspect the last record
-				openFile.File.Position = openFile.File.Length - openFile.RecordLength;
-				var lastRecord = ReadRecord(openFile);
-				// Position is now at the end of the file
-				if (record == lastRecord)
+				if (!openFiles.TryGetValue(fileName, out var openFile) ||
+					openFile.File == null)
 				{
-					// Identical to last record, do nothing
-					return;
+					openFile = File.Exists(fullFileName) ?
+						OpenFile(fullFileName) :
+						CreateFile(fullFileName, fileTime);
+					openFiles.Add(fileName, openFile);
+					if (openFile.StartTime != fileTime)
+						throw new InvalidOperationException("The expected file has the wrong start time.");
 				}
-				else if (record.Time == lastRecord.Time)
+				openFile.LastAccessTime = stopwatch.Elapsed;
+
+				if (openFile.File!.Length > openFile.HeaderLength)
 				{
-					// Overwrite last record with same time
+					// At least one record exists in the file, inspect the last record
 					openFile.File.Position = openFile.File.Length - openFile.RecordLength;
+					var lastRecord = ReadRecord(openFile);
+					// Position is now at the end of the file
+					if (record == lastRecord)
+					{
+						// Identical to last record, do nothing
+						return;
+					}
+					else if (record.Time == lastRecord.Time)
+					{
+						// Overwrite last record with same time
+						openFile.File.Position = openFile.File.Length - openFile.RecordLength;
+					}
+					else if (openFile.IsSorted && record.Time < lastRecord.Time)
+					{
+						// Mark file as unsorted, then append record (Position is already there)
+						openFile.IsSorted = false;
+						UpdateFileHeader(openFile);
+						openFile.File.Position = openFile.File.Length;
+					}
 				}
-				else if (openFile.IsSorted && record.Time < lastRecord.Time)
+				else
 				{
-					// Mark file as unsorted, then append record (Position is already there)
-					openFile.IsSorted = false;
-					UpdateFileHeader(openFile);
 					openFile.File.Position = openFile.File.Length;
 				}
-			}
-			else
-			{
-				openFile.File.Position = openFile.File.Length;
-			}
 
-			WriteRecord(record, openFile);
+				WriteRecord(record, openFile);
 
-			if (record.IsEmpty && !openFile.HasEmptyRecords)
-			{
-				openFile.HasEmptyRecords = true;
-				UpdateFileHeader(openFile);
+				if (record.IsEmpty && !openFile.HasEmptyRecords)
+				{
+					openFile.HasEmptyRecords = true;
+					UpdateFileHeader(openFile);
+				}
 			}
 		}
 

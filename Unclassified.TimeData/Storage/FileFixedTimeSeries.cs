@@ -253,7 +253,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 
 	#region Data access
 
-	public override void AddOrUpdate(TimeValue record)
+	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
 		record.Validate();
@@ -272,7 +272,12 @@ public class FileFixedTimeSeries : FixedTimeSeries
 			if (file == null)
 				throw new InvalidOperationException("File not opened.");
 
-			if (latestIndex == uint.MaxValue)
+			if ((processingFlags & ProcessingFlags.DoNotPersist) != 0)
+			{
+				// Validated above, but emit without touching the file
+				recordWritten = true;
+			}
+			else if (latestIndex == uint.MaxValue)
 			{
 				// The file is empty, just start it here
 				WriteRecordToEmptyFile(record);

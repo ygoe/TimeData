@@ -1046,4 +1046,49 @@ public class FileFixedTimeSeriesShould
 
 		Assert.AreEqual(0, series.UsedCachePages);
 	}
+
+	[TestMethod]
+	public void EmitButNotStoreWithDoNotPersist()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT15M"),
+			Length = Duration.Parse("P1D")
+		};
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+
+		var time = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		series.AddOrUpdate(new TimeValue(time, 42), ProcessingFlags.DoNotPersist);
+
+		// The event was raised
+		Assert.AreEqual(1, captured.Count);
+		TestHelper.AssertRecord(new TimeValue(time, 42), captured[0]);
+
+		// But nothing was stored and the window did not advance
+		Assert.IsTrue(series.Get(time).IsEmpty);
+		Assert.AreEqual(DateTime.MinValue, series.EndTime);
+	}
+
+	[TestMethod]
+	public void StillValidateDoNotPersistRecord()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT15M"),
+			Length = Duration.Parse("P1D")
+		};
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+
+		// An unaligned time is rejected even when not persisting
+		Assert.ThrowsException<ArgumentException>(() => series.AddOrUpdate(
+			new TimeValue(new DateTime(2024, 1, 1, 6, 5, 0, DateTimeKind.Utc), 12),
+			ProcessingFlags.DoNotPersist));
+	}
 }

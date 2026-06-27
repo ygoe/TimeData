@@ -53,7 +53,7 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 
 	#region Data access
 
-	public override void AddOrUpdate(TimeValue record)
+	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
 		record.Validate();
@@ -70,7 +70,15 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 			if (!Config.Interval.IsAligned(record.Time))
 				throw new ArgumentException("The record time is not aligned to the file interval.");
 
-			recordWritten = WriteRecordShifting(record);
+			if (processingFlags.HasFlag(ProcessingFlags.DoNotPersist))
+			{
+				// Validated above, but emit without touching the ring buffer
+				recordWritten = true;
+			}
+			else
+			{
+				recordWritten = WriteRecordShifting(record);
+			}
 		}
 
 		if (recordWritten)

@@ -1140,4 +1140,115 @@ public class FileFlexibleTimeSeriesShould
 
 		Assert.AreEqual(0, series.UsedCachePages);
 	}
+
+	[TestMethod]
+	public void EmitButNotStoreWithDoNotPersist()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+
+		var record = new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 42);
+		series.AddOrUpdate(record, ProcessingFlags.DoNotPersist);
+
+		// The event was raised
+		Assert.AreEqual(1, captured.Count);
+		TestHelper.AssertRecord(record, captured[0]);
+
+		// But nothing was written: not readable and no file created
+		TestHelper.AssertRecord(TimeValue.Empty, series.Get(record.Time));
+		Assert.AreEqual(0, Directory.GetFiles(tempDir.FullName).Length);
+	}
+
+	[TestMethod]
+	public void EmitAndRevokeRunningValueWithoutPersisting()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+
+		var time = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		// Emit a provisional running value, then revoke it (the duration-calc pattern)
+		series.AddOrUpdate(new TimeValue(time, 0, TimeValueFlags.Provisional), ProcessingFlags.DoNotPersist);
+		series.AddOrUpdate(TimeValue.EmptyFor(time), ProcessingFlags.DoNotPersist);
+
+		// Both emissions raised an event, including the revoking empty record
+		Assert.AreEqual(2, captured.Count);
+		Assert.IsTrue(captured[0].IsProvisional);
+		Assert.IsTrue(captured[1].IsEmpty);
+
+		// Neither was persisted
+		TestHelper.AssertRecord(TimeValue.Empty, series.Get(time));
+		Assert.AreEqual(0, Directory.GetFiles(tempDir.FullName).Length);
+	}
+
+	[TestMethod]
+	public void BufferDoNotPersistRecord()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var captured = new List<TimeValue>();
+		int bufferStartCount = 0;
+		int bufferEndCount = 0;
+		series.RecordAdded += (sender, record) => captured.Add(record);
+		series.BufferedRecordsStart += (sender, e) => bufferStartCount++;
+		series.BufferedRecordsEnd += (sender, e) => bufferEndCount++;
+
+		var persistedTime = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var transientTime = new DateTime(2024, 1, 2, 6, 0, 0, DateTimeKind.Utc);
+
+		series.BufferRecordAddedEvent = true;
+		series.AddOrUpdate(new TimeValue(persistedTime, 10));
+		series.AddOrUpdate(new TimeValue(transientTime, 20), ProcessingFlags.DoNotPersist);
+
+		// Nothing raised yet while buffering
+		Assert.AreEqual(0, captured.Count);
+
+		series.BufferRecordAddedEvent = false;
+
+		// Both records were delivered, wrapped in one buffer bracket
+		Assert.AreEqual(2, captured.Count);
+		Assert.AreEqual(1, bufferStartCount);
+		Assert.AreEqual(1, bufferEndCount);
+
+		// Only the normal record was persisted
+		TestHelper.AssertRecord(new TimeValue(persistedTime, 10), series.Get(persistedTime));
+		TestHelper.AssertRecord(TimeValue.Empty, series.Get(transientTime));
+	}
+
+	[TestMethod]
+	public void StillValidateDoNotPersistRecord()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		Assert.ThrowsException<InvalidOperationException>(() => series.AddOrUpdate(
+			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), double.NaN),
+			ProcessingFlags.DoNotPersist));
+	}
 }

@@ -108,4 +108,23 @@ public class MemoryFixedTimeSeriesShould
 		Assert.AreEqual(20, series.Get(Anchor + step).Value);
 		Assert.AreEqual(40, series.Get(Anchor + step * 3).Value);
 	}
+
+	[TestMethod]
+	public void EmitButNotStoreWithDoNotPersist()
+	{
+		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));
+
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+
+		series.AddOrUpdate(new TimeValue(Anchor, 42), ProcessingFlags.DoNotPersist);
+
+		// The event was raised
+		Assert.AreEqual(1, captured.Count);
+		Assert.AreEqual(42, captured[0].Value);
+
+		// But nothing was stored and the window did not advance
+		Assert.IsTrue(series.Get(Anchor).IsEmpty);
+		Assert.AreEqual(DateTime.MinValue, series.EndTime);
+	}
 }
