@@ -130,6 +130,13 @@ A calculation may use source triggering, timer triggering, both, or neither. **N
 but using none yields no output. The choice of triggers, together with the sources, determines what
 destination type is allowed (see 4.1).
 
+The three settings - whether source triggering is on, the coalescing delay, and the timer interval -
+are grouped into a single **`CalculationTriggerConfig`** value, mirroring the way a series groups its
+settings in `TimeSeriesConfig`. The host passes one such config to the constructor and to the
+validation method (3.9). The config can validate its own internal consistency (non-negative
+durations; a coalescing delay only alongside source triggering), but it has no knowledge of the
+sources or destination, so the destination-compatibility checks stay with each calculation kind.
+
 **The host drives all clock-based behaviour: the `Tick` method.** The library owns no timers. To
 produce timer-triggered results (and, for the duration calculation, to re-evaluate time-dependent
 conditions and refresh its live running value), the host calls **`Tick(currentTime)`** on the
@@ -218,13 +225,25 @@ chosen instruction, changing the instruction may also change the sources, so any
 no setters and no in-place patching.
 
 To let a host check a proposed edit **before** committing it, each calculation kind provides a
-**static validation method** that takes the same parameters as the constructor and runs the **same
-structural checks**, but touches no data and builds nothing. It **returns a result** (success, plus a
-human-readable message on failure) rather than throwing, because validating a user's edit is a
+**static validation method** that takes the constructor's **structural** parameters and runs the
+**same structural checks**, but touches no data and builds nothing. It **returns a result** (success,
+plus a human-readable message on failure) rather than throwing, because validating a user's edit is a
 normal, expected branch. The constructor performs the same checks internally and throws if they
 fail. The validation cannot inspect the instruction's formula (it is opaque); it validates the
 structural parameters the host derived from it (declared sources, triggers, destination
 compatibility).
+
+The **instruction** and the **logger** are therefore constructor-only and are **not** validation
+parameters: the instruction is opaque, so its only requirement is to be present - a constructor
+precondition (a null instruction throws), not a structural choice the validation reports on - and the
+logger plays no part in validation. So the validation signature is the constructor's minus those two.
+
+The validation **stays per kind** and cannot be folded onto the shared `CalculationTriggerConfig`
+(3.4): although the config validates its own trigger-internal consistency, the full check also
+depends on the **sources** and the **destination** (the fixed-vs-flexible and grid rules of 4.1) and
+**differs between the two kinds** - a value calculation permits a fixed or flexible destination,
+while a continuous duration calculation requires a flexible one and a downtime threshold. So each
+kind's static method composes the config's self-check with its own source/destination rules.
 
 A recreated calculation does the **normal resume** (3.8). It is deliberately **unaware** that
 existing destination records came from a different instruction or source set; that is expected. To
