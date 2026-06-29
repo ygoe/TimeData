@@ -1,0 +1,112 @@
+using Unclassified.TimeData.Calculations;
+using Unclassified.TimeData.UnitTests.Helpers;
+
+namespace Unclassified.TimeData.UnitTests.Calculations;
+
+#pragma warning disable IDE0039 // Use local function instead of lambda expression
+
+/// <summary>
+/// Tests for <see cref="ContinuousDurationCalculation.Tick"/> (calculations spec §3.4, §5.5). A
+/// tick re-evaluates the condition as of the current time, catching a time-dependent transition
+/// that no source change would signal. It refreshes the live running value while still true,
+/// finalizes when the condition just turned false or unknown, and starts an episode when it just
+/// turned true, but never persists a value by itself.
+/// </summary>
+[TestClass]
+public class ContinuousDurationCalculationTickShould
+{
+	private static readonly Duration maxDowntime = Duration.FromMinutes(1);
+	private static readonly Duration oneHour = Duration.Parse("PT1H");
+
+	[TestMethod]
+	public void RefreshRunningValueWhileStillTrueWithoutPersisting()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		f.Capture(destination);
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		var triggers = new CalculationTriggerConfig
+		{
+			SourceTriggered = true,
+			TimerInterval = oneHour
+		};
+		using var calculation = new ContinuousDurationCalculation([source], destination, instruction, triggers)
+		{
+			MaxContinuousDowntime = maxDowntime,
+		};
+		calculation.Initialize();
+
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 1)); // true, running 0 at 6:00
+		calculation.Tick(f.At("6:05"));                     // still true, refresh running value
+
+		// Nothing is persisted by a tick.
+		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		// The previous running value is revoked and a grown one re-emitted.
+		Assert.IsTrue(f.Emitted.Any(r => r.IsEmpty && r.Time == f.At("6:00")));
+		var refreshed = f.Emitted.Last(r => !r.IsEmpty);
+		Assert.AreEqual(f.At("6:05"), refreshed.Time);
+		Assert.AreEqual(300, refreshed.Value);
+		Assert.IsTrue(refreshed.IsProvisional);
+	}
+
+	/// <summary>
+	/// A time-dependent condition that turns false with no source change is caught by a tick, which
+	/// finalizes the episode at the current time.
+	/// </summary>
+	[TestMethod]
+	public void FinalizeWhenTimeDependentConditionTurnedFalse()
+	{
+		using var f = new CalculationFixture();
+		var destination = f.Flexible("dst");
+		// Condition depends on time only: true before 6:05, false afterwards.
+		CalculationInstruction instruction = (t, s) => t < f.At("6:05") ? 1 : 0;
+		var triggers = new CalculationTriggerConfig
+		{
+			TimerInterval = oneHour
+		};
+		using var calculation = new ContinuousDurationCalculation([], destination, instruction, triggers)
+		{
+			MaxContinuousDowntime = maxDowntime,
+		};
+		calculation.Initialize();
+
+		calculation.Tick(f.At("6:00")); // true, episode starts
+		calculation.Tick(f.At("6:10")); // false, episode ends at the current time
+
+		Assert.AreEqual(600, destination.Get(f.At("6:10")).Value); // (6:10 - 6:00) = 600 seconds
+	}
+
+	/// <summary>
+	/// A time-dependent condition that turns true with no source change is caught by a tick, which
+	/// starts an episode and emits the provisional running value 0.
+	/// </summary>
+	[TestMethod]
+	public void StartEpisodeWhenTimeDependentConditionTurnedTrue()
+	{
+		using var f = new CalculationFixture();
+		var destination = f.Flexible("dst");
+		f.Capture(destination);
+		// Condition depends on time only: false before 6:05, true afterwards.
+		CalculationInstruction instruction = (t, s) => t >= f.At("6:05") ? 1 : 0;
+		var triggers = new CalculationTriggerConfig
+		{
+			TimerInterval = oneHour
+		};
+		using var calculation = new ContinuousDurationCalculation([], destination, instruction, triggers)
+		{
+			MaxContinuousDowntime = maxDowntime,
+		};
+		calculation.Initialize();
+
+		calculation.Tick(f.At("6:00")); // false, no episode
+		calculation.Tick(f.At("6:10")); // true, episode starts
+
+		var running = f.Emitted.Last(r => !r.IsEmpty);
+		Assert.AreEqual(f.At("6:10"), running.Time);
+		Assert.AreEqual(0, running.Value);
+		Assert.IsTrue(running.IsProvisional);
+		// The running value is not persisted.
+		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+	}
+}
