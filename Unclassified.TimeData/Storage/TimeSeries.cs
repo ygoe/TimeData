@@ -139,7 +139,8 @@ public abstract class TimeSeries : IDisposable
 	///   otherwise it will be interpreted as local time subject to the time zone configured for the
 	///   series.</param>
 	/// <returns>The record at the specified time. If no record was found, the
-	///   <see cref="TimeValue.Empty"/> record is returned.</returns>
+	///   <see cref="TimeValue.Empty"/> record is returned. The returned record's time is always in
+	///   universal time (UTC), regardless of how the series stores it internally.</returns>
 	public abstract TimeValue Get(DateTime time);
 
 	/// <summary>
@@ -154,7 +155,8 @@ public abstract class TimeSeries : IDisposable
 	///   <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Utc"/>, otherwise it will be
 	///   interpreted as local time subject to the time zone configured for the series.</param>
 	/// <returns>The records in the specified time range, ordered by time. If no records were found,
-	///   the sequence is empty.</returns>
+	///   the sequence is empty. Returned records carry their times in universal time (UTC),
+	///   regardless of how the series stores them internally.</returns>
 	public abstract IEnumerable<TimeValue> GetRange(DateTime startTime, DateTime endTime);
 
 	/// <summary>
@@ -166,7 +168,8 @@ public abstract class TimeSeries : IDisposable
 	///   series.</param>
 	/// <param name="count">The maximum number of records to retrieve.</param>
 	/// <returns>The records before the specified time, ordered by time. If no records were found,
-	///   the sequence is empty.</returns>
+	///   the sequence is empty. Returned records carry their times in universal time (UTC),
+	///   regardless of how the series stores them internally.</returns>
 	public abstract IEnumerable<TimeValue> GetLatest(DateTime upToTime, int count);
 
 	/// <summary>
@@ -178,7 +181,8 @@ public abstract class TimeSeries : IDisposable
 	///   the time zone configured for the series.</param>
 	/// <param name="count">The maximum number of records to retrieve.</param>
 	/// <returns>The records from the specified time on, ordered by time. If no records were found,
-	///   the sequence is empty.</returns>
+	///   the sequence is empty. Returned records carry their times in universal time (UTC),
+	///   regardless of how the series stores them internally.</returns>
 	public abstract IEnumerable<TimeValue> GetFirst(DateTime fromTime, int count);
 
 	/// <summary>

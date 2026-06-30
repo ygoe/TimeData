@@ -127,4 +127,55 @@ public class MemoryFixedTimeSeriesShould
 		Assert.IsTrue(series.Get(Anchor).IsEmpty);
 		Assert.AreEqual(DateTime.MinValue, series.EndTime);
 	}
+
+	[TestMethod]
+	// Time zone with DST offset 1h
+	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Local)]
+	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Unspecified)]
+	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Utc)]
+	[DataRow("PT1H", "P1D", "Europe/Berlin", 7, DateTimeKind.Local)]
+	[DataRow("PT1H", "P1D", "Europe/Berlin", 7, DateTimeKind.Unspecified)]
+	[DataRow("PT1H", "P1D", "Europe/Berlin", 7, DateTimeKind.Utc)]
+	[DataRow("PT3H", "P1D", "Europe/Berlin", 6, DateTimeKind.Local)]
+	[DataRow("PT3H", "P1D", "Europe/Berlin", 6, DateTimeKind.Unspecified)]
+	[DataRow("PT3H", "P1D", "Europe/Berlin", 5, DateTimeKind.Utc)]
+	[DataRow("P1D", "P10D", "Europe/Berlin", 0, DateTimeKind.Local)]
+	[DataRow("P1D", "P10D", "Europe/Berlin", 0, DateTimeKind.Unspecified)]
+	[DataRow("P1D", "P10D", "Europe/Berlin", 23, DateTimeKind.Utc)]
+	// Time zone without DST
+	[DataRow("P1D", "P10D", "Asia/Singapore", 0, DateTimeKind.Local)]
+	[DataRow("P1D", "P10D", "Asia/Singapore", 0, DateTimeKind.Unspecified)]
+	[DataRow("P1D", "P10D", "Asia/Singapore", 16, DateTimeKind.Utc)]
+	// No local time zone
+	[DataRow("P1D", "P10D", "Etc/UTC", 0, DateTimeKind.Local)]
+	[DataRow("P1D", "P10D", "Etc/UTC", 0, DateTimeKind.Unspecified)]
+	[DataRow("P1D", "P10D", "Etc/UTC", 0, DateTimeKind.Utc)]
+	public void WriteAndReadWithTimeZone(
+		string interval,
+		string length,
+		string timeZoneId,
+		int hour,
+		DateTimeKind kind)
+	{
+		var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse(interval),
+			Length = Duration.Parse(length),
+			TimeZone = timeZone
+		};
+		var time = new DateTime(2024, 1, 10, hour, 0, 0, kind);
+
+		using var series = new MemoryFixedTimeSeries("test", config);
+
+		series.AddOrUpdate(new TimeValue(time, 123.45));
+
+		// A record added in local time must read back in universal time, even for the long intervals
+		// where the fixed series stores local clock times (UseUniversalTime == false).
+		var recordUtc = new TimeValue(time, 123.45).ToUniversalTime(timeZone);
+		var readRecord = series.Get(time);
+		TestHelper.AssertRecord(recordUtc, readRecord);
+		Assert.AreEqual(DateTimeKind.Utc, readRecord.Time.Kind);
+	}
 }

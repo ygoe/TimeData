@@ -356,9 +356,13 @@ value as of the target time, calls the instruction, and writes the returned numb
 
 ### 4.2 Output
 
-- The result is a **single number**. If the instruction returns "nothing", **no record is written**;
-  during a recompute, a slot that now returns "nothing" (or whose source became missing) has its
-  existing record **deleted**.
+- The result is a **single number**. If the instruction returns "nothing" (including an instruction
+  failure, 3.12), **no record is written**; during a recompute, a slot that now returns "nothing" has
+  its existing record **deleted**.
+- A **missing** source value is handled differently from "nothing": it does **not** delete. As 3.10
+  states, any missing source makes the result **missing**, so a *Missing*-rated record is written (and
+  on a recompute it overwrites whatever value was at that slot before). Only "nothing"/failure removes
+  a record.
 - A value calculation does **not** produce a separate minimum/maximum range. A single-number record is
   written; a destination configured with minimum/maximum simply stores the same value for all three,
   and a destination without that support discards them.

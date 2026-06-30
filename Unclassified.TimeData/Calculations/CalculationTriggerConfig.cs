@@ -44,6 +44,13 @@ public class CalculationTriggerConfig
 	/// <returns>A successful result, or a failure carrying a human-readable message.</returns>
 	public CalculationValidationResult Validate()
 	{
-		throw new NotImplementedException();
+		if (CoalescingDelay < TimeSpan.Zero)
+			return CalculationValidationResult.Failure("The coalescing delay must not be negative.");
+		if (TimerInterval.IsAnyNegative)
+			return CalculationValidationResult.Failure("The timer interval must not be negative.");
+		if (CoalescingDelay > TimeSpan.Zero && !SourceTriggered)
+			return CalculationValidationResult.Failure(
+				"A coalescing delay is only meaningful together with source triggering.");
+		return CalculationValidationResult.Success;
 	}
 }

@@ -105,7 +105,12 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 			var record = slots[index];
 			// A slot whose stored record predates the requested time is a stale ring slot that was
 			// never overwritten for this window position; treat it as empty.
-			return record.IsEmpty || record.Time != time ? TimeValue.Empty : record;
+			if (record.IsEmpty || record.Time != time)
+				return TimeValue.Empty;
+			// Return the time in UTC regardless of the series' storage zone, matching
+			// FileFixedTimeSeries and the read-method contract on TimeSeries.
+			AdaptTimeZone(ref record, useUniversalTime: true);
+			return record;
 		}
 	}
 

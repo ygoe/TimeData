@@ -31,6 +31,21 @@ namespace Unclassified.TimeData.Calculations;
 /// </remarks>
 public class ContinuousDurationCalculation : Calculation
 {
+	// More specific type than in base class
+	private readonly FileFlexibleTimeSeries destination;
+
+	private bool isEpisodeOpen;
+	private DateTime episodeStart;
+	private bool isEpisodeIncomplete;
+	private DateTime runningValueTime = DateTime.MinValue;
+
+	/// <summary>
+	/// While set, the episode state machine runs without emitting the transient running values
+	/// (used during reconstruction and recompute, where only the persisted finals matter). The live
+	/// running value is published once at the end of the replay.
+	/// </summary>
+	private bool isReplayMode;
+
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ContinuousDurationCalculation"/> class.
 	/// </summary>
@@ -57,6 +72,13 @@ public class ContinuousDurationCalculation : Calculation
 		ILogger? logger = null)
 		: base(sources, destination, instruction, triggers, logger)
 	{
+		this.destination = destination;
+
+		// MaxContinuousDowntime is an init property and is not yet set here, so only the trigger and
+		// destination structure are validated now; the downtime value is re-validated in Initialize.
+		var result = Validate(sources, destination, triggers, MaxContinuousDowntime);
+		if (!result.IsValid)
+			throw new ArgumentException(result.Message);
 	}
 
 	/// <summary>
@@ -83,13 +105,54 @@ public class ContinuousDurationCalculation : Calculation
 		CalculationTriggerConfig triggers,
 		Duration maxContinuousDowntime)
 	{
-		throw new NotImplementedException();
+		if (sources is null)
+			return CalculationValidationResult.Failure("The sources must not be null.");
+		if (destination is null)
+			return CalculationValidationResult.Failure("The destination must not be null.");
+		if (triggers is null)
+			return CalculationValidationResult.Failure("The triggers must not be null.");
+
+		var triggerResult = triggers.Validate();
+		if (!triggerResult.IsValid)
+			return triggerResult;
+
+		if (maxContinuousDowntime.IsAnyNegative)
+			return CalculationValidationResult.Failure("The maximum continuous downtime must not be negative.");
+
+		return CalculationValidationResult.Success;
 	}
 
 	/// <inheritdoc/>
 	public override void Initialize()
 	{
-		throw new NotImplementedException();
+		lock (locker)
+		{
+			var result = Validate(Sources, destination, Triggers, MaxContinuousDowntime);
+			if (!result.IsValid)
+				throw new ArgumentException(result.Message);
+
+			advancedTo = GetLatestSourceRecordTime();
+			ResetEpisodeState();
+
+			var lastRecord = Destination.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
+			if (lastRecord.IsEmpty)
+			{
+				ReconstructFromScratch();
+			}
+			else
+			{
+				var lastTime = lastRecord.Time;   // read methods return UTC times
+				lastResultTime = lastTime;
+
+				if (lastRecord.IsProvisional)
+					ResumeFromCheckpoint(lastRecord, lastTime);
+				else
+					ResumeFromFinal();
+			}
+
+			SubscribeToSources();
+			isInitialized = true;
+		}
 	}
 
 	/// <inheritdoc/>
@@ -101,13 +164,55 @@ public class ContinuousDurationCalculation : Calculation
 	/// </remarks>
 	public override void Tick(DateTime currentTime)
 	{
-		throw new NotImplementedException();
+		lock (locker)
+		{
+			if (IsDisposed)
+				return;
+
+			var currentTimeUtc = currentTime;
+			Destination.AdaptTimeZone(ref currentTimeUtc, useUniversalTime: true);
+			if (currentTimeUtc > advancedTo)
+				advancedTo = currentTimeUtc;
+
+			FlushPendingGroup();
+
+			if (currentTimeUtc < lastResultTime)
+				return;
+			Step(currentTimeUtc, EvaluateCondition(currentTimeUtc));
+			if (currentTimeUtc > lastResultTime)
+				lastResultTime = currentTimeUtc;
+		}
 	}
 
 	/// <inheritdoc/>
 	public override void Recalculate(DateTime fromTime)
 	{
-		throw new NotImplementedException();
+		lock (locker)
+		{
+			if (advancedTo == DateTime.MinValue)
+				return;
+
+			var from = fromTime;
+			Destination.AdaptTimeZone(ref from, useUniversalTime: true);
+			var lengthFloor = advancedTo - Destination.Config.Length;
+			if (from < lengthFloor)
+				from = lengthFloor;
+
+			bool wasSubscribed = IsSubscribed;
+			if (wasSubscribed)
+				UnsubscribeFromSources();
+			SetReplayActive(true);
+			try
+			{
+				RecomputeFrom(from);
+			}
+			finally
+			{
+				SetReplayActive(false);
+				if (wasSubscribed)
+					SubscribeToSources();
+			}
+		}
 	}
 
 	/// <inheritdoc/>
@@ -118,6 +223,319 @@ public class ContinuousDurationCalculation : Calculation
 	/// </remarks>
 	public override void Dispose()
 	{
-		throw new NotImplementedException();
+		lock (locker)
+		{
+			if (IsDisposed)
+				return;
+
+			// Close any pending coalescing burst so its evaluation (which may finalize or refresh)
+			// is not dropped on teardown
+			FlushPendingGroup();
+
+			RevokeRunningValue();
+
+			if (advancedTo != DateTime.MinValue)
+			{
+				if (isEpisodeOpen)
+				{
+					// An open episode is not otherwise persisted: checkpoint the running seconds.
+					// No persisted record sits at advancedTo (running values are non-persisted), so
+					// this cannot collide.
+					double value = (advancedTo - episodeStart).TotalSeconds;
+					if (value < 0)
+						value = 0;
+					var flags = TimeValueFlags.Provisional;
+					if (isEpisodeIncomplete)
+						flags |= TimeValueFlags.Incomplete;
+					Destination.AddOrUpdate(new TimeValue(advancedTo, value, flags));
+				}
+				else if (Destination.Get(advancedTo).IsEmpty)
+				{
+					// Idle at shutdown: record that the condition was false (-1). Skip it when a
+					// persisted record already sits at advancedTo (e.g. the last source record just
+					// finalized an episode there) so the real final is not overwritten; a restart
+					// from that final re-evaluates the current condition and stays idle anyway.
+					Destination.AddOrUpdate(new TimeValue(advancedTo, -1, TimeValueFlags.Provisional));
+				}
+			}
+
+			UnsubscribeFromSources();
+			StopCoalescingTimer();
+			MarkDisposed();
+		}
+		GC.SuppressFinalize(this);
 	}
+
+	#region Trigger handling
+
+	/// <inheritdoc/>
+	protected override void OnSourceTriggerMoment(DateTime triggerTimeUtc)
+	{
+		Step(triggerTimeUtc, EvaluateCondition(triggerTimeUtc));
+	}
+
+	/// <inheritdoc/>
+	protected override void ReplayFrom(DateTime fromTimeUtc)
+	{
+		var from = fromTimeUtc;
+		// Extend back to the real start of the currently open episode so a late correction within
+		// it keeps its known start instead of being re-flagged as incomplete.
+		if (isEpisodeOpen && episodeStart < from)
+			from = episodeStart;
+
+		// The live running value sits outside the persisted range; revoke it before reconstructing
+		RevokeRunningValue();
+
+		SetReplayActive(true);
+		try
+		{
+			RecomputeFrom(from);
+		}
+		finally
+		{
+			SetReplayActive(false);
+		}
+	}
+
+	/// <summary>
+	/// Steps the episode state machine for one evaluated moment (spec §5.1, §6.2).
+	/// </summary>
+	private void Step(DateTime atTimeUtc, ConditionState state)
+	{
+		if (isEpisodeOpen)
+		{
+			switch (state)
+			{
+				case ConditionState.True:
+					RefreshRunningValue(atTimeUtc);
+					break;
+				case ConditionState.False:
+					FinalizeEpisode(atTimeUtc, markIncomplete: false);
+					break;
+				case ConditionState.Unknown:
+					FinalizeEpisode(atTimeUtc, markIncomplete: true);
+					break;
+			}
+		}
+		else if (state == ConditionState.True)
+		{
+			StartEpisode(atTimeUtc, incomplete: false);
+		}
+	}
+
+	private void StartEpisode(DateTime startTimeUtc, bool incomplete)
+	{
+		isEpisodeOpen = true;
+		episodeStart = startTimeUtc;
+		isEpisodeIncomplete = incomplete;
+		runningValueTime = DateTime.MinValue;
+		if (!isReplayMode)
+			EmitRunningValue(startTimeUtc, 0, incomplete);
+	}
+
+	private void RefreshRunningValue(DateTime atTimeUtc)
+	{
+		if (isReplayMode)
+			return;
+		double seconds = (atTimeUtc - episodeStart).TotalSeconds;
+		if (seconds < 0)
+			seconds = 0;
+		EmitRunningValue(atTimeUtc, seconds, isEpisodeIncomplete);
+	}
+
+	private void FinalizeEpisode(DateTime endTimeUtc, bool markIncomplete)
+	{
+		RevokeRunningValue();
+		double seconds = (endTimeUtc - episodeStart).TotalSeconds;
+		if (seconds < 0)
+			seconds = 0;
+		var flags = TimeValueFlags.Unrated;
+		if (markIncomplete || isEpisodeIncomplete)
+			flags |= TimeValueFlags.Incomplete;
+		Destination.AddOrUpdate(new TimeValue(endTimeUtc, seconds, flags));
+		isEpisodeOpen = false;
+		isEpisodeIncomplete = false;
+	}
+
+	private void EmitRunningValue(DateTime atTimeUtc, double seconds, bool incomplete)
+	{
+		RevokeRunningValue();
+		var flags = TimeValueFlags.Provisional;
+		if (incomplete)
+			flags |= TimeValueFlags.Incomplete;
+		Destination.AddOrUpdate(new TimeValue(atTimeUtc, seconds, flags), ProcessingFlags.DoNotPersist);
+		runningValueTime = atTimeUtc;
+	}
+
+	private void RevokeRunningValue()
+	{
+		if (runningValueTime != DateTime.MinValue)
+		{
+			Destination.AddOrUpdate(TimeValue.EmptyFor(runningValueTime), ProcessingFlags.DoNotPersist);
+			runningValueTime = DateTime.MinValue;
+		}
+	}
+
+	private void ResetEpisodeState()
+	{
+		isEpisodeOpen = false;
+		episodeStart = default;
+		isEpisodeIncomplete = false;
+		runningValueTime = DateTime.MinValue;
+	}
+
+	#endregion Trigger handling
+
+	#region Reconstruction and restart
+
+	private void ReconstructFromScratch()
+	{
+		if (Sources.Count == 0 || advancedTo == DateTime.MinValue)
+			return;   // driven purely by Tick
+
+		var startPoint = GetStartPoint();
+		if (startPoint == DateTime.MaxValue)
+			return;   // a source has no data yet
+
+		var horizon = startPoint;
+		var lengthFloor = advancedTo - Destination.Config.Length;
+		if (lengthFloor > horizon)
+			horizon = lengthFloor;
+
+		SetReplayActive(true);
+		try
+		{
+			Reconstruct(horizon, advancedTo, firstObservedIsRealStart: false);
+		}
+		finally
+		{
+			SetReplayActive(false);
+		}
+	}
+
+	private void ResumeFromCheckpoint(TimeValue checkpoint, DateTime checkpointTimeUtc)
+	{
+		double checkpointValue = checkpoint.Value;
+		var downtime = advancedTo - checkpointTimeUtc;
+
+		if (downtime <= ToTimeSpan(MaxContinuousDowntime))
+		{
+			// Resume from the checkpoint, then delete it
+			Destination.AddOrUpdate(TimeValue.EmptyFor(checkpointTimeUtc));
+			if (checkpointValue >= 0)
+			{
+				isEpisodeOpen = true;
+				episodeStart = checkpointTimeUtc - TimeSpan.FromSeconds(checkpointValue);
+				isEpisodeIncomplete = checkpoint.IsIncomplete;
+				runningValueTime = DateTime.MinValue;
+				// Publish the live running value for the resumed episode at the current moment
+				double seconds = (advancedTo - episodeStart).TotalSeconds;
+				if (seconds < 0)
+					seconds = 0;
+				EmitRunningValue(advancedTo, seconds, isEpisodeIncomplete);
+			}
+			// checkpointValue < 0: the condition was false at shutdown, stay idle
+		}
+		else
+		{
+			// The gap is too long to be sure the condition stayed continuous: turn the checkpoint
+			// into a final record and go live fresh
+			if (checkpointValue >= 0)
+			{
+				// End the episode at the checkpoint time with the running seconds, marked Incomplete
+				Destination.AddOrUpdate(new TimeValue(checkpointTimeUtc, checkpointValue, TimeValueFlags.Incomplete));
+			}
+			else
+			{
+				// Nothing to finalize, just delete the checkpoint
+				Destination.AddOrUpdate(TimeValue.EmptyFor(checkpointTimeUtc));
+			}
+		}
+	}
+
+	private void ResumeFromFinal()
+	{
+		// Resume from the last final record and go live; no reconstruction. If the condition is
+		// already true on this first evaluation, the new episode's real start is unknown, so mark
+		// it incomplete.
+		if (advancedTo == DateTime.MinValue)
+			return;
+		if (EvaluateCondition(advancedTo) == ConditionState.True)
+		{
+			StartEpisode(advancedTo, incomplete: true);
+			lastResultTime = advancedTo;
+		}
+	}
+
+	/// <summary>
+	/// Clears the persisted destination records from <paramref name="fromUtc"/> onward and
+	/// reconstructs the episode timeline over <c>[fromUtc, advancedTo]</c>.
+	/// </summary>
+	private void RecomputeFrom(DateTime fromUtc)
+	{
+		bool realStart = isEpisodeOpen && episodeStart >= fromUtc;
+		foreach (var record in Destination.GetRange(fromUtc, advancedTo).ToList())
+		{
+			Destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
+		}
+		Reconstruct(fromUtc, advancedTo, firstObservedIsRealStart: realStart);
+	}
+
+	/// <summary>
+	/// Reconstructs the episode timeline over the window by replaying the trigger moments. The
+	/// first observed moment seeds the initial state; if the condition is already true there, the
+	/// episode is marked incomplete unless <paramref name="firstObservedIsRealStart"/> says its
+	/// start is known (spec §5.7 first-observed-true edge).
+	/// </summary>
+	private void Reconstruct(DateTime fromUtc, DateTime toUtc, bool firstObservedIsRealStart)
+	{
+		ResetEpisodeState();
+		if (toUtc < fromUtc)
+			return;
+
+		isReplayMode = true;
+		try
+		{
+			if (EvaluateCondition(fromUtc) == ConditionState.True)
+				StartEpisode(fromUtc, incomplete: !firstObservedIsRealStart);
+			lastResultTime = fromUtc;
+
+			var triggerTimes = new SortedSet<DateTime>();
+			foreach (var time in ComputeSourceTriggerTimes(fromUtc, toUtc))
+			{
+				triggerTimes.Add(time);
+			}
+			foreach (var time in ComputeTimerTickTimes(fromUtc, toUtc))
+			{
+				triggerTimes.Add(time);
+			}
+
+			foreach (var time in triggerTimes)
+			{
+				if (time <= fromUtc)
+					continue;
+				Step(time, EvaluateCondition(time));
+				if (time > lastResultTime)
+					lastResultTime = time;
+			}
+		}
+		finally
+		{
+			isReplayMode = false;
+		}
+
+		// Publish the live running value for the episode left open by the reconstruction.
+		if (isEpisodeOpen)
+		{
+			double seconds = (advancedTo - episodeStart).TotalSeconds;
+			if (seconds < 0)
+				seconds = 0;
+			EmitRunningValue(advancedTo, seconds, isEpisodeIncomplete);
+		}
+	}
+
+	private static TimeSpan ToTimeSpan(Duration duration) =>
+		new(duration.Ticks + duration.Months * 30 * TimeSpan.TicksPerDay);
+
+	#endregion Reconstruction and restart
 }
