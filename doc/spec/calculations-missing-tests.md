@@ -51,16 +51,20 @@
 - [ ] Combined Incomplete + Provisional + rating propagation across sources of **different** interval
       lengths.
 
-## Continuous duration: restart table — wall-clock-dependent rows (§5.7)
+## Continuous duration: restart table — downtime-threshold rows (§5.7)
 
-These depend on the real downtime between shutdown and restart and on the internal shutdown clock, so
-they need an injectable/controllable clock to be deterministic.
+Originally deferred as "wall-clock-dependent". They are now **deterministic**: the host supplies the
+current time via `ContinuousDurationCalculation.InitializationTime` (and advances the calculation with
+`Tick(now)` before `Dispose`), so no real clock or sleep is needed. See the §5.7 implementation note.
 
-- [ ] Checkpoint + downtime ≤ X ⇒ resume the open episode from the checkpoint value, then delete the
-      checkpoint once live (running ≥ 0 keeps counting; −1 stays idle).
-- [ ] Checkpoint + downtime > X ⇒ replace the checkpoint with a final record marked Incomplete
-      (running value: end the episode at the checkpoint time; −1: just delete), then go live fresh.
-- [ ] Exact running-seconds value stored in the open-episode checkpoint.
+- [x] Checkpoint + downtime ≤ X ⇒ resume the open episode and keep counting continuously through the
+      sleep (`ResumeContinuouslyWhenWallClockDowntimeWithinThreshold`).
+- [x] Checkpoint + downtime > X ⇒ finalize the open episode Incomplete at the shutdown moment and, if
+      still true, reopen an Incomplete episode (`FinalizeIncompleteWhenWallClockDowntimeExceedsThreshold`).
+- [ ] The idle (−1) checkpoint sub-cases: downtime ≤ X stays idle (deletes the checkpoint); downtime > X
+      just deletes it — in both, a currently-true condition then opens an Incomplete episode.
+- [ ] Exact running-seconds value stored in the open-episode checkpoint (the resume test covers it
+      indirectly; add a direct assertion).
 - [ ] Reconstruct **multiple** completed episodes plus the trailing open episode from an empty
       destination.
 - [ ] Extend the start search before the destination length to find the real episode start (§8.2,

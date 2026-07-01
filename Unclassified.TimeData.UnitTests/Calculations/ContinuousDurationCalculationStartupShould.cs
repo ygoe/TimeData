@@ -176,4 +176,94 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.AreEqual(300, record.Value);
 		Assert.IsTrue(record.IsIncomplete);
 	}
+
+	/// <summary>
+	/// A wall-clock restart downtime no longer than
+	/// <see cref="ContinuousDurationCalculation.MaxContinuousDowntime"/> resumes the open episode
+	/// and keeps counting continuously through the sleep. The downtime is measured from the
+	/// host-provided <see cref="ContinuousDurationCalculation.InitializationTime"/> against the
+	/// checkpoint, which is stamped at the shutdown moment because a <c>Tick</c> advanced the
+	/// calculation there before <c>Dispose</c>. This exercises the previously wall-clock-dependent
+	/// resume row deterministically.
+	/// </summary>
+	[TestMethod]
+	public void ResumeContinuouslyWhenWallClockDowntimeWithinThreshold()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		var now = NowToSecond();
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+
+		// Shutdown run: episode open since now-20; advance to the shutdown moment now-15, then dispose
+		var shutdown = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
+		{
+			MaxContinuousDowntime = Duration.FromMinutes(10),
+		};
+		shutdown.Initialize();
+		source.AddOrUpdate(new TimeValue(now.AddMinutes(-20), 1)); // true, episode starts
+		shutdown.Tick(now.AddMinutes(-15));                        // advance to the shutdown moment
+		shutdown.Dispose();                                        // checkpoint at now-15, value 300
+
+		// Restart run: downtime = (now-10) - (now-15) = 5 min <= 10 min -> resume
+		using var restart = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
+		{
+			MaxContinuousDowntime = Duration.FromMinutes(10),
+			InitializationTime = now.AddMinutes(-10),
+		};
+		restart.Initialize();
+		source.AddOrUpdate(new TimeValue(now.AddMinutes(-5), 0));  // false -> finalize
+
+		var final = destination.Get(now.AddMinutes(-5));
+		Assert.AreEqual(900, final.Value);   // now-5 minus now-20 = 15 min, including the 5-min sleep
+		Assert.IsFalse(final.IsIncomplete);
+		Assert.IsFalse(final.IsProvisional);
+	}
+
+	/// <summary>
+	/// A wall-clock restart downtime longer than the threshold cannot be trusted as continuous: the
+	/// open episode from the checkpoint is finalized as incomplete at the shutdown moment, and
+	/// because the condition is still true a fresh episode opens whose real start is unknown (also
+	/// incomplete). This exercises the previously wall-clock-dependent finalize row
+	/// deterministically.
+	/// </summary>
+	[TestMethod]
+	public void FinalizeIncompleteWhenWallClockDowntimeExceedsThreshold()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		var now = NowToSecond();
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+
+		// Shutdown run: episode open since now-40; advance to the shutdown moment now-35, then dispose
+		var shutdown = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
+		{
+			MaxContinuousDowntime = Duration.FromMinutes(10),
+		};
+		shutdown.Initialize();
+		source.AddOrUpdate(new TimeValue(now.AddMinutes(-40), 1)); // true, episode starts
+		shutdown.Tick(now.AddMinutes(-35));                        // advance to the shutdown moment
+		shutdown.Dispose();                                        // checkpoint at now-35, value 300
+
+		// Restart run: downtime = (now-10) - (now-35) = 25 min > 10 min -> finalize incomplete + reopen
+		using var restart = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
+		{
+			MaxContinuousDowntime = Duration.FromMinutes(10),
+			InitializationTime = now.AddMinutes(-10),
+		};
+		restart.Initialize();
+		source.AddOrUpdate(new TimeValue(now.AddMinutes(-4), 0));  // false -> finalize the reopened episode
+
+		// The old episode is finalized incomplete at the shutdown moment
+		var oldFinal = destination.Get(now.AddMinutes(-35));
+		Assert.AreEqual(300, oldFinal.Value);   // now-35 minus now-40 = 5 min
+		Assert.IsTrue(oldFinal.IsIncomplete);
+		Assert.IsFalse(oldFinal.IsProvisional);
+
+		// The still-true condition reopens an episode whose real start is unknown -> incomplete
+		var reopened = destination.Get(now.AddMinutes(-4));
+		Assert.AreEqual(360, reopened.Value);   // now-4 minus now-10 = 6 min
+		Assert.IsTrue(reopened.IsIncomplete);
+	}
 }

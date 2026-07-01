@@ -480,6 +480,26 @@ record could have occurred anyway, so counting simply continues. `X` is **not** 
 the source (out of scope); the host must specify it, and a user interface may suggest one minute as
 a default.
 
+> **Implementation note (how "downtime" is measured - not mandatory).** The library never reads the
+> wall clock; it measures downtime as `InitializationTime - checkpointTime`, both host-supplied times,
+> so the behaviour stays deterministic and testable. In this implementation:
+>
+> - The checkpoint is stamped at the moment the calculation has **advanced to** (its data-derived
+>   "now": the latest source record or host `Tick` time), not a separate wall-clock instant. To make
+>   the downtime a real "how long was the app asleep" measure, the host advances the calculation to the
+>   current time **before** `Dispose` (e.g. calls `Tick(now)`) so the checkpoint captures the shutdown
+>   moment, and sets an optional **`InitializationTime`** (the current time) before `Initialize` at
+>   start-up.
+> - Because the checkpoint's running-seconds value is measured up to the *same* moment its timestamp
+>   records, a single checkpoint record carries both facts: the downtime reference (its time) and the
+>   exact episode start (`checkpointTime - value`). No second timestamp is needed, and this also works
+>   for time-only rules that have no source to anchor to.
+> - If the host does not supply `InitializationTime`, downtime is measured against the **latest source
+>   record** instead - still deterministic, but a long idle downtime with unchanged source data is then
+>   treated as continuous, and the `downtime > X` row is only reached when new source data spanning more
+>   than `X` appears (e.g. a delivered backlog). Under the "nothing happens during downtime" premise
+>   above, the two measures coincide.
+
 **First-observed-true edge.** During any reconstruction, if the **earliest** readable condition is
 already true, the real start predates the available data. The episode starts at the first observed
 moment but its running values and final record are marked **Incomplete**, because the true duration may

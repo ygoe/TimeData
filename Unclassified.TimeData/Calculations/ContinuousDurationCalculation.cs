@@ -89,6 +89,29 @@ public class ContinuousDurationCalculation : Calculation
 	public Duration MaxContinuousDowntime { get; init; }
 
 	/// <summary>
+	/// Gets or sets the host's current time to use when <see cref="Initialize"/> measures the
+	/// restart downtime against the checkpoint (see <see cref="MaxContinuousDowntime"/>). Set it
+	/// before calling <see cref="Initialize"/>. Not used afterwards.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The checkpoint is stamped at the moment the calculation had advanced to at shutdown, so the
+	/// downtime is <c>InitializationTime - checkpointTime</c>. Providing the real wall-clock time
+	/// here makes that a true "how long was the app asleep" measure. For this to reflect real time,
+	/// the host must also advance the calculation to the current time before <see cref="Dispose"/>
+	/// (e.g. by calling <see cref="Tick"/> with the current time), so the checkpoint is stamped at
+	/// the shutdown moment rather than at the last source record.
+	/// </para>
+	/// <para>
+	/// When <see langword="null"/> (the default), the downtime is measured against the latest
+	/// source record instead. That stays fully deterministic but does not reflect real sleep time,
+	/// so a long idle downtime with unchanged source data is treated as continuous. The value is
+	/// used only at <see cref="Initialize"/> time; it is not a live clock.
+	/// </para>
+	/// </remarks>
+	public DateTime? InitializationTime { get; init; }
+
+	/// <summary>
 	/// Runs the same structural checks as the constructor without touching any data or building
 	/// anything, so a host can validate a proposed edit before committing it. It cannot inspect the
 	/// instruction's formula (it is opaque); it validates the structural parameters the host
@@ -132,6 +155,14 @@ public class ContinuousDurationCalculation : Calculation
 				throw new ArgumentException(result.Message);
 
 			advancedTo = GetLatestSourceRecordTime();
+			if (InitializationTime is DateTime initTime)
+			{
+				// The host provided the current wall-clock time so the restart downtime is measured
+				// against real time rather than the latest source record
+				Destination.AdaptTimeZone(ref initTime, useUniversalTime: true);
+				if (initTime > advancedTo)
+					advancedTo = initTime;
+			}
 			ResetEpisodeState();
 
 			var lastRecord = Destination.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
@@ -147,7 +178,7 @@ public class ContinuousDurationCalculation : Calculation
 				if (lastRecord.IsProvisional)
 					ResumeFromCheckpoint(lastRecord, lastTime);
 				else
-					ResumeFromFinal();
+					GoLiveFromCurrentCondition();
 			}
 
 			SubscribeToSources();
@@ -217,9 +248,17 @@ public class ContinuousDurationCalculation : Calculation
 
 	/// <inheritdoc/>
 	/// <remarks>
+	/// <para>
 	/// On clean shutdown this revokes the live running value and writes one persistent checkpoint
 	/// record marked <see cref="TimeValueFlags.Provisional"/> at the shutdown time, so the
 	/// calculation can resume cheaply on the next start-up.
+	/// </para>
+	/// <para>
+	/// The checkpoint is stamped at the moment the calculation has advanced to; to have the restart
+	/// downtime reflect real time, the host should advance it to the current time first (e.g. call
+	/// <see cref="Tick"/> with the current time) and set <see cref="InitializationTime"/> on the
+	/// next start-up. See <see cref="InitializationTime"/>.
+	/// </para>
 	/// </remarks>
 	public override void Dispose()
 	{
@@ -451,20 +490,31 @@ public class ContinuousDurationCalculation : Calculation
 				Destination.AddOrUpdate(TimeValue.EmptyFor(checkpointTimeUtc));
 			}
 		}
+
+		// If no open episode was resumed (idle resume, or a too-long gap finalized above), go live
+		// like a fresh start so a currently-true condition opens an Incomplete episode immediately
+		// instead of being missed until the next source record (gap fix, mirrors the final-record path).
+		if (!isEpisodeOpen)
+			GoLiveFromCurrentCondition();
 	}
 
-	private void ResumeFromFinal()
+	/// <summary>
+	/// Goes live from the current condition without reconstructing history: if the condition is
+	/// already true as of <see cref="advancedTo"/>, opens an episode whose real start is unknown and
+	/// is therefore marked Incomplete (spec §5.7). Used both when the latest record is a final and
+	/// after a checkpoint resume that left no open episode (idle, or a too-long gap finalized as
+	/// Incomplete), so a currently-true condition is detected immediately rather than only on the next
+	/// source record.
+	/// </summary>
+	private void GoLiveFromCurrentCondition()
 	{
-		// Resume from the last final record and go live; no reconstruction. If the condition is
-		// already true on this first evaluation, the new episode's real start is unknown, so mark
-		// it incomplete.
 		if (advancedTo == DateTime.MinValue)
 			return;
 		if (EvaluateCondition(advancedTo) == ConditionState.True)
-		{
 			StartEpisode(advancedTo, incomplete: true);
+		// The calculation has now advanced to the current moment, so later records before it are late.
+		if (advancedTo > lastResultTime)
 			lastResultTime = advancedTo;
-		}
 	}
 
 	/// <summary>
