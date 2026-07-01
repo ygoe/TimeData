@@ -220,20 +220,10 @@ public class ValueCalculation : Calculation
 
 			var alignedNow = interval.Floor(currentTimeUtc);
 
-			DateTime from;
-			if (lastTickTime == DateTime.MinValue)
-			{
-				// First tick: back-fill the grid bounded by the destination length and the start point
-				from = alignedNow - Destination.Config.Length;
-				var startPoint = GetStartPoint();
-				if (Sources.Count > 0 && startPoint != DateTime.MaxValue && startPoint > from)
-					from = startPoint;
-				from = interval.Ceiling(from);
-			}
-			else
-			{
-				from = lastTickTime + interval;
-			}
+			// The first tick produces only the current floored grid point; there is no earlier tick
+			// to fill from. History back-fill for a calculation with sources happens in Initialize,
+			// and a zero-source/no-data calculation has nothing to reconstruct.
+			DateTime from = lastTickTime == DateTime.MinValue ? alignedNow : lastTickTime + interval;
 
 			SetReplayActive(true);
 			try
@@ -262,7 +252,21 @@ public class ValueCalculation : Calculation
 				return;
 
 			var from = fromTime;
-			Destination.AdaptTimeZone(ref from, useUniversalTime: true);
+			if (Destination is FixedTimeSeries fixedDestination)
+			{
+				// Match the aggregators (IntervalAggregator.RecalculateCore): recompute whole
+				// destination-grid intervals, so the interval that contains fromTime is rewritten
+				// too. This keeps the affected range comparable whether the destination is fed by
+				// an aggregator or a value calculation.
+				fixedDestination.AdaptTimeZone(ref from);
+				from = fixedDestination.Config.Interval.Floor(from);
+				fixedDestination.AdaptTimeZone(ref from, useUniversalTime: true);
+			}
+			else
+			{
+				// A flexible destination has no record grid, so recompute from the exact time.
+				Destination.AdaptTimeZone(ref from, useUniversalTime: true);
+			}
 			var lengthFloor = advancedTo - Destination.Config.Length;
 			if (from < lengthFloor)
 				from = lengthFloor;
@@ -323,11 +327,15 @@ public class ValueCalculation : Calculation
 	}
 
 	/// <summary>
-	/// Clears the destination records in the window and replays the trigger timeline over it.
+	/// Clears the destination records from the cut point forward and replays the trigger timeline
+	/// up to <paramref name="toUtc"/>.
 	/// </summary>
 	private void RecomputeWindow(DateTime fromUtc, DateTime toUtc)
 	{
-		foreach (var record in Destination.GetRange(fromUtc, toUtc).ToList())
+		// Clear every destination record from the cut point forward, not just up to the replay end,
+		// so stale records beyond the current source data are removed and only re-created if the
+		// replay actually produces them (spec §3.9).
+		foreach (var record in Destination.GetRange(fromUtc, DateTime.MaxValue).ToList())
 		{
 			Destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
 		}
