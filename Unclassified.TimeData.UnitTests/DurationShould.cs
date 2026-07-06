@@ -237,6 +237,70 @@ public class DurationShould
 		Assert.AreEqual(smallestUnit, duration.SmallestUnit);
 	}
 
+	[TestMethod]
+	public void GetApproxTicksWithTicksOnly()
+	{
+		const long ticks = 1234567890;
+		var duration = new Duration(ticks, 0);
+
+		Assert.AreEqual(ticks, duration.ApproxTicks);
+	}
+
+	[TestMethod]
+	public void GetApproxTicksWithMonthsOnly()
+	{
+		const int months = 3;
+		var duration = new Duration(0, months);
+
+		Assert.AreEqual(months * 30 * TimeSpan.TicksPerDay, duration.ApproxTicks);
+	}
+
+	[TestMethod]
+	public void GetApproxTicksWithTicksAndMonths()
+	{
+		const long ticks = 1234567890;
+		const int months = 5;
+		var duration = new Duration(ticks, months);
+
+		Assert.AreEqual(ticks + months * 30 * TimeSpan.TicksPerDay, duration.ApproxTicks);
+	}
+
+	[TestMethod]
+	public void GetApproxTicksNegative()
+	{
+		const long ticks = -1234567890;
+		const int months = -5;
+		var duration = new Duration(ticks, months);
+
+		Assert.AreEqual(ticks + months * 30 * TimeSpan.TicksPerDay, duration.ApproxTicks);
+	}
+
+	[TestMethod]
+	public void GetApproxTicksZero()
+	{
+		var duration = Duration.Zero;
+
+		Assert.AreEqual(0, duration.ApproxTicks);
+	}
+
+	[TestMethod]
+	public void GetApproxTimeSpan()
+	{
+		const long ticks = 1234567890;
+		const int months = 5;
+		var duration = new Duration(ticks, months);
+
+		Assert.AreEqual(new TimeSpan(ticks + months * 30 * TimeSpan.TicksPerDay), duration.ApproxTimeSpan);
+	}
+
+	[TestMethod]
+	public void GetApproxTimeSpanZero()
+	{
+		var duration = Duration.Zero;
+
+		Assert.AreEqual(TimeSpan.Zero, duration.ApproxTimeSpan);
+	}
+
 	#endregion Information properties
 
 	#region String formatting

@@ -238,6 +238,17 @@ public partial struct Duration : IEquatable<Duration>
 	/// </summary>
 	public readonly bool IsAnyNegative => Ticks < 0 || Months < 0;
 
+	/// <summary>
+	/// Gets the approximate number of ticks in the duration, assuming that each month has 30 days.
+	/// </summary>
+	public readonly long ApproxTicks => Ticks + Months * 30 * TimeSpan.TicksPerDay;
+
+	/// <summary>
+	/// Gets the approximate <see cref="TimeSpan"/> representation of the duration, assuming that
+	/// each month has 30 days.
+	/// </summary>
+	public readonly TimeSpan ApproxTimeSpan => new(ApproxTicks);
+
 	#endregion Information properties
 
 	#region String formatting
