@@ -18,7 +18,7 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 [TestClass]
 public class ContinuousDurationCalculationStartupShould
 {
-	private static readonly Duration maxDowntime = Duration.FromMinutes(1);
+	private static readonly TimeSpan maxDowntime = TimeSpan.FromMinutes(1);
 
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
@@ -198,7 +198,7 @@ public class ContinuousDurationCalculationStartupShould
 		// Shutdown run: episode open since now-20; advance to the shutdown moment now-15, then dispose
 		var shutdown = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
 		{
-			MaxContinuousDowntime = Duration.FromMinutes(10),
+			MaxContinuousDowntime = TimeSpan.FromMinutes(10),
 		};
 		shutdown.Initialize();
 		source.AddOrUpdate(new TimeValue(now.AddMinutes(-20), 1)); // true, episode starts
@@ -208,7 +208,7 @@ public class ContinuousDurationCalculationStartupShould
 		// Restart run: downtime = (now-10) - (now-15) = 5 min <= 10 min -> resume
 		using var restart = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
 		{
-			MaxContinuousDowntime = Duration.FromMinutes(10),
+			MaxContinuousDowntime = TimeSpan.FromMinutes(10),
 			InitializationTime = now.AddMinutes(-10),
 		};
 		restart.Initialize();
@@ -239,7 +239,7 @@ public class ContinuousDurationCalculationStartupShould
 		// Shutdown run: episode open since now-40; advance to the shutdown moment now-35, then dispose
 		var shutdown = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
 		{
-			MaxContinuousDowntime = Duration.FromMinutes(10),
+			MaxContinuousDowntime = TimeSpan.FromMinutes(10),
 		};
 		shutdown.Initialize();
 		source.AddOrUpdate(new TimeValue(now.AddMinutes(-40), 1)); // true, episode starts
@@ -249,7 +249,7 @@ public class ContinuousDurationCalculationStartupShould
 		// Restart run: downtime = (now-10) - (now-35) = 25 min > 10 min -> finalize incomplete + reopen
 		using var restart = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
 		{
-			MaxContinuousDowntime = Duration.FromMinutes(10),
+			MaxContinuousDowntime = TimeSpan.FromMinutes(10),
 			InitializationTime = now.AddMinutes(-10),
 		};
 		restart.Initialize();

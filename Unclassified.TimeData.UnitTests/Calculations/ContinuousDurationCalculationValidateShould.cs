@@ -23,7 +23,7 @@ public class ContinuousDurationCalculationValidateShould
 		var destination = f.Flexible("dst");
 
 		var result = ContinuousDurationCalculation.Validate(
-			[source], destination, SourceTriggered, Duration.FromMinutes(1));
+			[source], destination, SourceTriggered, TimeSpan.FromMinutes(1));
 
 		Assert.IsTrue(result.IsValid);
 	}
@@ -36,7 +36,7 @@ public class ContinuousDurationCalculationValidateShould
 		var destination = f.Flexible("dst");
 
 		var result = ContinuousDurationCalculation.Validate(
-			[source], destination, SourceTriggered, Duration.FromSeconds(-1));
+			[source], destination, SourceTriggered, TimeSpan.FromSeconds(-1));
 
 		Assert.IsFalse(result.IsValid);
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
@@ -55,7 +55,7 @@ public class ContinuousDurationCalculationValidateShould
 		};
 
 		var result = ContinuousDurationCalculation.Validate(
-			[source], destination, triggers, Duration.FromMinutes(1));
+			[source], destination, triggers, TimeSpan.FromMinutes(1));
 
 		Assert.IsFalse(result.IsValid);
 	}
@@ -75,7 +75,7 @@ public class ContinuousDurationCalculationValidateShould
 		Assert.ThrowsException<ArgumentException>(() =>
 			new ContinuousDurationCalculation([source], destination, instruction, triggers)
 			{
-				MaxContinuousDowntime = Duration.FromMinutes(1),
+				MaxContinuousDowntime = TimeSpan.FromMinutes(1),
 			});
 	}
 
@@ -89,7 +89,7 @@ public class ContinuousDurationCalculationValidateShould
 		Assert.ThrowsException<ArgumentNullException>(() =>
 			new ContinuousDurationCalculation([source], destination, null!, SourceTriggered)
 			{
-				MaxContinuousDowntime = Duration.FromMinutes(1),
+				MaxContinuousDowntime = TimeSpan.FromMinutes(1),
 			});
 	}
 
@@ -102,9 +102,9 @@ public class ContinuousDurationCalculationValidateShould
 
 		var calculation = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
 		{
-			MaxContinuousDowntime = Duration.FromMinutes(5),
+			MaxContinuousDowntime = TimeSpan.FromMinutes(5),
 		};
 
-		Assert.AreEqual(Duration.FromMinutes(5), calculation.MaxContinuousDowntime);
+		Assert.AreEqual(TimeSpan.FromMinutes(5), calculation.MaxContinuousDowntime);
 	}
 }

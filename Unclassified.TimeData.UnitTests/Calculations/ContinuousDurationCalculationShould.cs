@@ -17,7 +17,7 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 [TestClass]
 public class ContinuousDurationCalculationShould
 {
-	private static readonly Duration maxDowntime = Duration.FromMinutes(1);
+	private static readonly TimeSpan maxDowntime = TimeSpan.FromMinutes(1);
 
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 

@@ -15,7 +15,7 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 [TestClass]
 public class ContinuousDurationCalculationTickShould
 {
-	private static readonly Duration maxDowntime = Duration.FromMinutes(1);
+	private static readonly TimeSpan maxDowntime = TimeSpan.FromMinutes(1);
 	private static readonly Duration oneHour = Duration.Parse("PT1H");
 
 	[TestMethod]

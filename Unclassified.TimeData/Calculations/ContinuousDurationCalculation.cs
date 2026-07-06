@@ -86,7 +86,7 @@ public class ContinuousDurationCalculation : Calculation
 	/// continuous. A downtime no longer than this resumes the open episode from the checkpoint; a
 	/// longer downtime finalizes the checkpoint as an incomplete record and goes live fresh.
 	/// </summary>
-	public Duration MaxContinuousDowntime { get; init; }
+	public TimeSpan MaxContinuousDowntime { get; init; }
 
 	/// <summary>
 	/// Gets or sets the host's current time to use when <see cref="Initialize"/> measures the
@@ -126,7 +126,7 @@ public class ContinuousDurationCalculation : Calculation
 		IReadOnlyList<TimeSeries> sources,
 		FileFlexibleTimeSeries destination,
 		CalculationTriggerConfig triggers,
-		Duration maxContinuousDowntime)
+		TimeSpan maxContinuousDowntime)
 	{
 		if (sources is null)
 			return CalculationValidationResult.Failure("The sources must not be null.");
@@ -139,7 +139,7 @@ public class ContinuousDurationCalculation : Calculation
 		if (!triggerResult.IsValid)
 			return triggerResult;
 
-		if (maxContinuousDowntime.IsAnyNegative)
+		if (maxContinuousDowntime < TimeSpan.Zero)
 			return CalculationValidationResult.Failure("The maximum continuous downtime must not be negative.");
 
 		return CalculationValidationResult.Success;
@@ -457,7 +457,7 @@ public class ContinuousDurationCalculation : Calculation
 		double checkpointValue = checkpoint.Value;
 		var downtime = advancedTo - checkpointTimeUtc;
 
-		if (downtime <= ToTimeSpan(MaxContinuousDowntime))
+		if (downtime <= MaxContinuousDowntime)
 		{
 			// Resume from the checkpoint, then delete it
 			Destination.AddOrUpdate(TimeValue.EmptyFor(checkpointTimeUtc));
@@ -583,9 +583,6 @@ public class ContinuousDurationCalculation : Calculation
 			EmitRunningValue(advancedTo, seconds, isEpisodeIncomplete);
 		}
 	}
-
-	private static TimeSpan ToTimeSpan(Duration duration) =>
-		new(duration.Ticks + duration.Months * 30 * TimeSpan.TicksPerDay);
 
 	#endregion Reconstruction and restart
 }
