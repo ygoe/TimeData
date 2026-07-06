@@ -111,13 +111,8 @@ public class ValueCalculation : Calculation
 				return CalculationValidationResult.Failure(
 					"A fixed destination requires grid-aligned triggering (a timer and/or fixed sources).");
 
-			// The finest participating interval; every other must be a whole-number multiple of it.
-			var finest = participating[0];
-			foreach (var interval in participating)
-			{
-				if (ApproxTicks(interval) < ApproxTicks(finest))
-					finest = interval;
-			}
+			// Every other interval must be a whole-number multiple of the finest participating interval
+			var finest = participating.MinBy(interval => interval.ApproxTicks);
 			foreach (var interval in participating)
 			{
 				if (!interval.IsDivisableBy(finest))
@@ -132,9 +127,6 @@ public class ValueCalculation : Calculation
 
 		return CalculationValidationResult.Success;
 	}
-
-	private static long ApproxTicks(Duration duration) =>
-		duration.Ticks + duration.Months * 30 * TimeSpan.TicksPerDay;
 
 	/// <inheritdoc/>
 	public override void Initialize()
