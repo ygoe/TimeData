@@ -678,8 +678,12 @@ public abstract class Calculation : IDisposable
 	}
 
 	/// <summary>
-	/// Computes the interval-aligned timer tick times in the window (inclusive), on an absolute
-	/// grid. Returns an empty list when no timer interval is configured.
+	/// Computes the timer trigger times in the window (inclusive), on an absolute grid shifted by
+	/// <see cref="CalculationTriggerConfig.TimerDelay"/>. Each returned time is an evaluation time
+	/// <c>E = G + delay</c> for an aligned grid point <c>G</c>; the aligned grid point itself is
+	/// <c>E - delay</c>. The delay also gates emission: a grid point appears only once its
+	/// evaluation time falls within the window. Returns an empty list when no timer interval is
+	/// configured.
 	/// </summary>
 	/// <param name="fromUtc">The start of the window in UTC.</param>
 	/// <param name="toUtc">The end of the window in UTC (inclusive).</param>
@@ -689,8 +693,9 @@ public abstract class Calculation : IDisposable
 		if (interval == Duration.Zero)
 			return [];
 
+		var delay = Triggers.TimerDelay;
 		var result = new List<DateTime>();
-		for (var tick = interval.Ceiling(fromUtc); tick <= toUtc; tick += interval)
+		for (var tick = interval.Ceiling(fromUtc - delay) + delay; tick <= toUtc; tick += interval)
 		{
 			result.Add(tick);
 		}

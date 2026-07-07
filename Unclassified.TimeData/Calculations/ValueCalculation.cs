@@ -147,9 +147,14 @@ public class ValueCalculation : Calculation
 				var lastTime = lastRecord.Time;   // read methods return UTC times
 				lastResultTime = lastTime;
 				if (Triggers.TimerInterval != Duration.Zero)
-					lastTickTime = Triggers.TimerInterval.Floor(lastTime);
+				{
+					// Recover the last timer trigger time E = G + delay from the stored stamp: on a
+					// fixed destination the stamp is the aligned grid point G, on a flexible one it
+					// is E itself (and Floor(E) == G because the delay is shorter than the interval).
+					lastTickTime = Triggers.TimerInterval.Floor(lastTime) + Triggers.TimerDelay;
+				}
 				if (lastRecord.IsProvisional)
-					ProduceResult(lastTime, isRecompute: true);
+					ProduceResult(lastTime, lastTime, isRecompute: true);
 			}
 
 			SubscribeToSources();
@@ -210,9 +215,13 @@ public class ValueCalculation : Calculation
 			if (interval == Duration.Zero)
 				return;
 
-			var alignedNow = interval.Floor(currentTimeUtc);
+			var delay = Triggers.TimerDelay;
+			// The most recent timer trigger time due by now is the aligned grid point plus the
+			// delay. A grid point only becomes due once currentTime reaches G + delay, so subtract
+			// the delay before flooring and add it back.
+			var alignedNow = interval.Floor(currentTimeUtc - delay) + delay;
 
-			// The first tick produces only the current floored grid point; there is no earlier tick
+			// The first tick produces only the current shifted grid point; there is no earlier tick
 			// to fill from. History back-fill for a calculation with sources happens in Initialize,
 			// and a zero-source/no-data calculation has nothing to reconstruct.
 			DateTime from = lastTickTime == DateTime.MinValue ? alignedNow : lastTickTime + interval;
@@ -222,9 +231,10 @@ public class ValueCalculation : Calculation
 			{
 				for (var tick = from; tick <= alignedNow; tick += interval)
 				{
-					ProduceResult(tick, isRecompute: true);
-					if (tick > lastResultTime)
-						lastResultTime = tick;
+					var stamp = StampTimeFor(tick);
+					ProduceResult(tick, stamp, isRecompute: true);
+					if (stamp > lastResultTime)
+						lastResultTime = stamp;
 					lastTickTime = tick;
 				}
 			}
@@ -301,7 +311,7 @@ public class ValueCalculation : Calculation
 	protected override void OnSourceTriggerMoment(DateTime triggerTimeUtc)
 	{
 		// In-order live trigger: produce a single result. "Nothing" simply writes no record.
-		ProduceResult(triggerTimeUtc, isRecompute: false);
+		ProduceResult(triggerTimeUtc, triggerTimeUtc, isRecompute: false);
 	}
 
 	/// <inheritdoc/>
@@ -345,54 +355,70 @@ public class ValueCalculation : Calculation
 
 		var tickTimes = ComputeTimerTickTimes(fromUtc, toUtc);
 
-		var triggerTimes = new SortedSet<DateTime>();
+		// Each trigger carries its evaluation time and its stamp (result) time. For a source
+		// trigger the two coincide; a timer tick evaluates at the shifted time E but, on a fixed
+		// destination, stamps on the aligned grid point E - delay. Ordering by stamp keeps the
+		// destination timeline (and lastResultTime) monotonic; identical (eval, stamp) pairs are
+		// merged.
+		var triggers = new HashSet<(DateTime Eval, DateTime Stamp)>();
 		foreach (var time in ComputeSourceTriggerTimes(fromUtc, toUtc))
 		{
-			triggerTimes.Add(time);
+			triggers.Add((time, time));
 		}
-		foreach (var time in tickTimes)
+		foreach (var eval in tickTimes)
 		{
-			triggerTimes.Add(time);
+			triggers.Add((eval, StampTimeFor(eval)));
 		}
 
-		foreach (var time in triggerTimes)
+		foreach (var (eval, stamp) in triggers.OrderBy(t => t.Stamp).ThenBy(t => t.Eval))
 		{
-			ProduceResult(time, isRecompute: true);
-			if (time > lastResultTime)
-				lastResultTime = time;
+			ProduceResult(eval, stamp, isRecompute: true);
+			if (stamp > lastResultTime)
+				lastResultTime = stamp;
 		}
 
 		if (tickTimes.Count > 0)
 			lastTickTime = tickTimes[^1];
 	}
 
-	private void ProduceResult(DateTime targetTimeUtc, bool isRecompute)
+	/// <summary>
+	/// Maps a timer trigger (evaluation) time <c>E</c> to the time the result is stamped at. On a
+	/// fixed destination the stamp is the aligned grid point <c>E - delay</c> (a fixed series
+	/// rejects off-grid record times); on a flexible destination the whole result grid shifts, so
+	/// the stamp is <c>E</c> itself.
+	/// </summary>
+	private DateTime StampTimeFor(DateTime evalTimeUtc) =>
+		Destination is FixedTimeSeries ?
+			evalTimeUtc - Triggers.TimerDelay :
+			evalTimeUtc;
+
+	private void ProduceResult(DateTime evalTimeUtc, DateTime stampTimeUtc, bool isRecompute)
 	{
-		BuildSnapshot(targetTimeUtc, out bool anyAbsent, out bool anyMissingRated);
+		BuildSnapshot(evalTimeUtc, out bool anyAbsent, out bool anyMissingRated);
 
 		if (anyAbsent)
 		{
 			// An input has no value yet at this moment: produce nothing (spec §3.8).
 			if (isRecompute)
-				Destination.AddOrUpdate(TimeValue.EmptyFor(targetTimeUtc));
+				Destination.AddOrUpdate(TimeValue.EmptyFor(stampTimeUtc));
 			return;
 		}
 		if (anyMissingRated)
 		{
 			// Any missing source value makes the whole result missing (spec §3.10).
-			Destination.AddOrUpdate(new TimeValue(targetTimeUtc, 0, TimeValueFlags.Missing));
+			Destination.AddOrUpdate(new TimeValue(stampTimeUtc, 0, TimeValueFlags.Missing));
 			return;
 		}
 
-		if (TryInvokeInstruction(targetTimeUtc, out double value))
+		if (TryInvokeInstruction(evalTimeUtc, out double value))
 		{
 			var flags = DeriveResultFlags();
-			Destination.AddOrUpdate(new TimeValue(targetTimeUtc, value, flags));
+			Destination.AddOrUpdate(new TimeValue(stampTimeUtc, value, flags));
 		}
 		else if (isRecompute)
 		{
 			// "Nothing"/failure on a recompute deletes any existing record at this time (spec §3.12, §4.2).
-			Destination.AddOrUpdate(TimeValue.EmptyFor(targetTimeUtc));
+			Destination.AddOrUpdate(TimeValue.EmptyFor(stampTimeUtc));
 		}
 	}
 

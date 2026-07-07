@@ -58,6 +58,96 @@ public class CalculationTriggerConfigShould
 	}
 
 	[TestMethod]
+	public void AcceptTimerDelayShorterThanInterval()
+	{
+		var config = new CalculationTriggerConfig
+		{
+			TimerInterval = Duration.Parse("PT15M"),
+			TimerDelay = TimeSpan.FromSeconds(10),
+		};
+
+		Assert.IsTrue(config.Validate().IsValid);
+	}
+
+	[TestMethod]
+	public void AcceptDefaultTimerDelay()
+	{
+		var config = new CalculationTriggerConfig
+		{
+			TimerInterval = Duration.Parse("PT15M")
+		};
+
+		Assert.IsTrue(config.Validate().IsValid);
+	}
+
+	[TestMethod]
+	public void RejectNegativeTimerDelay()
+	{
+		var config = new CalculationTriggerConfig
+		{
+			TimerInterval = Duration.Parse("PT15M"),
+			TimerDelay = TimeSpan.FromSeconds(-1),
+		};
+
+		var result = config.Validate();
+
+		Assert.IsFalse(result.IsValid);
+		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
+	}
+
+	[TestMethod]
+	public void RejectTimerDelayWithoutTimerInterval()
+	{
+		var config = new CalculationTriggerConfig
+		{
+			TimerDelay = TimeSpan.FromSeconds(10)
+		};
+
+		var result = config.Validate();
+
+		Assert.IsFalse(result.IsValid);
+		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
+	}
+
+	/// <summary>
+	/// The delay must stay strictly within one grid cell, so a delay equal to (or longer than) the
+	/// interval is rejected.
+	/// </summary>
+	[TestMethod]
+	public void RejectTimerDelayNotShorterThanInterval()
+	{
+		var config = new CalculationTriggerConfig
+		{
+			TimerInterval = Duration.Parse("PT15M"),
+			TimerDelay = TimeSpan.FromMinutes(15),
+		};
+
+		var result = config.Validate();
+
+		Assert.IsFalse(result.IsValid);
+		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
+	}
+
+	/// <summary>
+	/// A month-based interval is checked against its shortest possible length (28 days, February),
+	/// not the 30-day average, so a delay of 28 days or more on a one-month interval is rejected.
+	/// </summary>
+	[TestMethod]
+	public void RejectTimerDelayReachingShortestMonth()
+	{
+		var config = new CalculationTriggerConfig
+		{
+			TimerInterval = Duration.Parse("P1M"),
+			TimerDelay = TimeSpan.FromDays(28),
+		};
+
+		var result = config.Validate();
+
+		Assert.IsFalse(result.IsValid);
+		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
+	}
+
+	[TestMethod]
 	public void RejectNegativeCoalescingDelay()
 	{
 		var config = new CalculationTriggerConfig

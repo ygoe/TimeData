@@ -39,6 +39,22 @@
       including replaying past timer ticks onto aligned slots. (The carry-forward tick-replay
       machinery itself is already covered against a flexible destination in `ValueCalculationTickShould`.)
 
+## Timer delay (`CalculationTriggerConfig.TimerDelay`)
+
+The first round covers a timer-only value calculation: results shifted to `G + delay` on a
+flexible destination, stamped on the grid `G` (and gated by the delay) on a fixed destination,
+and the back-fill emission gate. Deferred:
+
+- [ ] Combined **source + delayed timer** triggers where a source trigger and a timer tick share a
+      grid point on a **fixed** destination: the two have the same stamp `G` but different evaluation
+      times (`G` vs `G + delay`), so the exact ordering/dedup of the two evaluations is unspecified
+      (a corner of the already-deferred combined source + timer family, §3.4/§3.13).
+- [ ] `ContinuousDurationCalculation` timer ticks are shifted by the delay in its
+      reconstruct/recompute path (flexible destination, so evaluated and stamped at `G + delay`).
+- [ ] Resume after restart with a delay: `lastTickTime` is recovered as `Floor(lastTime) + delay`
+      from the stored stamp for both a fixed (`lastTime == G`) and a flexible (`lastTime == E`)
+      destination, so the live grid continues without a duplicate or a gap.
+
 ## Out-of-order depth (§3.7, §8)
 
 - [ ] Provisional results re-settle at the same timestamp as a source finalises that moment (the
