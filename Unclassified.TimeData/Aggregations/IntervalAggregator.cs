@@ -38,37 +38,43 @@ public abstract class IntervalAggregator : Aggregator
 	/// </remarks>
 	public override void Initialize()
 	{
-		bool destIsEmpty = !destination.GetLatest(DateTime.MaxValue, 1).Any();
-		if (destIsEmpty)
+		// Held across the whole replay and state restore so a FinishInterval on the timer thread
+		// cannot run between SubscribeToSource and the Start that seeds the current interval
+		lock (locker)
 		{
-			// The destination time series is empty, load all existing source data into the
-			// aggregation. This allows creating an aggregation after source data has already been
-			// collected, but of course only as far back as the source data is still available.
-			foreach (var record in source.GetRange(DateTime.UtcNow - destination.Config.Length, DateTime.MaxValue).ToList())
+			bool destIsEmpty = !destination.GetLatest(DateTime.MaxValue, 1).Any();
+			if (destIsEmpty)
 			{
-				Add(record);
+				// The destination time series is empty, load all existing source data into the
+				// aggregation. This allows creating an aggregation after source data has already
+				// been collected, but of course only as far back as the source data is still
+				// available.
+				foreach (var record in source.GetRange(DateTime.UtcNow - destination.Config.Length, DateTime.MaxValue).ToList())
+				{
+					Add(record);
+				}
 			}
-		}
 
-		var lastRecord = UpdateLastSourceRecordTime(TimeValue.Empty);
+			var lastRecord = UpdateLastSourceRecordTime(TimeValue.Empty);
 
-		SubscribeToSource();
+			SubscribeToSource();
 
-		if (LastSourceRecordTime != default)
-		{
-			// An existing record was found. Restart the state from that interval to seamlessly
-			// continue after a restart of the application.
-			// (See the Add method below for further comments on this check.)
-			var sourceStartTime = source.StartTime;
-			source.AdaptTimeZone(ref sourceStartTime, useUniversalTime: true);
-			if (lastRecord.Time >= destination.Config.Interval.Ceiling(sourceStartTime))
+			if (LastSourceRecordTime != default)
 			{
-				SetIntervalFromTime(lastRecord.Time);
-				Start(lastRecord);
+				// An existing record was found. Restart the state from that interval to seamlessly
+				// continue after a restart of the application.
+				// (See the Add method below for further comments on this check.)
+				var sourceStartTime = source.StartTime;
+				source.AdaptTimeZone(ref sourceStartTime, useUniversalTime: true);
+				if (lastRecord.Time >= destination.Config.Interval.Ceiling(sourceStartTime))
+				{
+					SetIntervalFromTime(lastRecord.Time);
+					Start(lastRecord);
+				}
 			}
-		}
 
-		isInitialized = true;
+			isInitialized = true;
+		}
 	}
 
 	/// <inheritdoc/>
@@ -214,13 +220,11 @@ public abstract class IntervalAggregator : Aggregator
 	/// </remarks>
 	protected override void RecalculateCore(DateTime fromTime)
 	{
-		DateTime fromTimeUtc;
-		List<TimeValue> sourceRecords;
 		lock (locker)
 		{
 			destination.AdaptTimeZone(ref fromTime);
 			var intervalStartLocal = destination.Config.Interval.Floor(fromTime);
-			fromTimeUtc = intervalStartLocal;
+			var fromTimeUtc = intervalStartLocal;
 			destination.AdaptTimeZone(ref fromTimeUtc, useUniversalTime: true);
 
 			foreach (var record in destination.GetRange(fromTimeUtc, DateTime.MaxValue).ToList())
@@ -235,7 +239,7 @@ public abstract class IntervalAggregator : Aggregator
 			LastAddRecordTime = default;
 			LastSourceRecordTime = default;
 
-			sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
+			var sourceRecords = source.GetRange(fromTimeUtc, DateTime.MaxValue).ToList();
 			if (sourceRecords.Count > 0)
 			{
 				// Seed the interval state to the interval that ends exactly at fromTime so the
@@ -256,18 +260,14 @@ public abstract class IntervalAggregator : Aggregator
 
 			destinationBufferedOverride = true;
 			destination.BufferRecordAddedEvent = true;
-		}
-
-		try
-		{
-			foreach (var record in sourceRecords)
+			try
 			{
-				Add(record);
+				foreach (var record in sourceRecords)
+				{
+					Add(record);
+				}
 			}
-		}
-		finally
-		{
-			lock (locker)
+			finally
 			{
 				destinationBufferedOverride = false;
 				destination.BufferRecordAddedEvent = false;

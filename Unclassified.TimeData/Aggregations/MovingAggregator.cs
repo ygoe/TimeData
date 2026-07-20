@@ -88,11 +88,14 @@ public abstract class MovingAggregator : Aggregator
 	/// <inheritdoc/>
 	public override void Initialize()
 	{
-		// Only stats that react to the provisional slot need live source events; others are
-		// recomputed entirely on each Tick.
-		if (IncludeProvisionalSlot)
-			SubscribeToSource();
-		isInitialized = true;
+		lock (locker)
+		{
+			// Only stats that react to the provisional slot need live source events; others are
+			// recomputed entirely on each Tick.
+			if (IncludeProvisionalSlot)
+				SubscribeToSource();
+			isInitialized = true;
+		}
 	}
 
 	/// <summary>

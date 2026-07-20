@@ -1369,6 +1369,90 @@ public class FileFlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void FlushBufferWhenHandlerBuffersReentrantly()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var time1 = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var time2 = new DateTime(2024, 1, 2, 6, 0, 0, DateTimeKind.Utc);
+		var nestedTime = new DateTime(2024, 1, 3, 6, 0, 0, DateTimeKind.Utc);
+
+		var captured = new List<TimeValue>();
+		bool nested = false;
+		series.RecordAdded += (sender, record) =>
+		{
+			captured.Add(record);
+			// Re-enter the buffer from within the flush, once
+			if (!nested)
+			{
+				nested = true;
+				series.BufferRecordAddedEvent = true;
+				series.AddOrUpdate(new TimeValue(nestedTime, 30), ProcessingFlags.DoNotPersist);
+				series.BufferRecordAddedEvent = false;
+			}
+		};
+
+		series.BufferRecordAddedEvent = true;
+		series.AddOrUpdate(new TimeValue(time1, 10));
+		series.AddOrUpdate(new TimeValue(time2, 20));
+		series.BufferRecordAddedEvent = false;
+
+		// The outer flush raises its snapshot completely; the nested flush is delivered inline
+		Assert.AreEqual(3, captured.Count);
+		TestHelper.AssertRecord(new TimeValue(time1, 10), captured[0]);
+		TestHelper.AssertRecord(new TimeValue(nestedTime, 30), captured[1]);
+		TestHelper.AssertRecord(new TimeValue(time2, 20), captured[2]);
+	}
+
+	[TestMethod]
+	public void BufferRecordsAddedFromConcurrentThreads()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+
+		const int threadCount = 4;
+		const int recordsPerThread = 250;
+		var baseTime = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+		series.BufferRecordAddedEvent = true;
+		var tasks = new Task[threadCount];
+		for (int t = 0; t < threadCount; t++)
+		{
+			int threadIndex = t;
+			tasks[t] = Task.Run(() =>
+			{
+				for (int i = 0; i < recordsPerThread; i++)
+				{
+					// Distinct time per record across all threads, so nothing is de-duplicated.
+					// DoNotPersist keeps the file lock out of the way so the contention lands on
+					// the event buffer, which is what this test covers.
+					var time = baseTime.AddSeconds(threadIndex * recordsPerThread + i);
+					series.AddOrUpdate(new TimeValue(time, i), ProcessingFlags.DoNotPersist);
+				}
+			});
+		}
+		Task.WaitAll(tasks);
+		series.BufferRecordAddedEvent = false;
+
+		Assert.AreEqual(threadCount * recordsPerThread, captured.Count);
+		Assert.AreEqual(threadCount * recordsPerThread, captured.Select(r => r.Time).Distinct().Count());
+	}
+
+	[TestMethod]
 	public void StillValidateDoNotPersistRecord()
 	{
 		using var tempDir = new TempDirectory();

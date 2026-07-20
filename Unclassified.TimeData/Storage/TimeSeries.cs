@@ -47,6 +47,18 @@ public abstract class TimeSeries : IDisposable
 	/// </summary>
 	public event EventHandler? BufferedRecordsEnd;
 
+	/// <summary>
+	/// Synchronizes access to the buffered records and the buffering flag.
+	/// </summary>
+	/// <remarks>
+	/// Event handlers are invoked outside this lock. They run arbitrary code that may write back
+	/// into this series, so holding the lock across them would serialize the whole downstream
+	/// pipeline and expose the buffer to re-entrant modification. The flush therefore takes the
+	/// buffered records and clears the buffer under the lock, then raises the events from that
+	/// snapshot.
+	/// </remarks>
+	private readonly Lock bufferLock = new();
+
 	private readonly List<TimeValue> bufferedRecords = [];
 
 	/// <summary>
@@ -61,21 +73,24 @@ public abstract class TimeSeries : IDisposable
 
 	protected virtual void RaiseRecordAdded(TimeValue record)
 	{
-		if (BufferRecordAddedEvent)
+		lock (bufferLock)
 		{
-			// Add the record to the buffer, but replace any buffered record at the same time as it
-			// would overwrite its effects anyway. This reduces sending duplicate events for the
-			// same record time, wasting the effects of the formerly added record.
-			if (bufferedRecordIndexes.TryGetValue(record.Time, out int index))
+			if (bufferRecordAddedEvent)
 			{
-				bufferedRecords[index] = record;
+				// Add the record to the buffer, but replace any buffered record at the same time
+				// as it would overwrite its effects anyway. This reduces sending duplicate events
+				// for the same record time, wasting the effects of the formerly added record.
+				if (bufferedRecordIndexes.TryGetValue(record.Time, out int index))
+				{
+					bufferedRecords[index] = record;
+				}
+				else
+				{
+					bufferedRecordIndexes[record.Time] = bufferedRecords.Count;
+					bufferedRecords.Add(record);
+				}
+				return;
 			}
-			else
-			{
-				bufferedRecordIndexes[record.Time] = bufferedRecords.Count;
-				bufferedRecords.Add(record);
-			}
-			return;
 		}
 
 		RecordAdded?.Invoke(this, record);
@@ -86,36 +101,52 @@ public abstract class TimeSeries : IDisposable
 	{
 		get
 		{
-			return bufferRecordAddedEvent;
+			lock (bufferLock)
+			{
+				return bufferRecordAddedEvent;
+			}
 		}
 		set
 		{
-			if (value != bufferRecordAddedEvent)
+			int flushedCount;
+			var singleRecord = TimeValue.Empty;
+			TimeValue[]? flushedRecords = null;
+			lock (bufferLock)
 			{
+				if (value == bufferRecordAddedEvent)
+					return;
 				bufferRecordAddedEvent = value;
-				if (!bufferRecordAddedEvent)
+				if (value)
+					return;
+
+				// Take the buffer contents and reset it before leaving the lock, so the events are
+				// raised from a snapshot that no other thread can still modify
+				flushedCount = bufferedRecords.Count;
+				if (flushedCount == 1)
+					singleRecord = bufferedRecords[0];
+				else if (flushedCount > 1)
+					flushedRecords = [.. bufferedRecords];
+				bufferedRecords.Clear();
+				bufferedRecordIndexes.Clear();
+			}
+
+			if (flushedCount == 1)
+			{
+				RecordAdded?.Invoke(this, singleRecord);
+			}
+			else if (flushedCount > 1)
+			{
+				try
 				{
-					if (bufferedRecords.Count == 1)
+					BufferedRecordsStart?.Invoke(this, EventArgs.Empty);
+					foreach (var record in flushedRecords!)
 					{
-						RecordAdded?.Invoke(this, bufferedRecords[0]);
+						RecordAdded?.Invoke(this, record);
 					}
-					else if (bufferedRecords.Count > 1)
-					{
-						try
-						{
-							BufferedRecordsStart?.Invoke(this, EventArgs.Empty);
-							foreach (var record in bufferedRecords)
-							{
-								RecordAdded?.Invoke(this, record);
-							}
-						}
-						finally
-						{
-							BufferedRecordsEnd?.Invoke(this, EventArgs.Empty);
-						}
-					}
-					bufferedRecords.Clear();
-					bufferedRecordIndexes.Clear();
+				}
+				finally
+				{
+					BufferedRecordsEnd?.Invoke(this, EventArgs.Empty);
 				}
 			}
 		}

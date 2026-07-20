@@ -83,17 +83,22 @@ public abstract class Aggregator : IDisposable
 	/// <param name="fromTime">The point in time from which to recalculate.</param>
 	public void Recalculate(DateTime fromTime)
 	{
-		bool wasSubscribed = isSubscribedToSource;
-		if (wasSubscribed)
-			UnsubscribeFromSource();
-		try
+		// Held across the whole replay so a concurrent FinishInterval or Tick cannot observe the
+		// detached subscription or interleave with the regenerated state
+		lock (locker)
 		{
-			RecalculateCore(fromTime);
-		}
-		finally
-		{
+			bool wasSubscribed = isSubscribedToSource;
 			if (wasSubscribed)
-				SubscribeToSource();
+				UnsubscribeFromSource();
+			try
+			{
+				RecalculateCore(fromTime);
+			}
+			finally
+			{
+				if (wasSubscribed)
+					SubscribeToSource();
+			}
 		}
 	}
 
