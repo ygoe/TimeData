@@ -207,6 +207,117 @@ public class ValueCalculationTickShould
 	}
 
 	/// <summary>
+	/// Consecutive missing results write only the first record of the run (spec §4.2). A run lasts
+	/// until a source delivers again, so writing each moment would add a record per tick that only
+	/// repeats what the first already says.
+	/// </summary>
+	[TestMethod]
+	public void WriteOnlyTheFirstResultOfAMissingRun()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+
+		source.AddOrUpdate(new TimeValue(f.At("5:30"), 0, TimeValueFlags.Missing));
+		calculation.Tick(f.At("6:00"));
+		calculation.Tick(f.At("7:00"));
+		calculation.Tick(f.At("8:00"));
+
+		Assert.IsTrue(destination.Get(f.At("6:00")).IsMissing);
+		Assert.IsTrue(destination.Get(f.At("7:00")).IsEmpty);
+		Assert.IsTrue(destination.Get(f.At("8:00")).IsEmpty);
+	}
+
+	/// <summary>
+	/// A missing run ends as soon as a source delivers a usable value again, so a later missing run
+	/// writes its own first record instead of being swallowed by the earlier one.
+	/// </summary>
+	[TestMethod]
+	public void StartANewRecordForEachMissingRun()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+
+		source.AddOrUpdate(new TimeValue(f.At("5:30"), 0, TimeValueFlags.Missing));
+		calculation.Tick(f.At("6:00"));
+		source.AddOrUpdate(new TimeValue(f.At("6:30"), 12));
+		calculation.Tick(f.At("7:00"));
+		source.AddOrUpdate(new TimeValue(f.At("7:30"), 0, TimeValueFlags.Missing));
+		calculation.Tick(f.At("8:00"));
+
+		Assert.IsTrue(destination.Get(f.At("6:00")).IsMissing);
+		Assert.AreEqual(12, destination.Get(f.At("7:00")).Value);
+		Assert.IsTrue(destination.Get(f.At("8:00")).IsMissing);
+	}
+
+	/// <summary>
+	/// A catch-up range holding no source record reconstructs the same missing inputs at every tick,
+	/// so it is evaluated once rather than walked interval by interval (spec §4.2). This is the
+	/// restart case where the sources went quiet long before the application came back.
+	/// </summary>
+	[TestMethod]
+	public void CollapseACatchUpRangeWithAMissingInput()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		int instructionCalls = 0;
+		CalculationInstruction instruction = (t, s) =>
+		{
+			instructionCalls++;
+			return s[source].Value;
+		};
+
+		// The source went missing long ago and the destination still holds that run's first record
+		source.AddOrUpdate(new TimeValue(f.At("1:00"), 0, TimeValueFlags.Missing));
+		destination.AddOrUpdate(new TimeValue(f.At("2:00"), 0, TimeValueFlags.Missing));
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+		f.Capture(destination);
+
+		calculation.Tick(f.At("20:00"));
+
+		// The run is already open, so the collapsed range writes nothing and calls nothing
+		Assert.AreEqual(0, instructionCalls);
+		Assert.AreEqual(0, f.Emitted.Count);
+		// None of the 18 skipped grid points got a record of its own
+		Assert.IsTrue(destination.Get(f.At("10:00")).IsEmpty);
+		Assert.IsTrue(destination.Get(f.At("20:00")).IsEmpty);
+	}
+
+	/// <summary>
+	/// A source record inside the catch-up range changes the inputs partway through, so the range
+	/// is walked normally instead of being collapsed.
+	/// </summary>
+	[TestMethod]
+	public void NotCollapseACatchUpRangeContainingASourceRecord()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+
+		source.AddOrUpdate(new TimeValue(f.At("1:00"), 0, TimeValueFlags.Missing));
+		destination.AddOrUpdate(new TimeValue(f.At("2:00"), 0, TimeValueFlags.Missing));
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+
+		// The source recovers in the middle of the range the next tick has to catch up over
+		source.AddOrUpdate(new TimeValue(f.At("5:30"), 7));
+		calculation.Tick(f.At("8:00"));
+
+		Assert.AreEqual(7, destination.Get(f.At("6:00")).Value);
+		Assert.AreEqual(7, destination.Get(f.At("8:00")).Value);
+	}
+
+	/// <summary>
 	/// A tick that produces nothing still deletes an existing result at that time, so a stale
 	/// record left by an earlier run does not survive.
 	/// </summary>

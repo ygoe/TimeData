@@ -363,6 +363,18 @@ value as of the target time, calls the instruction, and writes the returned numb
   states, any missing source makes the result **missing**, so a *Missing*-rated record is written (and
   on a recompute it overwrites whatever value was at that slot before). Only "nothing"/failure removes
   a record.
+- **Missing runs are written once.** Consecutive result moments that are all missing write only the
+  **first** of them; the record marks the moment the run began and a reader carries it forward until
+  the next record. A run ends as soon as a result moment produces anything else (a value, "nothing",
+  or an absent input), so the next missing run writes its own record. This matters because a run
+  lasts until a source delivers again, which can be days of ticks: writing each one would add a
+  record per tick that repeats what the first already says.
+- A **catch-up range** (3.8) that contains **no source record** reconstructs the same inputs at every
+  tick in it. If those inputs are missing the instruction never runs (3.10), so every tick in the
+  range would yield the same missing result and the range is evaluated **once** instead of being
+  walked interval by interval. A range whose inputs are usable is still walked, because the
+  instruction also sees the target time and may depend on it. This keeps a restart after a long quiet
+  period independent of how far back the last written result lies.
 - A value calculation does **not** produce a separate minimum/maximum range. A single-number record is
   written; a destination configured with minimum/maximum simply stores the same value for all three,
   and a destination without that support discards them.

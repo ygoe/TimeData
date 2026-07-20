@@ -32,6 +32,12 @@ public class ValueCalculation : Calculation
 	private DateTime lastTickTime = DateTime.MinValue;
 
 	/// <summary>
+	/// Indicates whether the most recently produced result was Missing, so the rest of a missing run
+	/// is not written again (spec §4.2). Must be seeded from the result preceding any replay.
+	/// </summary>
+	private bool lastResultWasMissing;
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="ValueCalculation"/> class.
 	/// </summary>
 	/// <param name="sources">The source time series the results are calculated from. May be empty
@@ -146,6 +152,9 @@ public class ValueCalculation : Calculation
 				// then go live. Completed results are kept as-is (spec §3.8).
 				var lastTime = lastRecord.Time;   // read methods return UTC times
 				lastResultTime = lastTime;
+				// A missing run started before the restart continues across it, so its remaining
+				// moments stay unwritten instead of restarting the run at the first tick
+				lastResultWasMissing = lastRecord.IsMissing;
 				if (Triggers.TimerInterval != Duration.Zero)
 				{
 					// Recover the last timer trigger time E = G + delay from the stored stamp: on a
@@ -232,6 +241,14 @@ public class ValueCalculation : Calculation
 			if (from < alignedNow && !ClampToStartPoint(ref from, interval, delay, alignedNow))
 				return;
 
+			// A catch-up range holding no source record reconstructs the same snapshot at every tick,
+			// so a missing input makes every result in it identical and the range collapses to one.
+			if (from < alignedNow && TryCollapseMissingRange(from, alignedNow))
+			{
+				lastTickTime = alignedNow;
+				return;
+			}
+
 			SetReplayActive(true);
 			try
 			{
@@ -249,6 +266,41 @@ public class ValueCalculation : Calculation
 				SetReplayActive(false);
 			}
 		}
+	}
+
+	/// <summary>
+	/// Produces the single result standing for a whole catch-up range, when the range cannot vary
+	/// from tick to tick.
+	/// </summary>
+	/// <returns><see langword="true"/> if the range was collapsed and the caller must not walk it;
+	///   otherwise, <see langword="false"/>.</returns>
+	/// <remarks>
+	/// A range without any source record in it carries the same snapshot into every tick. That alone
+	/// does not make the results identical, because the instruction also sees the target time and may
+	/// depend on it. But with a missing input the instruction is never called (spec §3.10), so every
+	/// tick would write the same Missing record: the run is written once instead (spec §4.2). This
+	/// keeps a restart after a long quiet period independent of how far back the last result lies.
+	/// </remarks>
+	private bool TryCollapseMissingRange(DateTime fromUtc, DateTime toUtc)
+	{
+		foreach (var source in Sources)
+		{
+			var next = source.GetFirst(fromUtc, 1).FirstOrDefault(TimeValue.Empty);
+			if (!next.IsEmpty && next.Time <= toUtc)
+				return false;   // a record inside the range changes the snapshot partway through
+		}
+
+		BuildSnapshot(fromUtc, out bool anyAbsent, out bool anyMissingRated);
+		if (anyAbsent || !anyMissingRated)
+			return false;
+
+		// Stamped at the last tick of the range, so the record also marks how far the grid has
+		// advanced for the next restart
+		var stamp = StampTimeFor(toUtc);
+		ProduceResult(toUtc, stamp, isRecompute: true);
+		if (stamp > lastResultTime)
+			lastResultTime = stamp;
+		return true;
 	}
 
 	/// <summary>
@@ -378,6 +430,10 @@ public class ValueCalculation : Calculation
 		{
 			Destination.AddOrUpdate(TimeValue.EmptyFor(record.Time));
 		}
+		// Continue the missing run from the last result surviving before the cut point, so the replay
+		// writes a Missing record exactly where a run starts. The records from the cut point onward
+		// are already deleted, so this reads the one preceding them.
+		lastResultWasMissing = Destination.GetLatest(fromUtc, 1).LastOrDefault(TimeValue.Empty).IsMissing;
 		ReplayWindow(fromUtc, toUtc);
 	}
 
@@ -436,17 +492,23 @@ public class ValueCalculation : Calculation
 		if (anyAbsent)
 		{
 			// An input has no value yet at this moment: produce nothing (spec §3.8).
+			lastResultWasMissing = false;
 			if (isRecompute)
 				DeleteResultAt(stampTimeUtc);
 			return;
 		}
 		if (anyMissingRated)
 		{
-			// Any missing source value makes the whole result missing (spec §3.10).
-			Destination.AddOrUpdate(new TimeValue(stampTimeUtc, 0, TimeValueFlags.Missing));
+			// Any missing source value makes the whole result missing (spec §3.10). Only the first
+			// moment of a missing run is written (spec §4.2): the rest repeat it unchanged, and a run
+			// lasts until a source delivers again, which can be days of ticks.
+			if (!lastResultWasMissing)
+				Destination.AddOrUpdate(new TimeValue(stampTimeUtc, 0, TimeValueFlags.Missing));
+			lastResultWasMissing = true;
 			return;
 		}
 
+		lastResultWasMissing = false;
 		if (TryInvokeInstruction(evalTimeUtc, out double value))
 		{
 			var flags = DeriveResultFlags();
