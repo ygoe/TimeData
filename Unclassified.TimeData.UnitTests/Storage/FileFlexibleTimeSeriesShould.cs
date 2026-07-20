@@ -1322,6 +1322,53 @@ public class FileFlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void DeduplicateBufferedRecordsByTime()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+
+		var time1 = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var time2 = new DateTime(2024, 1, 2, 6, 0, 0, DateTimeKind.Utc);
+		var time3 = new DateTime(2024, 1, 3, 6, 0, 0, DateTimeKind.Utc);
+
+		series.BufferRecordAddedEvent = true;
+		series.AddOrUpdate(new TimeValue(time1, 10));
+		series.AddOrUpdate(new TimeValue(time2, 20));
+		series.AddOrUpdate(new TimeValue(time3, 30));
+		// Revisit the earlier times, in a different order than they first appeared
+		series.AddOrUpdate(new TimeValue(time2, 21));
+		series.AddOrUpdate(new TimeValue(time1, 11));
+		series.AddOrUpdate(new TimeValue(time1, 12));
+		series.BufferRecordAddedEvent = false;
+
+		// One event per distinct time, carrying the last value, ordered by first appearance
+		Assert.AreEqual(3, captured.Count);
+		TestHelper.AssertRecord(new TimeValue(time1, 12), captured[0]);
+		TestHelper.AssertRecord(new TimeValue(time2, 21), captured[1]);
+		TestHelper.AssertRecord(new TimeValue(time3, 30), captured[2]);
+
+		// A second batch starts from an empty buffer and does not resolve times of the first one
+		captured.Clear();
+		series.BufferRecordAddedEvent = true;
+		series.AddOrUpdate(new TimeValue(time3, 31));
+		series.AddOrUpdate(new TimeValue(time1, 13));
+		series.AddOrUpdate(new TimeValue(time3, 32));
+		series.BufferRecordAddedEvent = false;
+
+		Assert.AreEqual(2, captured.Count);
+		TestHelper.AssertRecord(new TimeValue(time3, 32), captured[0]);
+		TestHelper.AssertRecord(new TimeValue(time1, 13), captured[1]);
+	}
+
+	[TestMethod]
 	public void StillValidateDoNotPersistRecord()
 	{
 		using var tempDir = new TempDirectory();

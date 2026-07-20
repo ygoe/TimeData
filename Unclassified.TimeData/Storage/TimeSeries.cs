@@ -49,6 +49,16 @@ public abstract class TimeSeries : IDisposable
 
 	private readonly List<TimeValue> bufferedRecords = [];
 
+	/// <summary>
+	/// Maps a buffered record's time to its index in <see cref="bufferedRecords"/>.
+	/// </summary>
+	/// <remarks>
+	/// Keeps the replace-at-same-time lookup constant-time; a linear scan would make buffered
+	/// batches of thousands of records quadratic. Must be cleared together with
+	/// <see cref="bufferedRecords"/>.
+	/// </remarks>
+	private readonly Dictionary<DateTime, int> bufferedRecordIndexes = [];
+
 	protected virtual void RaiseRecordAdded(TimeValue record)
 	{
 		if (BufferRecordAddedEvent)
@@ -56,15 +66,15 @@ public abstract class TimeSeries : IDisposable
 			// Add the record to the buffer, but replace any buffered record at the same time as it
 			// would overwrite its effects anyway. This reduces sending duplicate events for the
 			// same record time, wasting the effects of the formerly added record.
-			for (int i = 0; i < bufferedRecords.Count; i++)
+			if (bufferedRecordIndexes.TryGetValue(record.Time, out int index))
 			{
-				if (bufferedRecords[i].Time == record.Time)
-				{
-					bufferedRecords[i] = record;
-					return;
-				}
+				bufferedRecords[index] = record;
 			}
-			bufferedRecords.Add(record);
+			else
+			{
+				bufferedRecordIndexes[record.Time] = bufferedRecords.Count;
+				bufferedRecords.Add(record);
+			}
 			return;
 		}
 
@@ -105,6 +115,7 @@ public abstract class TimeSeries : IDisposable
 						}
 					}
 					bufferedRecords.Clear();
+					bufferedRecordIndexes.Clear();
 				}
 			}
 		}
