@@ -226,6 +226,12 @@ public class ValueCalculation : Calculation
 			// and a zero-source/no-data calculation has nothing to reconstruct.
 			DateTime from = lastTickTime == DateTime.MinValue ? alignedNow : lastTickTime + interval;
 
+			// A catch-up range is limited to the window where a result is possible at all, the same
+			// rule the Initialize back-fill applies. A range whose sources hold no data would
+			// otherwise be walked one interval at a time on every start-up.
+			if (from < alignedNow && !ClampToStartPoint(ref from, interval, delay, alignedNow))
+				return;
+
 			SetReplayActive(true);
 			try
 			{
@@ -243,6 +249,37 @@ public class ValueCalculation : Calculation
 				SetReplayActive(false);
 			}
 		}
+	}
+
+	/// <summary>
+	/// Narrows a timer catch-up range to the part where every source already has a value.
+	/// </summary>
+	/// <returns><see langword="true"/> if the range can still produce a result; otherwise,
+	///   <see langword="false"/>.</returns>
+	/// <remarks>
+	/// The start point (spec §3.8) is the earliest moment at which all sources have a value, so no
+	/// tick before it can produce anything. When the whole range is unreachable, the tick grid is
+	/// advanced to <paramref name="alignedNow"/> so the skipped range is not examined again on the
+	/// next tick.
+	/// </remarks>
+	private bool ClampToStartPoint(
+		ref DateTime from, Duration interval, TimeSpan delay, DateTime alignedNow)
+	{
+		var startPoint = GetStartPoint();
+		if (startPoint == DateTime.MaxValue)
+		{
+			// A source has no data at all, so no tick in the range can produce a result
+			if (alignedNow > lastTickTime)
+				lastTickTime = alignedNow;
+			return false;
+		}
+
+		// The first tick whose evaluation time is at or after the start point, mirroring the grid
+		// that ComputeTimerTickTimes walks
+		var firstProducible = interval.Ceiling(startPoint - delay) + delay;
+		if (firstProducible > from)
+			from = firstProducible;
+		return true;
 	}
 
 	/// <inheritdoc/>
@@ -400,7 +437,7 @@ public class ValueCalculation : Calculation
 		{
 			// An input has no value yet at this moment: produce nothing (spec §3.8).
 			if (isRecompute)
-				Destination.AddOrUpdate(TimeValue.EmptyFor(stampTimeUtc));
+				DeleteResultAt(stampTimeUtc);
 			return;
 		}
 		if (anyMissingRated)
@@ -418,8 +455,21 @@ public class ValueCalculation : Calculation
 		else if (isRecompute)
 		{
 			// "Nothing"/failure on a recompute deletes any existing record at this time (spec §3.12, §4.2).
-			Destination.AddOrUpdate(TimeValue.EmptyFor(stampTimeUtc));
+			DeleteResultAt(stampTimeUtc);
 		}
+	}
+
+	/// <summary>
+	/// Deletes the destination record at the given time, if there is one.
+	/// </summary>
+	/// <remarks>
+	/// On a flexible destination a delete is an append, so a tombstone written where no record
+	/// exists grows the file without changing what any read returns.
+	/// </remarks>
+	private void DeleteResultAt(DateTime stampTimeUtc)
+	{
+		if (!Destination.Get(stampTimeUtc).IsEmpty)
+			Destination.AddOrUpdate(TimeValue.EmptyFor(stampTimeUtc));
 	}
 
 	#endregion Result production

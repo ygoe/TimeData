@@ -37,7 +37,7 @@ public class ValueCalculationTickShould
 		var record = destination.Get(f.At("9:00"));
 		Assert.AreEqual(9, record.Value);
 		Assert.AreEqual(f.At("9:00"), record.Time);
-		// The first tick produces only the current floored grid point, not history or the future.
+		// The first tick produces only the current floored grid point, not history or the future
 		Assert.IsTrue(destination.Get(f.At("8:00")).IsEmpty);
 		Assert.IsTrue(destination.Get(f.At("10:00")).IsEmpty);
 	}
@@ -78,7 +78,7 @@ public class ValueCalculationTickShould
 		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
 		calculation.Initialize();
 
-		// Source triggering is off, so these records only update the carried-forward value.
+		// Source triggering is off, so these records only update the carried-forward value
 		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10));
 		calculation.Tick(f.At("7:00"));    // 7:00 carries 10 forward
 		source.AddOrUpdate(new TimeValue(f.At("7:30"), 20));
@@ -87,5 +87,147 @@ public class ValueCalculationTickShould
 		Assert.AreEqual(10, destination.Get(f.At("7:00")).Value);
 		Assert.AreEqual(20, destination.Get(f.At("8:00")).Value);
 		Assert.AreEqual(20, destination.Get(f.At("9:00")).Value);
+	}
+
+	/// <summary>
+	/// A source without any data makes every tick in a catch-up range unproductive, so the range is
+	/// skipped instead of walked interval by interval.
+	/// </summary>
+	/// <remarks>
+	/// This is the start-up case where the sources' retention elapsed while the destination still
+	/// holds its last result: the gap between them grows with every day, and walking it re-reads
+	/// absent sources once per interval.
+	/// </remarks>
+	[TestMethod]
+	public void SkipCatchUpRangeWhenASourceHasNoData()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		int instructionCalls = 0;
+		CalculationInstruction instruction = (t, s) =>
+		{
+			instructionCalls++;
+			return s[source].Value;
+		};
+
+		// A leftover result from an earlier run; the source has since lost all its data
+		destination.AddOrUpdate(new TimeValue(f.At("0:00"), 42));
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+		f.Capture(destination);
+
+		calculation.Tick(f.At("20:00"));
+
+		// 20 hourly ticks lie between the leftover result and the tick time
+		Assert.AreEqual(0, instructionCalls);
+		Assert.AreEqual(0, f.Emitted.Count);
+	}
+
+	/// <summary>
+	/// The skipped catch-up range still advances the tick grid, so the next tick continues from the
+	/// current moment rather than replaying the same unproductive range again.
+	/// </summary>
+	[TestMethod]
+	public void ResumeAtCurrentMomentAfterSkippedCatchUpRange()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+
+		destination.AddOrUpdate(new TimeValue(f.At("0:00"), 42));
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+
+		calculation.Tick(f.At("20:00"));   // skipped: the source has no data
+		source.AddOrUpdate(new TimeValue(f.At("20:30"), 7));
+		calculation.Tick(f.At("21:00"));
+
+		Assert.AreEqual(7, destination.Get(f.At("21:00")).Value);
+		// The skipped range is not filled retroactively once the source has data again
+		Assert.IsTrue(destination.Get(f.At("10:00")).IsEmpty);
+		Assert.IsTrue(destination.Get(f.At("20:00")).IsEmpty);
+	}
+
+	/// <summary>
+	/// When the sources do have data but start later than the catch-up range, the range is clamped
+	/// to the start point (the latest of all sources' first-record times) instead of walking the
+	/// intervals before it, which could not produce a result anyway.
+	/// </summary>
+	[TestMethod]
+	public void StartCatchUpRangeAtTheSourceStartPoint()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		int instructionCalls = 0;
+		CalculationInstruction instruction = (t, s) =>
+		{
+			instructionCalls++;
+			return s[source].Value;
+		};
+
+		destination.AddOrUpdate(new TimeValue(f.At("0:00"), 42));
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+
+		source.AddOrUpdate(new TimeValue(f.At("17:30"), 5));
+		calculation.Tick(f.At("20:00"));
+
+		// Only 18:00, 19:00 and 20:00 are reachable; 1:00 to 17:00 are before the start point
+		Assert.AreEqual(3, instructionCalls);
+		Assert.AreEqual(5, destination.Get(f.At("18:00")).Value);
+		Assert.AreEqual(5, destination.Get(f.At("20:00")).Value);
+		Assert.IsTrue(destination.Get(f.At("17:00")).IsEmpty);
+	}
+
+	/// <summary>
+	/// A tick that produces nothing does not write a delete marker where no record exists.
+	/// </summary>
+	/// <remarks>
+	/// On a flexible destination a delete is an append, so an unproductive tick would otherwise
+	/// grow the file on every run while leaving every read result unchanged.
+	/// </remarks>
+	[TestMethod]
+	public void NotWriteDeleteMarkerWhereNoResultExists()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+		f.Capture(destination);
+
+		// The source has no value at this moment, so the tick produces nothing
+		calculation.Tick(f.At("9:00"));
+
+		Assert.AreEqual(0, f.Emitted.Count);
+	}
+
+	/// <summary>
+	/// A tick that produces nothing still deletes an existing result at that time, so a stale
+	/// record left by an earlier run does not survive.
+	/// </summary>
+	[TestMethod]
+	public void DeleteExistingResultWhenTickProducesNothing()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value > 0 ? s[source].Value : null;
+		using var calculation = new ValueCalculation([source], destination, instruction, TimerOnly);
+		calculation.Initialize();
+
+		source.AddOrUpdate(new TimeValue(f.At("8:30"), 5));
+		calculation.Tick(f.At("9:00"));
+		Assert.AreEqual(5, destination.Get(f.At("9:00")).Value);
+
+		// The instruction now returns "nothing" for the same grid point, which removes the record
+		source.AddOrUpdate(new TimeValue(f.At("8:45"), 0));
+		calculation.Recalculate(f.At("9:00"));
+
+		Assert.IsTrue(destination.Get(f.At("9:00")).IsEmpty);
 	}
 }

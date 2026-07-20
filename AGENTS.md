@@ -25,7 +25,7 @@ Unit tests use MSTest (`MSTest.TestFramework`). Test classes follow the `XxxShou
 
 ## Architecture
 
-The library has two main layers: **storage** (`Storage/`) and **aggregations** (`Aggregations/`). The core data carrier is the `TimeValue` struct (time + value + optional min/max + flags), packed so the time and `TimeValueFlags` share a single `ulong` (`TimeAndFlags`).
+The library has three main layers: **storage** (`Storage/`), **aggregations** (`Aggregations/`) and **calculations** (`Calculations/`). The core data carrier is the `TimeValue` struct (time + value + optional min/max + flags), packed so the time and `TimeValueFlags` share a single `ulong` (`TimeAndFlags`).
 
 ### Storage layer
 
@@ -79,11 +79,6 @@ The TODO list (`Zeitreihen-DB-TODO.txt`) draws an important conceptual line – 
 
 When a host application configures downsampling, each resolution level is still stored as its own `FixedTimeSeries` metric – the UI groups them visually, but the storage and aggregator wiring treat them as independent series joined by the selector.
 
-## Conventions
-
-- The `Calculations/` folder under the library is declared in the csproj but currently empty – reserved for future work.
-- Source code files and related files use Windows line endings (CR-LF). After editing files, call `powershell ./crlf.cmd` to normalise all files automatically.
-
 ## Testing conventions
 
 Unit tests live in `Unclassified.TimeData.UnitTests/` (MSTest, `XxxShould` class names). The aggregator tests need to verify state that accumulates across many source records, so they centre on `SeriesFixture` plus its `Step` helper rather than naive `Assert.*` chains.
@@ -117,17 +112,52 @@ There is no CI coverage gate – but before declaring a feature "tested" check t
 - Tabs for indentation in C# (match existing files).
 - File-scoped namespaces.
 - `Nullable` and `ImplicitUsings` are enabled solution-wide.
-- Public API XML doc comments are expected on `TimeSeries`-level classes and aggregators; internal helpers don't need them.
+- Use XML doc comments with a `<summary>` element for the most important part and an optional `<remarks>` for details or the why. `<param>` and `<returns>` may be omitted if obvious from the names; but must be complete per-tag-family if used. An `async Task` method without a true return value needs no `<returns>`. See comment policy.
 - Braces for single-line bodys of conditions are optional. If any branch in an `if` statement needs or has braces around the body, add them to all other branches as well. Always add braces around the body of other types (loops, locks etc.).
 - Use the explicit language type keyword instead of `var` for simple types (.editorconfig `csharp_style_var_for_built_in_types = false`).
 
+## General coding guidelines
+
+- When adding new methods/functions, sections or similar to a set where existing entries are sorted in alphabetical order, also insert new elements in alphabetical order. When renaming elements, move them to maintain the sort order.
+- Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments; find other ways to phrase it, e.g. using colon, semicolon or a new sentence and use a regular hyphen for maths or exceptional cases.
+- Try to limit line length to 100 chars, with tab indentation of 4 columns. Consider it even more when exceeding 120 chars.
+
 ## Comment policy
+
+- Wrap comments at 100 chars, with tab indentation of 4 columns, if the comment is multiple lines long. Single-line comments up to 120 chars are acceptable inside a body. Exceeding that makes side-by-side comparisons harder to read.
+- Preserve existing comments verbatim unless your own change makes them incorrect.
+- Don't compare with a previous version of the code, only mention what is there now.
+- When mentioning a code symbol (e.g. an enum flag like "Complete" in PascalCase) that happens to be an adjective or other existing word, preserve the symbol's casing for differentiation.
+- Magic values:
+	- A literal a reader cannot name gets its name, not a sentence: `0x58   // RgbColor`. If the value appears in several places, consider giving it (and related values) a named constant instead of a comment.
+	- A literal needs a reason only when a reader cannot tell from nearby code whether it is right: a margin or timing threshold, a value that must match something outside this file, or an exception carved out of a range.
+	- A size or count whose only job is to fit its content needs neither; if it is wrong, the result shows it.
+	- When the non-obvious part is the approach rather than the number, that is a rejected alternative, not a magic value.
+- When you find a comment that already disagrees with the code, treat it as a bug to report, not a wording problem to fix silently. Possibly the code is wrong.
+- When you find commented-out code that would need to be updated with your changes, report it.
+- Do not invent a rationale to fill a comment; if the reason is unknown, state only what is known.
+
+### Comments inside a body
 
 - Only comment code whose purpose isn't obvious from naming.
 - One short line per comment; no full sentences, no trailing periods.
+- A comment that carries a reason rather than a label may run longer and be written as sentences, with normal punctuation.
 - Never restate what the code does ("// increment counter").
 - Don't add comments to code that had none, unless the logic is non-obvious.
-- Preserve existing comments verbatim unless they become incorrect.
-- Don't compare with a previous version of the code, only mention what is there now.
-- When mentioning a code symbol (e.g. an enum flag like "Complete") that happens to be an adjective or other existing word, preserve the symbol's casing for differentiation.
-- Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments.
+- A comment explaining an absence has nothing to attach to, so it has to be phrased as a statement about what is there.
+
+### Function and class header comments
+
+- Open with one short line, phrased so that someone scanning search results can tell whether it is relevant to them:
+	- third person without a subject for anything that acts (`Writes the value to the file.`) or defines (`Defines the supported protocols.`)
+	- a plain noun phrase for anything that only holds a value (`The unique ID of the dashboard.`)
+- Use one of the two forms throughout a type; do not mix `Gets or sets the ...` and `The ...` for properties in the same class.
+- Add more only where a reader needs it in order not to break the code, and cannot get it from the code itself or its immediate surroundings (examples below). Having nothing to add is the normal case.
+	- an ordering constraint
+	- an invariant
+	- coupling to something in another file
+	- a protocol detail
+	- an approach that was tried and does not work
+	- why something a reader would expect to find is deliberately absent
+- Prefer explaining why over what. The test is whether a reader could recover the sentence at a glance from the body itself; if they could, cut it.
+- When adding or changing a public, protected or exported member, give it a comment that at least states what it does.
