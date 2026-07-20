@@ -1,6 +1,8 @@
 using Unclassified.TimeData.Storage;
 using Unclassified.TimeData.UnitTests.Helpers;
 
+#pragma warning disable IDE0305 // Collection initialization can be simplified
+
 namespace Unclassified.TimeData.UnitTests.Storage;
 
 [TestClass]
@@ -806,6 +808,89 @@ public class FileFlexibleTimeSeriesShould
 
 		Assert.AreEqual(4, readRecords.Length);
 		TestHelper.AssertRecords(records[2..], readRecords);
+	}
+
+	[TestMethod]
+	public void PurgeFilesRemovesCachedFileNames()
+	{
+		using var tempDir = new TempDirectory();
+		// This test must not run around a day wrap or it might fail
+		if (DateTime.Now.TimeOfDay > TimeSpan.FromHours(24) - TimeSpan.FromSeconds(5))
+			Thread.Sleep(TimeSpan.FromSeconds(6));
+
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P5D"),
+		};
+		TimeValue[] records = [
+			new TimeValue(DateTime.UtcNow.Date.AddDays(-7).AddHours(5), 11),
+			new TimeValue(DateTime.UtcNow.Date.AddDays(-6).AddHours(7), 22),
+			new TimeValue(DateTime.UtcNow.Date.AddDays(-5).AddHours(5), 33),
+		];
+
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		foreach (var record in records)
+		{
+			series.AddOrUpdate(record);
+		}
+
+		// Read beyond the oldest file so that the missing file fills the file name cache
+		_ = series.GetRange(DateTime.UtcNow.Date.AddDays(-9), DateTime.UtcNow).ToArray();
+
+		CollectionAssert.AreEqual(
+			new[]
+			{
+				DateTime.UtcNow.Date.AddDays(-7).ToString("yyyy-MM-dd") + ".db",
+				DateTime.UtcNow.Date.AddDays(-6).ToString("yyyy-MM-dd") + ".db",
+				DateTime.UtcNow.Date.AddDays(-5).ToString("yyyy-MM-dd") + ".db",
+			},
+			series.cachedFileNames?.ToArray());
+
+		series.PurgeFiles();
+
+		CollectionAssert.AreEqual(
+			new[]
+			{
+				DateTime.UtcNow.Date.AddDays(-5).ToString("yyyy-MM-dd") + ".db",
+			},
+			series.cachedFileNames?.ToArray());
+	}
+
+	[TestMethod]
+	public void FindFileCreatedAfterCachingFileNames()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT1H"),
+			Length = Duration.Parse("P1D"),
+		};
+		var record = new TimeValue(new DateTime(2024, 1, 1, 8, 30, 0, DateTimeKind.Utc), 42);
+		var startTime = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var endTime = new DateTime(2024, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		// Read from the still empty series to fill the file name cache
+		Assert.AreEqual(0, series.GetRange(startTime, endTime).Count());
+		Assert.AreEqual(0, series.cachedFileNames?.Count);
+
+		series.AddOrUpdate(record);
+
+		// Both read paths must see the new file, not the state at the time of caching
+		var readRecords = series.GetRange(startTime, endTime).ToArray();
+
+		Assert.AreEqual(1, readRecords.Length);
+		TestHelper.AssertRecords([record], readRecords);
+
+		readRecords = series.GetLatest(endTime, 1).ToArray();
+
+		Assert.AreEqual(1, readRecords.Length);
+		TestHelper.AssertRecords([record], readRecords);
 	}
 
 	[TestMethod]

@@ -22,6 +22,7 @@ public class FileFlexibleTimeSeries : TimeSeries
 
 	private readonly object locker = new();
 	internal readonly Dictionary<string, OpenFileInfo> openFiles = [];
+	internal SortedSet<string>? cachedFileNames;
 	private readonly Timer closeUnusedFilesTimer;
 	internal TimeSpan fileIdleTimeSpan = TimeSpan.FromSeconds(10);
 	private readonly TimeSpan fileIdleCheckTimeSpan = TimeSpan.FromSeconds(10);
@@ -138,8 +139,19 @@ public class FileFlexibleTimeSeries : TimeSeries
 		return info;
 	}
 
-	private OpenFileInfo CreateFile(string fileName, DateTime fileTime)
+	/// <summary>
+	/// Creates a new data file and returns the open file info.
+	/// </summary>
+	/// <param name="fileName">The full name of the file to create.</param>
+	/// <param name="fileTime">The start time of the file.</param>
+	/// <param name="isTemporary">
+	/// true if the file is a scratch file that is not part of the series (like the rewritten file
+	/// in <see cref="Optimize"/>), so it must not enter the cached file name list.
+	/// </param>
+	private OpenFileInfo CreateFile(string fileName, DateTime fileTime, bool isTemporary = false)
 	{
+		if (!isTemporary)
+			cachedFileNames?.Add(Path.GetFileName(fileName));
 		OpenFileInfo info = new()
 		{
 			File = TimeSeriesFile.CreateNew(fileName),
@@ -279,6 +291,52 @@ public class FileFlexibleTimeSeries : TimeSeries
 		return FileNamePrefix +
 			fileTime.ToString(GetFileNameTimeFormat(), CultureInfo.InvariantCulture) +
 			FileNameExtension;
+	}
+
+	/// <summary>
+	/// Returns the names of all existing data files of this series, sorted ascending.
+	/// </summary>
+	/// <remarks>
+	/// The directory listing is cached because reading it is expensive, especially on the target
+	/// hardware and in a directory that holds the files of many series. Read methods hit this
+	/// whenever a file is missing, so an uncached listing would be repeated for every single call.
+	/// The cache is kept up to date by <see cref="CreateFile"/>, <see cref="PurgeFiles"/> and
+	/// <see cref="Delete"/>, so this instance must be the only writer of these files.
+	/// Only call this within the <see cref="locker"/> lock.
+	/// </remarks>
+	private SortedSet<string> GetFileNames()
+	{
+		if (cachedFileNames == null)
+		{
+			cachedFileNames = new SortedSet<string>(StringComparer.Ordinal);
+			foreach (string fullFileName in System.IO.Directory.GetFiles(Directory, FileNamePrefix + "*" + FileNameExtension))
+			{
+				string fileName = Path.GetFileName(fullFileName);
+				if (TryParseFileNameTime(fileName, out _))
+					cachedFileNames.Add(fileName);
+			}
+		}
+		return cachedFileNames;
+	}
+
+	/// <summary>
+	/// Returns the name of the nearest existing data file after (<paramref name="forward"/>) or
+	/// before the specified file name, or null if there is none.
+	/// </summary>
+	/// <remarks>
+	/// Only call this within the <see cref="locker"/> lock.
+	/// </remarks>
+	private string? GetAdjacentFileName(string fileName, bool forward)
+	{
+		var fileNames = GetFileNames();
+		IEnumerable<string> orderedFileNames = forward ? fileNames : fileNames.Reverse();
+		foreach (string otherFileName in orderedFileNames)
+		{
+			int compare = string.CompareOrdinal(otherFileName, fileName);
+			if (forward ? compare > 0 : compare < 0)
+				return otherFileName;
+		}
+		return null;
 	}
 
 	private DateTime ParseFileNameTime(string fileName)
@@ -444,7 +502,6 @@ public class FileFlexibleTimeSeries : TimeSeries
 		AdaptTimeZone(ref endTime, useUniversalTime: true);
 
 		var fileTime = GetFileTime(startTime);
-		HashSet<string>? moreFileNames = null;
 		do
 		{
 			IEnumerable<TimeValue> records = [];
@@ -468,29 +525,12 @@ public class FileFlexibleTimeSeries : TimeSeries
 					else
 					{
 						// This file wasn't found. Are there any other files or can we stop here?
-						if (moreFileNames == null)
-						{
-							// First time file search. Find them all and remember the results for
-							// quick lookup whenever another file is missing.
-							foreach (string otherFullFileName in System.IO.Directory.GetFiles(Directory, FileNamePrefix + "*" + FileNameExtension))
-							{
-								string otherFileName = Path.GetFileName(otherFullFileName);
-								if (TryParseFileNameTime(otherFileName, out _) &&
-									otherFileName.CompareTo(fileName) > 0)
-								{
-									moreFileNames ??= [];
-									moreFileNames.Add(otherFileName);
-								}
-							}
-							if (moreFileNames == null)
-								yield break;
-						}
-						if (moreFileNames.Count == 0)
+						string? nextFileName = GetAdjacentFileName(fileName, forward: true);
+						if (nextFileName == null)
 							yield break;
 
 						// Directly skip to the next existing interval
-						string endFileName = moreFileNames.Min()!;
-						fileTime = ParseFileNameTime(endFileName);
+						fileTime = ParseFileNameTime(nextFileName);
 						fileTime = Config.Interval.Floor(fileTime);
 
 						fileName = GetFileName(fileTime);
@@ -508,7 +548,6 @@ public class FileFlexibleTimeSeries : TimeSeries
 				if (openFile != null)
 				{
 					openFile.LastAccessTime = stopwatch.Elapsed;
-					moreFileNames?.Remove(fileName);
 
 					isSorted = openFile.IsSorted;
 					if (isSorted)
@@ -576,7 +615,6 @@ public class FileFlexibleTimeSeries : TimeSeries
 		AdaptTimeZone(ref time, useUniversalTime: true);
 
 		var fileTime = GetFileTime(time);
-		HashSet<string>? moreFileNames = null;
 		while (true)
 		{
 			IEnumerable<TimeValue> records = [];
@@ -599,29 +637,12 @@ public class FileFlexibleTimeSeries : TimeSeries
 					else
 					{
 						// This file wasn't found. Are there any other files or can we stop here?
-						if (moreFileNames == null)
-						{
-							// First time file search. Find them all and remember the results for
-							// quick lookup whenever another file is missing.
-							foreach (string otherFullFileName in System.IO.Directory.GetFiles(Directory, FileNamePrefix + "*" + FileNameExtension))
-							{
-								string otherFileName = Path.GetFileName(otherFullFileName);
-								if (TryParseFileNameTime(otherFileName, out _) &&
-									otherFileName.CompareTo(fileName) * (forward ? 1 : -1) > 0)
-								{
-									moreFileNames ??= [];
-									moreFileNames.Add(otherFileName);
-								}
-							}
-							if (moreFileNames == null)
-								yield break;
-						}
-						if (moreFileNames.Count == 0)
+						string? nextFileName = GetAdjacentFileName(fileName, forward);
+						if (nextFileName == null)
 							yield break;
 
 						// Directly skip to the next existing interval
-						string endFileName = forward ? moreFileNames.Min()! : moreFileNames.Max()!;
-						fileTime = ParseFileNameTime(endFileName);
+						fileTime = ParseFileNameTime(nextFileName);
 						fileTime = Config.Interval.Floor(fileTime);
 
 						fileName = GetFileName(fileTime);
@@ -639,7 +660,6 @@ public class FileFlexibleTimeSeries : TimeSeries
 				if (openFile != null)
 				{
 					openFile.LastAccessTime = stopwatch.Elapsed;
-					moreFileNames?.Remove(fileName);
 
 					if (openFile.IsSorted)
 					{
@@ -821,6 +841,10 @@ public class FileFlexibleTimeSeries : TimeSeries
 			if (TryParseFileNameTime(Path.GetFileName(fileName), out _))
 				File.Delete(fileName);
 		}
+		lock (locker)
+		{
+			cachedFileNames?.Clear();
+		}
 	}
 
 	public void PurgeFiles()
@@ -838,7 +862,7 @@ public class FileFlexibleTimeSeries : TimeSeries
 			{
 				string fileName = Path.GetFileName(fullFileName);
 				if (TryParseFileNameTime(fileName, out _) &&
-					fileName.CompareTo(startFileName) < 0)
+					string.CompareOrdinal(fileName, startFileName) < 0)
 				{
 					if (openFiles.TryGetValue(fileName, out var openFile))
 					{
@@ -846,6 +870,7 @@ public class FileFlexibleTimeSeries : TimeSeries
 						openFiles.Remove(fileName);
 					}
 					File.Delete(fullFileName);
+					cachedFileNames?.Remove(fileName);
 				}
 			}
 		}
@@ -876,7 +901,7 @@ public class FileFlexibleTimeSeries : TimeSeries
 				}
 
 				// Create a new file (sorted, without empty records)
-				var newFile = CreateFile(fullFileName + ".sorted", openFile.StartTime);
+				var newFile = CreateFile(fullFileName + ".sorted", openFile.StartTime, isTemporary: true);
 				newFile.File!.Position = newFile.HeaderLength;
 
 				// This file is not sorted or has empty records
