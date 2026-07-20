@@ -25,6 +25,12 @@ namespace Unclassified.TimeData.Calculations;
 /// instruction, any change is made by disposing and recreating the calculation rather than by
 /// in-place patching; there are no setters.
 /// </para>
+/// <para>
+/// <b>Thread safety:</b> <see cref="Initialize"/>, <see cref="Tick"/>, <see cref="Recalculate"/> and
+/// <see cref="Dispose"/> are safe to call concurrently, as are the source event handlers and the
+/// coalescing timer callback; they all serialize on <see cref="locker"/>. Derived calculations must
+/// take <see cref="locker"/> for any new public entry point that touches calculation state.
+/// </para>
 /// </remarks>
 public abstract class Calculation : IDisposable
 {

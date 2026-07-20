@@ -49,6 +49,19 @@ The library has three main layers: **storage** (`Storage/`), **aggregations** (`
 
 `TimeValue` and the public API accept both UTC and local times: a `DateTime` with `Kind=Utc` is treated as UTC, anything else as local time in the series' configured `TimeZone`. `TimeSeries.AdaptTimeZone` is the central conversion helper – call it before storing/comparing times across the boundary. The `TimeValueFlags.Local` flag is in-memory only and must never be written to disk.
 
+### Thread safety
+
+The library is **thread-safe by contract**, because its host application may drive one series from several threads at once: e.g. data acquisition writes from per-interface I/O threads, while a timer thread drives `FinishInterval`/`Tick` on the aggregators and calculations that feed off those series. Keep it that way when adding code.
+
+- **`TimeSeries` and all implementations**: every member is safe to call concurrently. Reads, writes, `Flush` and `Optimize` may overlap. The per-instance `locker` covers the file handles, the page cache, the `openFiles` map and the idle-close timer callback.
+- **`Aggregator` / `Calculation`**: `Initialize`, `Recalculate`, `Tick`, `FinishInterval`, `Add` and the source event handlers all serialize on the type's own `locker`. A new public entry point that touches aggregator or calculation state must take it too.
+- **Construction, wiring, `ChangeLength`, `Delete` and `Dispose`** are caller-synchronized. The host must not create, rewire or dispose an object while another operation on it is in flight.
+
+Two rules make this work and are easy to break by accident:
+
+- **Event handlers run outside the series locks.** `RaiseRecordAdded` is deliberately called after the storage `lock` block is left, so a handler may write back into the same series without deadlocking. The `RecordAdded` buffer therefore has its own `bufferLock`, and the flush in the `BufferRecordAddedEvent` setter snapshots and clears the buffer under that lock but raises the events outside it. Never invoke an event while holding a lock, and never leave shared state outside one just because the surrounding method looks single-threaded.
+- **Locks are acquired in DAG order only**: aggregator/calculation `locker` → destination series lock → downstream handler's `locker`. Since aggregators always write *downstream*, no cycle can form. A back-edge (a series feeding, directly or transitively, into itself) is unsupported and nothing validates against one: the single-threaded event chain re-enters the same aggregator's `locker`, which `System.Threading.Lock` allows recursively on one thread, so it recurses without bound into a `StackOverflowException` (uncatchable, kills the process); if the same cycle is instead driven from two threads at once it can lock-order-deadlock. Hosts must not wire a cycle.
+
 ### Aggregation layer
 
 `Aggregator` (abstract) is the shared root: it wires a `source` `TimeSeries` to a `destination` `FixedTimeSeries`, manages source-event subscription and buffered-event coordination, and provides the `UpdateMinMax`/`UpdateFlags` helpers. **`IntervalAggregator`** derives from it with the fixed-interval state machine, and all the concrete tumbling aggregators derive from `IntervalAggregator`. The interval lifecycle is:

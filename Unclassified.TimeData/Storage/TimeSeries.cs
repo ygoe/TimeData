@@ -4,6 +4,25 @@
 /// A time series that stores records of type <see cref="TimeValue"/> in files and provides read and
 /// write access to them.
 /// </summary>
+/// <remarks>
+/// <para>
+/// <b>Thread safety:</b> all members are safe to call concurrently from any threads. Reads and
+/// writes may overlap freely; a read observes either the state before or after a concurrent write,
+/// never a torn record.
+/// </para>
+/// <para>
+/// <see cref="RecordAdded"/>, <see cref="BufferedRecordsStart"/> and
+/// <see cref="BufferedRecordsEnd"/> handlers run synchronously on the thread that caused the
+/// notification and <b>outside</b> the series' locks, so a handler may call back into this series
+/// without deadlocking. The flip side is that two handler invocations can run concurrently on
+/// different threads; a handler that keeps state must synchronize itself. Handlers must not assume
+/// they run in a particular order relative to handlers of other series.
+/// </para>
+/// <para>
+/// Construction, <see cref="ChangeLength"/>, <see cref="Delete"/> and <see cref="Dispose"/> are the
+/// exception: the caller must ensure no other operation on the same instance is in flight.
+/// </para>
+/// </remarks>
 public abstract class TimeSeries : IDisposable
 {
 	#region Constructors

@@ -11,6 +11,16 @@ namespace Unclassified.TimeData.Aggregations;
 /// <see cref="IntervalAggregator"/> for fixed, aligned, non-overlapping intervals, and
 /// <see cref="MovingAggregator"/> for trailing sliding-window statistics.
 /// </summary>
+/// <remarks>
+/// <b>Thread safety:</b> <see cref="Initialize"/>, <see cref="Recalculate"/> and the derived
+/// aggregators' live entry points (<see cref="IntervalAggregator.Add"/>,
+/// <see cref="IntervalAggregator.FinishInterval"/>, <see cref="MovingAggregator.Tick"/>) are safe to
+/// call concurrently; they all serialize on <see cref="locker"/>. This matters because a host
+/// typically drives the live path from its data-acquisition threads and the interval completion
+/// from a timer thread. Construction and <see cref="Dispose"/> must not overlap with anything else
+/// on the same instance. Derived aggregators must take <see cref="locker"/> for any new public
+/// entry point that touches aggregator state.
+/// </remarks>
 public abstract class Aggregator : IDisposable
 {
 	/// <summary>
