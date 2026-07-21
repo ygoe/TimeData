@@ -90,6 +90,9 @@ public abstract class MovingAggregator : Aggregator
 	{
 		lock (locker)
 		{
+			// Reject a cyclic wiring before this aggregator can propagate any record
+			ConnectSourceEdge();
+
 			// Only stats that react to the provisional slot need live source events; others are
 			// recomputed entirely on each Tick.
 			if (IncludeProvisionalSlot)

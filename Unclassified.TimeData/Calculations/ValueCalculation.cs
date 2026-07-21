@@ -139,6 +139,9 @@ public class ValueCalculation : Calculation
 	{
 		lock (locker)
 		{
+			// Reject a cyclic wiring before the back-fill below propagates the first record
+			ConnectSourceEdges();
+
 			advancedTo = GetLatestSourceRecordTime();
 
 			var lastRecord = Destination.GetLatest(DateTime.MaxValue, 1).FirstOrDefault(TimeValue.Empty);
@@ -388,6 +391,7 @@ public class ValueCalculation : Calculation
 				return;
 			FlushPendingGroup();
 			UnsubscribeFromSources();
+			DisconnectSourceEdges();
 			StopCoalescingTimer();
 			MarkDisposed();
 		}

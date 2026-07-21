@@ -154,6 +154,9 @@ public class ContinuousDurationCalculation : Calculation
 			if (!result.IsValid)
 				throw new ArgumentException(result.Message);
 
+			// Reject a cyclic wiring before this calculation can propagate any record
+			ConnectSourceEdges();
+
 			advancedTo = GetLatestSourceRecordTime();
 			if (InitializationTime is DateTime initTime)
 			{
@@ -299,6 +302,7 @@ public class ContinuousDurationCalculation : Calculation
 			}
 
 			UnsubscribeFromSources();
+			DisconnectSourceEdges();
 			StopCoalescingTimer();
 			MarkDisposed();
 		}

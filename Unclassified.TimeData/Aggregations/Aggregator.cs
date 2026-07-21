@@ -58,6 +58,12 @@ public abstract class Aggregator : IDisposable
 	private bool isSubscribedToSource;
 
 	/// <summary>
+	/// Indicates whether the source-to-destination dependency edge is currently registered, so
+	/// <see cref="Dispose"/> removes exactly what <see cref="ConnectSourceEdge"/> added.
+	/// </summary>
+	private bool sourceEdgeConnected;
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="Aggregator"/> class.
 	/// </summary>
 	/// <param name="source">The source time series the aggregated values are calculated from.</param>
@@ -81,7 +87,31 @@ public abstract class Aggregator : IDisposable
 	public void Dispose()
 	{
 		UnsubscribeFromSource();
+		DisconnectSourceEdge();
 		GC.SuppressFinalize(this);
+	}
+
+	/// <summary>
+	/// Registers the source-to-destination dependency edge, rejecting a wiring that would make the
+	/// destination feed back into the source. Derived classes call this at the start of
+	/// <see cref="Initialize"/>, before any back-fill propagates a record.
+	/// </summary>
+	/// <exception cref="CyclicSeriesDependencyException">The wiring would form a dependency cycle.</exception>
+	protected void ConnectSourceEdge()
+	{
+		if (sourceEdgeConnected)
+			return;
+		source.ConnectDownstream(destination);
+		sourceEdgeConnected = true;
+	}
+
+	private void DisconnectSourceEdge()
+	{
+		if (sourceEdgeConnected)
+		{
+			source.DisconnectDownstream(destination);
+			sourceEdgeConnected = false;
+		}
 	}
 
 	/// <summary>

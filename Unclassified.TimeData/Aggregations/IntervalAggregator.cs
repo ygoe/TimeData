@@ -42,6 +42,9 @@ public abstract class IntervalAggregator : Aggregator
 		// cannot run between SubscribeToSource and the Start that seeds the current interval
 		lock (locker)
 		{
+			// Reject a cyclic wiring before the back-fill below propagates the first record
+			ConnectSourceEdge();
+
 			bool destIsEmpty = !destination.GetLatest(DateTime.MaxValue, 1).Any();
 			if (destIsEmpty)
 			{

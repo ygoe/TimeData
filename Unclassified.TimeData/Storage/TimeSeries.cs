@@ -240,6 +240,101 @@ public abstract class TimeSeries : IDisposable
 
 	#endregion Events
 
+	#region Dependency graph
+
+	/// <summary>
+	/// Guards the downstream-edge graph across all series. Static because a reachability check
+	/// traverses several series at once. Taken only while wiring aggregators and calculations up or
+	/// down, never during record propagation, so it adds no cost to reads or writes.
+	/// </summary>
+	private static readonly Lock graphLock = new();
+
+	/// <summary>
+	/// The series this one feeds, i.e. the destinations of aggregators and calculations that read
+	/// this series, each with the number of processors forming that edge.
+	/// </summary>
+	private readonly Dictionary<TimeSeries, int> downstreamSeries = [];
+
+	/// <summary>
+	/// Registers a data-flow edge from this series to <paramref name="destination"/> for a
+	/// processor that reads this series and writes <paramref name="destination"/>, rejecting it if
+	/// it would close a dependency cycle.
+	/// </summary>
+	/// <exception cref="CyclicSeriesDependencyException">The edge would make this series depend,
+	///   directly or transitively, on itself.</exception>
+	/// <remarks>
+	/// Called when an aggregator or calculation goes live, before it propagates any record, so a
+	/// cyclic wiring is refused at the moment it is created instead of deadlocking or overflowing
+	/// the stack once data flows. Paired with <see cref="DisconnectDownstream"/> on teardown.
+	/// </remarks>
+	internal void ConnectDownstream(TimeSeries destination)
+	{
+		lock (graphLock)
+		{
+			// Adding this -> destination closes a cycle exactly when destination already reaches
+			// this series through existing edges
+			var pathToSelf = destination.FindDownstreamPath(this);
+			if (pathToSelf != null)
+			{
+				var cycle = new List<TimeSeries>(pathToSelf.Count + 1) { this };
+				cycle.AddRange(pathToSelf);
+				throw new CyclicSeriesDependencyException(cycle);
+			}
+			downstreamSeries.TryGetValue(destination, out int count);
+			downstreamSeries[destination] = count + 1;
+		}
+	}
+
+	/// <summary>
+	/// Removes one data-flow edge from this series to <paramref name="destination"/> that was
+	/// registered by <see cref="ConnectDownstream"/>.
+	/// </summary>
+	internal void DisconnectDownstream(TimeSeries destination)
+	{
+		lock (graphLock)
+		{
+			if (downstreamSeries.TryGetValue(destination, out int count))
+			{
+				if (count <= 1)
+					downstreamSeries.Remove(destination);
+				else
+					downstreamSeries[destination] = count - 1;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Returns a downstream path from this series to <paramref name="target"/>, or
+	/// <see langword="null"/> if none exists. The caller must hold <see cref="graphLock"/>.
+	/// </summary>
+	private List<TimeSeries>? FindDownstreamPath(TimeSeries target)
+	{
+		// path is actually a stack, but Stack<T>.ToArray() returns everything backwards,
+		// so List<T> is easier to use here
+		var path = new List<TimeSeries>();
+		var visited = new HashSet<TimeSeries>();
+		return Visit(this) ? path : null;
+
+		bool Visit(TimeSeries node)
+		{
+			path.Add(node);
+			if (node == target)
+				return true;
+			if (visited.Add(node))
+			{
+				foreach (var next in node.downstreamSeries.Keys)
+				{
+					if (Visit(next))
+						return true;
+				}
+			}
+			path.RemoveAt(path.Count - 1);
+			return false;
+		}
+	}
+
+	#endregion Dependency graph
+
 	#region Data access
 
 	/// <summary>

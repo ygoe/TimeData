@@ -59,6 +59,7 @@ public abstract class Calculation : IDisposable
 
 	private bool isSubscribed;
 	private bool isReplayActive;
+	private bool sourceEdgesConnected;
 
 	private Timer? coalescingTimer;
 	private bool pendingGroupActive;
@@ -186,6 +187,55 @@ public abstract class Calculation : IDisposable
 	public abstract void Dispose();
 
 	#region Source subscription
+
+	/// <summary>
+	/// Registers a dependency edge from every source to the destination, rejecting a wiring that
+	/// would make the destination feed back into any source. Derived classes call this at the start
+	/// of <see cref="Initialize"/>, before any record is propagated.
+	/// </summary>
+	/// <remarks>
+	/// All-or-nothing: if any source would close a cycle, the edges already added for this
+	/// calculation are rolled back before the exception propagates, so a rejected calculation
+	/// leaves the graph unchanged and consistent.
+	/// </remarks>
+	/// <exception cref="CyclicSeriesDependencyException">The wiring would form a dependency cycle.</exception>
+	protected void ConnectSourceEdges()
+	{
+		if (sourceEdgesConnected)
+			return;
+		int added = 0;
+		try
+		{
+			foreach (var source in Sources)
+			{
+				source.ConnectDownstream(Destination);
+				added++;
+			}
+		}
+		catch
+		{
+			for (int i = 0; i < added; i++)
+			{
+				Sources[i].DisconnectDownstream(Destination);
+			}
+			throw;
+		}
+		sourceEdgesConnected = true;
+	}
+
+	/// <summary>
+	/// Removes the dependency edges registered by <see cref="ConnectSourceEdges"/>.
+	/// </summary>
+	protected void DisconnectSourceEdges()
+	{
+		if (!sourceEdgesConnected)
+			return;
+		foreach (var source in Sources)
+		{
+			source.DisconnectDownstream(Destination);
+		}
+		sourceEdgesConnected = false;
+	}
 
 	/// <summary>
 	/// Subscribes to every source's record and buffering events. Must only be called outside of any

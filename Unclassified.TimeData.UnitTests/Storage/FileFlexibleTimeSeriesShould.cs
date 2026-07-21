@@ -1322,6 +1322,22 @@ public class FileFlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void StillValidateDoNotPersistRecord()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		Assert.ThrowsException<InvalidOperationException>(() => series.AddOrUpdate(
+			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), double.NaN),
+			ProcessingFlags.DoNotPersist));
+	}
+
+	[TestMethod]
 	public void DeduplicateBufferedRecordsByTime()
 	{
 		using var tempDir = new TempDirectory();
@@ -1528,7 +1544,7 @@ public class FileFlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void StillValidateDoNotPersistRecord()
+	public void RejectDirectSelfDependencyEdge()
 	{
 		using var tempDir = new TempDirectory();
 		var config = new TimeSeriesConfig()
@@ -1536,10 +1552,99 @@ public class FileFlexibleTimeSeriesShould
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P31D")
 		};
-		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+		using var a = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
 
-		Assert.ThrowsException<InvalidOperationException>(() => series.AddOrUpdate(
-			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), double.NaN),
-			ProcessingFlags.DoNotPersist));
+		var ex = Assert.ThrowsException<CyclicSeriesDependencyException>(() => a.ConnectDownstream(a));
+		CollectionAssert.AreEqual(new[] { a, a }, ex.Cycle.ToArray());
+	}
+
+	[TestMethod]
+	public void RejectDependencyEdgeThatClosesALongerCycle()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var a = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
+		using var b = new FileFlexibleTimeSeries(tempDir.FullName, "B", config);
+		using var c = new FileFlexibleTimeSeries(tempDir.FullName, "C", config);
+
+		a.ConnectDownstream(b);
+		b.ConnectDownstream(c);
+
+		// C -> A closes A -> B -> C -> A
+		var ex = Assert.ThrowsException<CyclicSeriesDependencyException>(() => c.ConnectDownstream(a));
+		CollectionAssert.AreEqual(new[] { c, a, b, c }, ex.Cycle.ToArray());
+	}
+
+	[TestMethod]
+	public void AllowDiamondDependencyWithoutCycle()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var a = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
+		using var b = new FileFlexibleTimeSeries(tempDir.FullName, "B", config);
+		using var c = new FileFlexibleTimeSeries(tempDir.FullName, "C", config);
+		using var d = new FileFlexibleTimeSeries(tempDir.FullName, "D", config);
+
+		// A -> B, A -> C, B -> D, C -> D: two paths to D but no cycle
+		a.ConnectDownstream(b);
+		a.ConnectDownstream(c);
+		b.ConnectDownstream(d);
+		c.ConnectDownstream(d);
+
+		// Closing D -> A would be a cycle, though
+		Assert.ThrowsException<CyclicSeriesDependencyException>(() => d.ConnectDownstream(a));
+	}
+
+	[TestMethod]
+	public void AllowDependencyEdgeAfterTheConflictingOneIsRemoved()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var a = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
+		using var b = new FileFlexibleTimeSeries(tempDir.FullName, "B", config);
+
+		a.ConnectDownstream(b);
+		Assert.ThrowsException<CyclicSeriesDependencyException>(() => b.ConnectDownstream(a));
+
+		a.DisconnectDownstream(b);
+		// The conflicting edge is gone, so the reverse edge is now acyclic
+		b.ConnectDownstream(a);
+	}
+
+	[TestMethod]
+	public void KeepDependencyEdgeUntilAllRegistrationsAreRemoved()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var a = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
+		using var b = new FileFlexibleTimeSeries(tempDir.FullName, "B", config);
+
+		// Two processors form the same A -> B edge
+		a.ConnectDownstream(b);
+		a.ConnectDownstream(b);
+
+		a.DisconnectDownstream(b);
+		// One registration remains, so the edge still stands and B -> A is still a cycle
+		Assert.ThrowsException<CyclicSeriesDependencyException>(() => b.ConnectDownstream(a));
+
+		a.DisconnectDownstream(b);
+		// Now the edge is gone
+		b.ConnectDownstream(a);
 	}
 }
