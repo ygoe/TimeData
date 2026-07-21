@@ -13,10 +13,12 @@
 /// <para>
 /// <see cref="RecordAdded"/>, <see cref="BufferedRecordsStart"/> and
 /// <see cref="BufferedRecordsEnd"/> handlers run synchronously on the thread that caused the
-/// notification and <b>outside</b> the series' locks, so a handler may call back into this series
-/// without deadlocking. The flip side is that two handler invocations can run concurrently on
-/// different threads; a handler that keeps state must synchronize itself. Handlers must not assume
-/// they run in a particular order relative to handlers of other series.
+/// notification and <b>outside</b> the series' locks, so a handler may write on into downstream
+/// series without deadlocking. Writing back into a series that is still propagating a record on the
+/// same call chain is a cycle and throws <see cref="CyclicSeriesDependencyException"/> rather than
+/// recursing without bound. The flip side of unlocked handlers is that two handler invocations can
+/// run concurrently on different threads; a handler that keeps state must synchronize itself.
+/// Handlers must not assume they run in a particular order relative to handlers of other series.
 /// </para>
 /// <para>
 /// Construction, <see cref="ChangeLength"/>, <see cref="Delete"/> and <see cref="Dispose"/> are the
@@ -90,6 +92,18 @@ public abstract class TimeSeries : IDisposable
 	/// </remarks>
 	private readonly Dictionary<DateTime, int> bufferedRecordIndexes = [];
 
+	/// <summary>
+	/// The series currently propagating a record on this thread, innermost last. Used to detect a
+	/// series feeding back into itself through its <see cref="RecordAdded"/> subscribers.
+	/// </summary>
+	/// <remarks>
+	/// Per-thread because a propagation runs synchronously on one thread; a cycle is a property of
+	/// that single call chain. A back-edge would otherwise re-enter an aggregator's lock recursively
+	/// and recurse without bound into a <see cref="StackOverflowException"/>.
+	/// </remarks>
+	[ThreadStatic]
+	private static List<TimeSeries>? recordPropagationChain;
+
 	protected virtual void RaiseRecordAdded(TimeValue record)
 	{
 		lock (bufferLock)
@@ -112,7 +126,56 @@ public abstract class TimeSeries : IDisposable
 			}
 		}
 
-		RecordAdded?.Invoke(this, record);
+		using (new RecordPropagationScope(this))
+		{
+			RecordAdded?.Invoke(this, record);
+		}
+	}
+
+	/// <summary>
+	/// Pushes the series onto the current thread's propagation chain, throwing if it is already
+	/// there. Paired with <see cref="ExitRecordPropagation"/> via <see cref="RecordPropagationScope"/>.
+	/// </summary>
+	/// <exception cref="CyclicSeriesDependencyException">The series is already propagating a record
+	///   on this call chain, i.e. it feeds back into itself.</exception>
+	private void EnterRecordPropagation()
+	{
+		var chain = recordPropagationChain ??= new List<TimeSeries>(8);
+		int existing = chain.IndexOf(this);
+		if (existing >= 0)
+		{
+			var cycle = new List<TimeSeries>(chain.Count - existing + 1);
+			for (int i = existing; i < chain.Count; i++)
+				cycle.Add(chain[i]);
+			cycle.Add(this);
+			throw new CyclicSeriesDependencyException(cycle);
+		}
+		chain.Add(this);
+	}
+
+	private void ExitRecordPropagation()
+	{
+		// Only a successful EnterRecordPropagation adds to the chain, so the thrown path never
+		// reaches here (the scope was not constructed).
+		var chain = recordPropagationChain!;
+		chain.RemoveAt(chain.Count - 1);
+	}
+
+	/// <summary>
+	/// Scopes a synchronous record propagation of a series so a re-entrant propagation of the same
+	/// series is detected as a cycle.
+	/// </summary>
+	private readonly ref struct RecordPropagationScope
+	{
+		private readonly TimeSeries series;
+
+		public RecordPropagationScope(TimeSeries series)
+		{
+			this.series = series;
+			series.EnterRecordPropagation();
+		}
+
+		public void Dispose() => series.ExitRecordPropagation();
 	}
 
 	private bool bufferRecordAddedEvent;
@@ -151,10 +214,14 @@ public abstract class TimeSeries : IDisposable
 
 			if (flushedCount == 1)
 			{
-				RecordAdded?.Invoke(this, singleRecord);
+				using (new RecordPropagationScope(this))
+				{
+					RecordAdded?.Invoke(this, singleRecord);
+				}
 			}
 			else if (flushedCount > 1)
 			{
+				using var scope = new RecordPropagationScope(this);
 				try
 				{
 					BufferedRecordsStart?.Invoke(this, EventArgs.Empty);

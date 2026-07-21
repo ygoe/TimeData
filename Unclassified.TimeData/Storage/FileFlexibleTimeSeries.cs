@@ -144,10 +144,9 @@ public class FileFlexibleTimeSeries : TimeSeries
 	/// </summary>
 	/// <param name="fileName">The full name of the file to create.</param>
 	/// <param name="fileTime">The start time of the file.</param>
-	/// <param name="isTemporary">
-	/// true if the file is a scratch file that is not part of the series (like the rewritten file
-	/// in <see cref="Optimize"/>), so it must not enter the cached file name list.
-	/// </param>
+	/// <param name="isTemporary"><see langword="true"/> if the file is a scratch file that is not
+	///   part of the series (like the rewritten file in <see cref="Optimize"/>), so it must not
+	///   enter the cached file name list.</param>
 	private OpenFileInfo CreateFile(string fileName, DateTime fileTime, bool isTemporary = false)
 	{
 		if (!isTemporary)

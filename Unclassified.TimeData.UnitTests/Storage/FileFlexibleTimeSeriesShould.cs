@@ -1369,7 +1369,7 @@ public class FileFlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void FlushBufferWhenHandlerBuffersReentrantly()
+	public void DetectDirectSelfCycleInRecordPropagation()
 	{
 		using var tempDir = new TempDirectory();
 		var config = new TimeSeriesConfig()
@@ -1377,37 +1377,112 @@ public class FileFlexibleTimeSeriesShould
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P31D")
 		};
-		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "self", config);
 
-		var time1 = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
-		var time2 = new DateTime(2024, 1, 2, 6, 0, 0, DateTimeKind.Utc);
-		var nestedTime = new DateTime(2024, 1, 3, 6, 0, 0, DateTimeKind.Utc);
-
-		var captured = new List<TimeValue>();
-		bool nested = false;
 		series.RecordAdded += (sender, record) =>
 		{
-			captured.Add(record);
-			// Re-enter the buffer from within the flush, once
-			if (!nested)
-			{
-				nested = true;
-				series.BufferRecordAddedEvent = true;
-				series.AddOrUpdate(new TimeValue(nestedTime, 30), ProcessingFlags.DoNotPersist);
-				series.BufferRecordAddedEvent = false;
-			}
+			// A handler that writes back into the same series it is subscribed to is a cycle.
+			// The value cap is a safety net so a broken guard fails as a bounded recursion here
+			// rather than a test-process-killing stack overflow.
+			if (record.Value < 100)
+				series.AddOrUpdate(new TimeValue(record.Time, record.Value + 1), ProcessingFlags.DoNotPersist);
 		};
 
-		series.BufferRecordAddedEvent = true;
-		series.AddOrUpdate(new TimeValue(time1, 10));
-		series.AddOrUpdate(new TimeValue(time2, 20));
-		series.BufferRecordAddedEvent = false;
+		var t = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var ex = Assert.ThrowsException<CyclicSeriesDependencyException>(
+			() => series.AddOrUpdate(new TimeValue(t, 1)));
 
-		// The outer flush raises its snapshot completely; the nested flush is delivered inline
-		Assert.AreEqual(3, captured.Count);
-		TestHelper.AssertRecord(new TimeValue(time1, 10), captured[0]);
-		TestHelper.AssertRecord(new TimeValue(nestedTime, 30), captured[1]);
-		TestHelper.AssertRecord(new TimeValue(time2, 20), captured[2]);
+		// The reported cycle is the same series re-entered
+		Assert.AreEqual(2, ex.Cycle.Count);
+		Assert.AreSame(series, ex.Cycle[0]);
+		Assert.AreSame(series, ex.Cycle[^1]);
+	}
+
+	[TestMethod]
+	public void DetectIndirectCycleAcrossSeriesAndReportThePath()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var seriesA = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
+		using var seriesB = new FileFlexibleTimeSeries(tempDir.FullName, "B", config);
+
+		// A -> B -> A
+		seriesA.RecordAdded += (sender, record) =>
+			seriesB.AddOrUpdate(new TimeValue(record.Time, record.Value), ProcessingFlags.DoNotPersist);
+		seriesB.RecordAdded += (sender, record) =>
+			seriesA.AddOrUpdate(new TimeValue(record.Time, record.Value), ProcessingFlags.DoNotPersist);
+
+		var t = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var ex = Assert.ThrowsException<CyclicSeriesDependencyException>(
+			() => seriesA.AddOrUpdate(new TimeValue(t, 1)));
+
+		CollectionAssert.AreEqual(new[] { seriesA, seriesB, seriesA }, ex.Cycle.ToArray());
+	}
+
+	[TestMethod]
+	public void DetectCycleThatPropagatesThroughBufferedFlushes()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var seriesA = new FileFlexibleTimeSeries(tempDir.FullName, "A", config);
+		using var seriesB = new FileFlexibleTimeSeries(tempDir.FullName, "B", config);
+
+		// A -> B -> A, but each hop defers propagation to a buffered flush (the path aggregators
+		// take) instead of an immediate raise. Detection must still fire, because the flush is what
+		// re-enters the chain.
+		seriesA.RecordAdded += (sender, record) =>
+		{
+			seriesB.BufferRecordAddedEvent = true;
+			seriesB.AddOrUpdate(new TimeValue(record.Time, record.Value), ProcessingFlags.DoNotPersist);
+			seriesB.BufferRecordAddedEvent = false;
+		};
+		seriesB.RecordAdded += (sender, record) =>
+		{
+			seriesA.BufferRecordAddedEvent = true;
+			seriesA.AddOrUpdate(new TimeValue(record.Time, record.Value), ProcessingFlags.DoNotPersist);
+			seriesA.BufferRecordAddedEvent = false;
+		};
+
+		var t = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var ex = Assert.ThrowsException<CyclicSeriesDependencyException>(
+			() => seriesA.AddOrUpdate(new TimeValue(t, 1)));
+
+		CollectionAssert.AreEqual(new[] { seriesA, seriesB, seriesA }, ex.Cycle.ToArray());
+	}
+
+	[TestMethod]
+	public void AllowSameSeriesWrittenTwiceSequentiallyInOnePropagation()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using var source = new FileFlexibleTimeSeries(tempDir.FullName, "S", config);
+		using var downstream = new FileFlexibleTimeSeries(tempDir.FullName, "D", config);
+
+		// A diamond: one source event fans out to two handlers that both write the same downstream
+		// series. The two writes are sequential, not nested, so this must not read as a cycle.
+		int downstreamWrites = 0;
+		downstream.RecordAdded += (sender, record) => downstreamWrites++;
+		source.RecordAdded += (sender, record) =>
+			downstream.AddOrUpdate(new TimeValue(record.Time, 1), ProcessingFlags.DoNotPersist);
+		source.RecordAdded += (sender, record) =>
+			downstream.AddOrUpdate(new TimeValue(record.Time, 2), ProcessingFlags.DoNotPersist);
+
+		var t = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		source.AddOrUpdate(new TimeValue(t, 10));
+
+		Assert.AreEqual(2, downstreamWrites);
 	}
 
 	[TestMethod]
