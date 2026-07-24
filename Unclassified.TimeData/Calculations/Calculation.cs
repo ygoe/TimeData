@@ -144,6 +144,12 @@ public abstract class Calculation : IDisposable
 	public CalculationTriggerConfig Triggers { get; }
 
 	/// <summary>
+	/// Gets a host-supplied description used to identify this calculation in log messages. When
+	/// unset, the log messages omit it.
+	/// </summary>
+	public string? Description { get; init; }
+
+	/// <summary>
 	/// Gets the optional logger used to report instruction failures. If unset, failures will be
 	/// silent.
 	/// </summary>
@@ -410,8 +416,7 @@ public abstract class Calculation : IDisposable
 		}
 		catch (Exception ex)
 		{
-			// TODO: Provide details to let the user identify the calculation instance
-			Logger?.LogWarning(ex, "Calculation instruction threw an exception at {TargetTime:o}.", targetTimeUtc);
+			Logger?.LogWarning(ex, "Calculation \"{Description}\" instruction threw an exception at {TargetTime}.", Description, targetTimeUtc);
 			return false;
 		}
 
@@ -419,8 +424,7 @@ public abstract class Calculation : IDisposable
 			return false;
 		if (double.IsNaN(result.Value) || double.IsInfinity(result.Value))
 		{
-			// TODO: Provide details to let the user identify the calculation instance
-			Logger?.LogWarning("Calculation instruction returned an invalid value ({Value}) at {TargetTime:o}.", result.Value, targetTimeUtc);
+			Logger?.LogWarning("Calculation \"{Description}\" instruction returned an invalid value ({Value}) at {TargetTime}.", Description, result.Value, targetTimeUtc);
 			return false;
 		}
 
