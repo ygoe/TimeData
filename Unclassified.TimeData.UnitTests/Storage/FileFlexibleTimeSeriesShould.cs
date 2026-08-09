@@ -811,6 +811,82 @@ public class FileFlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void PurgeFilesKeepsFileWithLatestRecord()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P5D"),
+		};
+		// All records are older than the length, so nothing would remain without keeping the latest
+		TimeValue[] records = [
+			new TimeValue(DateTime.UtcNow.Date.AddDays(-20).AddHours(5), 11),
+			new TimeValue(DateTime.UtcNow.Date.AddDays(-10).AddHours(7), 22),
+		];
+
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		foreach (var record in records)
+		{
+			series.AddOrUpdate(record);
+		}
+
+		series.PurgeFiles();
+
+		CollectionAssert.AreEqual(
+			new[]
+			{
+				DateTime.UtcNow.Date.AddDays(-10).ToString("yyyy-MM-dd") + ".db",
+			},
+			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)!).ToArray());
+
+		var readRecords = series.GetLatest(DateTime.UtcNow, 1).ToArray();
+
+		TestHelper.AssertRecords(records[1..], readRecords);
+	}
+
+	[TestMethod]
+	public void PurgeFilesDeletesFileWithOnlyDeletedRecords()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P5D"),
+		};
+		var latestTime = DateTime.UtcNow.Date.AddDays(-10).AddHours(7);
+		TimeValue[] records = [
+			new TimeValue(DateTime.UtcNow.Date.AddDays(-20).AddHours(5), 11),
+			new TimeValue(latestTime, 22),
+		];
+
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		foreach (var record in records)
+		{
+			series.AddOrUpdate(record);
+		}
+		// The newest file now only contains a tombstone, so the older file holds the latest record
+		series.AddOrUpdate(TimeValue.EmptyFor(latestTime));
+
+		series.PurgeFiles();
+
+		CollectionAssert.AreEqual(
+			new[]
+			{
+				DateTime.UtcNow.Date.AddDays(-20).ToString("yyyy-MM-dd") + ".db",
+			},
+			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)!).ToArray());
+
+		var readRecords = series.GetLatest(DateTime.UtcNow, 1).ToArray();
+
+		TestHelper.AssertRecords(records[..1], readRecords);
+	}
+
+	[TestMethod]
 	public void PurgeFilesRemovesCachedFileNames()
 	{
 		using var tempDir = new TempDirectory();

@@ -846,6 +846,32 @@ public class FileFlexibleTimeSeries : TimeSeries
 		}
 	}
 
+	/// <summary>
+	/// Returns the name of the file that contains the latest record, or null if the series contains
+	/// no record.
+	/// </summary>
+	/// <remarks>
+	/// Only call this within the <see cref="locker"/> lock.
+	/// </remarks>
+	private string? GetLatestRecordFileName()
+	{
+		// Records after now are in files that are never purged anyway, so now is a sufficient bound
+		foreach (var record in GetLatest(DateTime.UtcNow, 1))
+		{
+			return GetFileName(GetFileTime(record.Time));
+		}
+		return null;
+	}
+
+	/// <summary>
+	/// Deletes all data files that only cover times before <see cref="TimeSeriesConfig.Length"/>
+	/// ago.
+	/// </summary>
+	/// <remarks>
+	/// The file that contains the latest record is always kept, however old it is. A series that is
+	/// written rarely (like a setting that stays unchanged for months) would otherwise lose its
+	/// current value and become empty.
+	/// </remarks>
 	public void PurgeFiles()
 	{
 		ThrowIfDisposed();
@@ -857,11 +883,14 @@ public class FileFlexibleTimeSeries : TimeSeries
 		{
 			ThrowIfDisposed();
 
+			string? latestRecordFileName = GetLatestRecordFileName();
+
 			foreach (string fullFileName in System.IO.Directory.GetFiles(Directory, FileNamePrefix + "*" + FileNameExtension))
 			{
 				string fileName = Path.GetFileName(fullFileName);
 				if (TryParseFileNameTime(fileName, out _) &&
-					string.CompareOrdinal(fileName, startFileName) < 0)
+					string.CompareOrdinal(fileName, startFileName) < 0 &&
+					fileName != latestRecordFileName)
 				{
 					if (openFiles.TryGetValue(fileName, out var openFile))
 					{
