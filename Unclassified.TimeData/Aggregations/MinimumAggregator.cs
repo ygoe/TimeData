@@ -126,6 +126,16 @@ public class MinimumAggregator : IntervalAggregator
 				var intervalEnd = intervalStart + destination.Config.Interval;
 				var records = source.GetRange(intervalStart, intervalEnd.AddTicks(-1)).ToList();
 				bool nextRecordExists = source.GetFirst(intervalEnd, 1).Any();
+				if (records.Count == 0 && !nextRecordExists)
+				{
+					// The source has no record in or after this interval, so the following
+					// interval with own values that LastSourceRecordTime promised does not
+					// exist: the reads above see the final storage state, while that time only
+					// reflects the record events processed so far and stays ahead when later
+					// records were deleted in a batch whose deletion events are still queued.
+					// Walking on would never find such an interval.
+					break;
+				}
 				var intervalStartUtc = intervalStart;
 				source.AdaptTimeZone(ref intervalStartUtc, useUniversalTime: true);
 				var intervalEndUtc = intervalEnd;

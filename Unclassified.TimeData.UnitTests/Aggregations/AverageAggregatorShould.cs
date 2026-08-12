@@ -624,6 +624,53 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
+	/// A buffered source batch that rewrites an early record and deletes the later ones delivers the
+	/// rewritten record first, while the source storage already lacks everything after it. The
+	/// forward fill of the following intervals must stop at the end of the source data instead of
+	/// trusting LastSourceRecordTime, which still names the deleted last record and so promises an
+	/// interval with own values that will never be reached.
+	/// </summary>
+	/// <remarks>
+	/// A regression of this walks intervals forever, so the timeout turns the hang into a failure
+	/// instead of stalling the whole test run.
+	/// </remarks>
+	[TestMethod]
+	[Timeout(30000)]
+	public void StopForwardFillWhenSourceEndsBeforeLastSourceRecordTime()
+	{
+		// Arrange
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		f.AddSourceRecord("5:15", 3);
+		f.AddSourceRecord("10:15", 5);
+		// Just some pre-act assertions to verify the test setup
+		Assert.AreEqual(f.At("10:00"), aggregator.IntervalStart);
+		Assert.AreEqual(f.At("10:15"), aggregator.LastSourceRecordTime);
+		f.AssertDestAtWithMinMax("6:00", 3, 3, 3);
+
+		// Act
+		// One batch that updates 5:15 and deletes the last record. Both writes reach the storage
+		// right away, but the events are replayed in that order afterwards, so the aggregator
+		// processes the 5:15 update while the source already ends there and its own
+		// LastSourceRecordTime still points at the deleted 10:15.
+		f.Source.BufferRecordAddedEvent = true;
+		f.AddSourceRecord("5:15", 4);
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("10:15")));
+		f.Source.BufferRecordAddedEvent = false;
+
+		// Assert
+		// 5:15 is the last source record now, so its interval is finalized with the updated value
+		f.AssertDestAtWithMinMax("5:00", 4, 4, 4);
+		// Nothing is filled beyond it, and the records the deleted 10:15 had produced are gone
+		f.AssertDestEmptyAt("6:00");
+		f.AssertDestEmptyAt("9:00");
+		f.AssertDestEmptyAt("10:00");
+		Assert.AreEqual(f.At("5:15"), aggregator.LastSourceRecordTime);
+	}
+
+	/// <summary>
 	/// Aggregating a realistic batch of source data must yield correct per-interval results despite
 	/// out-of-order, replaced, and out-of-window records.
 	/// </summary>
