@@ -71,6 +71,40 @@ public class AggregatorShould
 	}
 
 	/// <summary>
+	/// A record that is older than the current last source record (a deletion or a late correction,
+	/// typically arriving as an ascending batch) must be aggregated into its own interval, also when
+	/// that interval is more than one interval ahead of the aggregator's current one. The forward
+	/// move derives the start of the carry-forward fill from
+	/// <see cref="IntervalAggregator.LastSourceRecordTime"/>, which lies after such a record: without
+	/// a clamp the interval state ends up beyond the record's own interval and the aggregation
+	/// recomputes the wrong one, silently leaving the stale value in place.
+	/// </summary>
+	[TestMethod]
+	public void ApplyBackDatedRecordToItsOwnIntervalAcrossAGap()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new MaximumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+
+		// Two outliers in intervals that are not adjacent, so deleting the second one moves the
+		// aggregator state forward across a skipped interval
+		f.AddSourceRecord("6:00", 20);
+		f.AddSourceRecord("6:30", 999);
+		f.AddSourceRecord("8:00", 40);
+		f.AddSourceRecord("8:30", 999);
+		f.AddSourceRecord("10:00", 30);
+		f.AssertDestAt("6:00", 999);
+		f.AssertDestAt("8:00", 999);
+
+		// Delete both outliers in ascending time order, as a batch cleanup does
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("6:30")));
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("8:30")));
+
+		f.AssertDestAt("6:00", 20);
+		f.AssertDestAt("8:00", 40);
+	}
+
+	/// <summary>
 	/// Covers the <c>rating == Missing</c> branch of <see cref="Aggregator.UpdateFlags"/>: when an
 	/// interval starts out all-missing, its accumulated rating becomes Missing; a later non-missing
 	/// rated record in the same interval then lowers the rating to that record's rating and flags

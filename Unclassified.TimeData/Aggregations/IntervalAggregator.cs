@@ -326,6 +326,17 @@ public abstract class IntervalAggregator : Aggregator
 							// That interval has just been finished, don't do it again
 							SetNextInterval();
 						}
+						if (IntervalStartUtc > targetIntervalStartUtc)
+						{
+							// The record is older than the last source record, as happens when a
+							// deletion or a late correction is fed in. The fill start derived from
+							// LastSourceRecordTime then lies beyond the record's own interval and the
+							// loop below cannot run, which would leave the state on a later interval
+							// and make the Start after it recompute that one instead of the record's.
+							// There is nothing to fill towards an already covered interval, so go
+							// straight to the target.
+							SetIntervalFromTime(targetIntervalStartUtc);
+						}
 						if (finishIntervalOnly && !FillsEmptyIntervals)
 						{
 							// This aggregator writes nothing for intervals without their own source
