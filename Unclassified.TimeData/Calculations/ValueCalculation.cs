@@ -11,7 +11,7 @@ namespace Unclassified.TimeData.Calculations;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A <see cref="FileFlexibleTimeSeries"/> is always a valid destination. A
+/// A <see cref="FlexibleTimeSeries"/> is always a valid destination. A
 /// <see cref="FixedTimeSeries"/> is a permitted optimization, allowed only when every trigger
 /// moment is guaranteed to land on one regular grid (grid-aligned triggering and mutually divisible
 /// intervals), with the destination grid equal to the finest participating interval. The

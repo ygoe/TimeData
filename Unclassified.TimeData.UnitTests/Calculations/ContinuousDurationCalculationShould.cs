@@ -23,7 +23,7 @@ public class ContinuousDurationCalculationShould
 
 	private static ContinuousDurationCalculation Create(
 		FileFlexibleTimeSeries source,
-		FileFlexibleTimeSeries destination,
+		FlexibleTimeSeries destination,
 		CalculationInstruction instruction,
 		CapturingLogger? logger = null)
 	{
@@ -79,6 +79,38 @@ public class ContinuousDurationCalculationShould
 		Assert.IsFalse(record.IsProvisional);
 		// Nothing was persisted at the start time.
 		Assert.IsTrue(destination.Get(f.At("6:10")).IsEmpty);
+	}
+
+	[TestMethod]
+	public void WriteDurationRecordIntoInMemoryDestination()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		using var destination = new MemoryFlexibleTimeSeries(
+			"dst",
+			new TimeSeriesConfig
+			{
+				Interval = Duration.Parse("P1D"),
+				Length = Duration.Parse("P7D"),
+			});
+		f.Capture(destination);
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = Create(source, destination, instruction);
+		calculation.Initialize();
+
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 0)); // false
+		source.AddOrUpdate(new TimeValue(f.At("6:10"), 1)); // true, episode starts
+		source.AddOrUpdate(new TimeValue(f.At("6:20"), 0)); // false, episode ends
+
+		var record = destination.Get(f.At("6:20"));
+		Assert.AreEqual(600, record.Value);
+		Assert.IsFalse(record.IsProvisional);
+		// The running value at the start was emitted, but not stored.
+		Assert.IsTrue(f.Emitted.Any(r => !r.IsEmpty && r.IsProvisional && r.Time == f.At("6:10")));
+		Assert.IsTrue(destination.Get(f.At("6:10")).IsEmpty);
+		TestHelper.AssertRecords(
+			[new TimeValue(f.At("6:20"), 600)],
+			destination.GetRange(f.At("5:00"), f.At("7:00")).ToList());
 	}
 
 	[TestMethod]

@@ -9,7 +9,7 @@ namespace Unclassified.TimeData.Storage;
 /// A time series that stores records at arbitrary times in multiple files, each covering a specific
 /// time interval.
 /// </summary>
-public class FileFlexibleTimeSeries : TimeSeries
+public class FileFlexibleTimeSeries : FlexibleTimeSeries
 {
 	#region Constants
 

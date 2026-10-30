@@ -32,7 +32,7 @@ namespace Unclassified.TimeData.Calculations;
 public class ContinuousDurationCalculation : Calculation
 {
 	// More specific type than in base class
-	private readonly FileFlexibleTimeSeries destination;
+	private readonly FlexibleTimeSeries destination;
 
 	private bool isEpisodeOpen;
 	private DateTime episodeStart;
@@ -66,7 +66,7 @@ public class ContinuousDurationCalculation : Calculation
 	///   <see cref="Validate"/>).</exception>
 	public ContinuousDurationCalculation(
 		IReadOnlyList<TimeSeries> sources,
-		FileFlexibleTimeSeries destination,
+		FlexibleTimeSeries destination,
 		CalculationInstruction instruction,
 		CalculationTriggerConfig triggers,
 		ILogger? logger = null)
@@ -124,7 +124,7 @@ public class ContinuousDurationCalculation : Calculation
 	/// <returns>A successful result, or a failure carrying a human-readable message.</returns>
 	public static CalculationValidationResult Validate(
 		IReadOnlyList<TimeSeries> sources,
-		FileFlexibleTimeSeries destination,
+		FlexibleTimeSeries destination,
 		CalculationTriggerConfig triggers,
 		TimeSpan maxContinuousDowntime)
 	{
