@@ -4,10 +4,10 @@ internal static class TestHelper
 {
 	/// <summary>
 	/// UTC date used as the time anchor for tests. Resolves to today's UTC date. The aggregator
-	/// uses <c>DateTime.UtcNow - destination.Config.Length</c> as the lower replay bound during
-	/// <c>Initialize</c>, so a hard-coded past anchor would fall outside the window and tests would
-	/// silently see no replay. Prefer this over <see cref="DateTime.UtcNow"/> directly so the call
-	/// site can be tightened later (e.g. if the aggregator gains an injectable clock).
+	/// uses the current time of its <c>TimeProvider</c>, by default the system clock, minus
+	/// <c>destination.Config.Length</c> as the lower replay bound during <c>Initialize</c>, so a
+	/// hard-coded past anchor would fall outside the window of a test on the system clock and it
+	/// would silently see no replay.
 	/// </summary>
 	public static DateTime TestAnchorDate { get; } = DateTime.UtcNow.Date;
 

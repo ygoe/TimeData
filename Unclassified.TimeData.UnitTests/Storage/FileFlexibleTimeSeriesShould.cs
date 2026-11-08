@@ -522,6 +522,51 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void PurgeFilesKeepsFilesWithinLengthOfTimeProvider()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P5D"),
+		};
+		var nowUtc = DateTime.UtcNow.Date.AddDays(-30).AddHours(12);
+		using var series = new FileFlexibleTimeSeries(
+			tempDir.FullName,
+			"",
+			config,
+			timeProvider: new FixedTimeProvider(nowUtc));
+		series.AddOrUpdate(new TimeValue(nowUtc.AddDays(-3), 11));
+		series.AddOrUpdate(new TimeValue(nowUtc.AddDays(-1), 22));
+
+		series.PurgeFiles();
+
+		Assert.AreEqual(2, Directory.GetFiles(tempDir.FullName).Length);
+	}
+
+	[TestMethod]
+	public void CountStartTimeBackFromTimeProvider()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P5D"),
+		};
+		var nowUtc = DateTime.UtcNow.Date.AddDays(-30).AddHours(12);
+
+		using var series = new FileFlexibleTimeSeries(
+			tempDir.FullName,
+			"",
+			config,
+			timeProvider: new FixedTimeProvider(nowUtc));
+
+		Assert.AreEqual(nowUtc.AddDays(-5), series.StartTime);
+	}
+
+	[TestMethod]
 	public void PurgeFilesRemovesCachedFileNames()
 	{
 		using var tempDir = new TempDirectory();

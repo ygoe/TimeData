@@ -52,7 +52,8 @@ public abstract class IntervalAggregator : Aggregator
 				// aggregation. This allows creating an aggregation after source data has already
 				// been collected, but of course only as far back as the source data is still
 				// available.
-				foreach (var record in source.GetRange(DateTime.UtcNow - destination.Config.Length, DateTime.MaxValue).ToList())
+				var replayStartTime = TimeProvider.GetUtcNow().UtcDateTime - destination.Config.Length;
+				foreach (var record in source.GetRange(replayStartTime, DateTime.MaxValue).ToList())
 				{
 					Add(record);
 				}

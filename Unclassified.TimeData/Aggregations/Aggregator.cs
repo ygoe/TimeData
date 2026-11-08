@@ -76,6 +76,12 @@ public abstract class Aggregator : IDisposable
 	}
 
 	/// <summary>
+	/// Gets or sets the clock that the aggregator reads the current time from, by default the
+	/// system clock. Set it before calling <see cref="Initialize"/>, which reads it.
+	/// </summary>
+	public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
+	/// <summary>
 	/// Initializes the aggregator and subscribes to the source series events to process new records
 	/// as they arrive. This must be called once before the aggregator goes live.
 	/// </summary>

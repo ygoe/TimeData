@@ -27,6 +27,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	internal TimeSpan fileIdleTimeSpan = TimeSpan.FromSeconds(10);
 	private readonly TimeSpan fileIdleCheckTimeSpan = TimeSpan.FromSeconds(10);
 	private readonly Stopwatch stopwatch = Stopwatch.StartNew();
+	private readonly TimeProvider timeProvider;
 
 	internal class OpenFileInfo
 	{
@@ -45,9 +46,27 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	#region Constructors
 
 	// TODO: Add allowRecreate parameter from FixedTimeSeries, then use it in Hausgeist and allow changing storage type & factor in the UI
-	public FileFlexibleTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig, bool autoConfig = false)
+	/// <summary>
+	/// Initializes a new instance of the <see cref="FileFlexibleTimeSeries"/> class.
+	/// </summary>
+	/// <param name="directory">The directory that holds the data files.</param>
+	/// <param name="fileNamePrefix">The prefix of the data file names.</param>
+	/// <param name="createConfig">The configuration of the series.</param>
+	/// <param name="autoConfig">Takes the configuration except the interval from the first data file.</param>
+	/// <param name="timeProvider">The clock that the retention is counted from, by default the system clock.</param>
+	/// <remarks>
+	/// The closing of idle files stays on the real clock, like the timer that drives it, because
+	/// it only releases file handles.
+	/// </remarks>
+	public FileFlexibleTimeSeries(
+		string directory,
+		string fileNamePrefix,
+		TimeSeriesConfig createConfig,
+		bool autoConfig = false,
+		TimeProvider? timeProvider = null)
 		: base(directory, fileNamePrefix)
 	{
+		this.timeProvider = timeProvider ?? TimeProvider.System;
 		if (!autoConfig)
 			createConfig.Validate(isFlexible: true);
 		if (createConfig.Interval.Months > 1 ||
@@ -78,7 +97,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 
 	#region Properties
 
-	public override DateTime StartTime => DateTime.UtcNow - Config.Length;
+	public override DateTime StartTime => timeProvider.GetUtcNow().UtcDateTime - Config.Length;
 
 	#endregion Properties
 
@@ -856,7 +875,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	private string? GetLatestRecordFileName()
 	{
 		// Records after now are in files that are never purged anyway, so now is a sufficient bound
-		foreach (var record in GetLatest(DateTime.UtcNow, 1))
+		foreach (var record in GetLatest(timeProvider.GetUtcNow().UtcDateTime, 1))
 		{
 			return GetFileName(GetFileTime(record.Time));
 		}
@@ -876,8 +895,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	{
 		ThrowIfDisposed();
 
-		var startTime = DateTime.UtcNow - Config.Length;
-		var startFileTime = GetFileTime(startTime);
+		var startFileTime = GetFileTime(StartTime);
 		string startFileName = GetFileName(startFileTime);
 		lock (locker)
 		{

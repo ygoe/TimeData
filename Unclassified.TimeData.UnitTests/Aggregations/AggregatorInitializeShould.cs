@@ -1,4 +1,5 @@
 using Unclassified.TimeData.Aggregations;
+using Unclassified.TimeData.Storage;
 using Unclassified.TimeData.UnitTests.Helpers;
 using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
 
@@ -95,6 +96,43 @@ public class AggregatorInitializeShould
 	}
 
 	/// <summary>
+	/// The back-fill counts the destination's length back from the aggregator's clock, so records
+	/// that are long past on the system clock are replayed for a clock of that time.
+	/// </summary>
+	[TestMethod]
+	public void LoadExistingSourceDataWithinLengthOfTimeProvider()
+	{
+		var anchor = TestAnchorDate.AddYears(-1);
+		var clock = new FixedTimeProvider(anchor.AddHours(12));
+		using var f = CreateFixtureOnClock(clock, anchor);
+		f.AddSourceRecord("6:15", 10);
+
+		using var aggregator = new AverageAggregator(f.Source, f.Dest) { TimeProvider = clock };
+		aggregator.Initialize();
+
+		Assert.AreEqual(10, f.Dest.Get(f.At("6:00")).Value);
+	}
+
+	/// <summary>
+	/// A source record from before the destination's length, counted back from the aggregator's
+	/// clock, is not replayed even though the source still has it.
+	/// </summary>
+	[TestMethod]
+	public void SkipSourceDataBeforeLengthOfTimeProvider()
+	{
+		var clock = new FixedTimeProvider(TestAnchorDate.AddHours(30));
+		using var f = CreateFixtureOnClock(clock, TestAnchorDate);
+		f.AddSourceRecord("5:15", 10);
+		f.AddSourceRecord("6:00", 20);
+
+		using var aggregator = new AverageAggregator(f.Source, f.Dest) { TimeProvider = clock };
+		aggregator.Initialize();
+
+		f.AssertDestEmptyAt("5:00");
+		Assert.AreEqual(20, f.Dest.Get(f.At("6:00")).Value);
+	}
+
+	/// <summary>
 	/// Completed fill records that FinishInterval wrote into the trailing intervals of an abandoned
 	/// source must survive a restart: Initialize must not delete destination records beyond the last
 	/// source record (only the still-open last interval is replayed), so FinishInterval can later
@@ -130,6 +168,12 @@ public class AggregatorInitializeShould
 		f.AssertDestAtWithMinMax("7:00", 10, 10, 10);
 		f.AssertDestAtWithMinMax("9:00", 10, 10, 10);
 	}
+
+	private static SeriesFixture CreateFixtureOnClock(TimeProvider clock, DateTime anchor) =>
+		new(
+			anchor: anchor,
+			sourceFactory: (directory, prefix, config) =>
+				new FileFlexibleTimeSeries(directory, prefix, config, timeProvider: clock));
 
 	/// <summary>
 	/// Builds the destination produced by aggregating the given source times (each with a distinct
