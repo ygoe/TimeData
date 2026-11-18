@@ -55,9 +55,14 @@ public abstract class FixedTimeSeries : TimeSeries
 
 	/// <summary>
 	/// Determines whether records of a fixed time series with the given config are stored in
-	/// universal time. Local time is used only for intervals at most as long as the DST offset, so
-	/// shorter intervals keep mapping to local clock times across a DST transition.
+	/// universal time. Universal time is used for intervals at most as long as the DST offset, and
+	/// local time for longer and month-based intervals, so that their records map to local clock
+	/// times.
 	/// </summary>
+	/// <remarks>
+	/// A time zone without DST has an offset of zero, so its series store every interval in local
+	/// time.
+	/// </remarks>
 	/// <param name="config">The series configuration.</param>
 	/// <returns><see langword="true"/> to store records in UTC; otherwise, <see langword="false"/>.</returns>
 	protected static bool DetermineUseUniversalTime(TimeSeriesConfig config)
