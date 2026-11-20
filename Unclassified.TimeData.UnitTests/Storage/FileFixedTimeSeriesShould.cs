@@ -933,6 +933,48 @@ public class FileFixedTimeSeriesShould
 	}
 
 	[TestMethod]
+	[DataRow("PT1H")]   // Same length, file is opened
+	[DataRow("PT2H")]   // Changed length, file is recreated
+	public void KeepTimeZoneOfReopenedFile(string reopenLength)
+	{
+		using var tempDir = new TempDirectory();
+		var timeZone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(5), "Test", "Test");
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H"),
+			TimeZone = timeZone
+		};
+		new FileFixedTimeSeries(tempDir.FullName, "test", config).Dispose();
+		var reopenConfig = new TimeSeriesConfig(config) { Length = Duration.Parse(reopenLength) };
+
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", reopenConfig, allowRecreate: true);
+
+		Assert.AreEqual(Duration.Parse(reopenLength), series.Config.Length);
+		Assert.AreSame(timeZone, series.Config.TimeZone);
+	}
+
+	[TestMethod]
+	public void ReleaseFileWhenRejectingDifferentInterval()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H")
+		};
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+		series.Dispose();
+		var otherConfig = new TimeSeriesConfig(config) { Interval = Duration.Parse("PT15M") };
+
+		Assert.ThrowsException<InvalidOperationException>(() =>
+			new FileFixedTimeSeries(tempDir.FullName, "test", otherConfig, allowRecreate: true));
+
+		File.Delete(series.fileName);
+	}
+
+	[TestMethod]
 	public void ReadIncompleteFile()
 	{
 		using var tempDir = new TempDirectory();

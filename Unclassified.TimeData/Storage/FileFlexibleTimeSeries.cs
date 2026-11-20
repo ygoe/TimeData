@@ -73,6 +73,8 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 			createConfig.Interval.Months == 1 && createConfig.Interval.Ticks > 10 * TimeSpan.TicksPerDay ||
 			createConfig.Interval.Ticks > 40 * TimeSpan.TicksPerDay)
 			throw new ArgumentException("The interval is too long.");
+		// The file name pattern depends on the configured interval
+		Config = createConfig;
 		if (autoConfig)
 		{
 			string firstFileName = System.IO.Directory.GetFiles(Directory, FileNamePrefix + "*" + FileNameExtension)
@@ -80,15 +82,13 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 				.FirstOrDefault() ??
 				throw new FileNotFoundException("File must exist for automatic configuration.");
 			var ofi = OpenFile(firstFileName);
-			Config = new TimeSeriesConfig(ofi.Config!)
+			Config = new TimeSeriesConfig(createConfig)
 			{
-				Interval = createConfig.Interval
+				StorageType = ofi.Config!.StorageType,
+				StorageFactor = ofi.Config.StorageFactor,
+				HasMinMaxValues = ofi.Config.HasMinMaxValues
 			};
 			CloseFile(ofi);
-		}
-		else
-		{
-			Config = createConfig;
 		}
 		closeUnusedFilesTimer = new(CloseUnusedFiles, null, fileIdleCheckTimeSpan, fileIdleCheckTimeSpan);
 	}

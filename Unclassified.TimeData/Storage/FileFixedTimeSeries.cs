@@ -42,8 +42,19 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		if (File.Exists(fileName))
 		{
 			OpenFile();
-			var readConfig = ReadFileHeader();
-			bool recreateNeeded = !autoConfig && CompareConfig(readConfig, createConfig, allowRecreate);
+			TimeSeriesConfig readConfig;
+			bool recreateNeeded;
+			try
+			{
+				readConfig = ReadFileHeader(createConfig.TimeZone);
+				recreateNeeded = !autoConfig && CompareConfig(readConfig, createConfig, allowRecreate);
+			}
+			catch
+			{
+				// The caller gets no instance to dispose
+				CloseFile();
+				throw;
+			}
 			Config = readConfig;
 			if (recreateNeeded)
 			{
@@ -141,7 +152,11 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		file = null;
 	}
 
-	private TimeSeriesConfig ReadFileHeader()
+	/// <summary>
+	/// Reads the configuration and the latest record position from the file header.
+	/// </summary>
+	/// <param name="timeZone">The time zone of the returned config, which the file does not store.</param>
+	private TimeSeriesConfig ReadFileHeader(TimeZoneInfo timeZone)
 	{
 		if (file == null)
 			throw new InvalidOperationException("File not opened.");
@@ -181,7 +196,8 @@ public class FileFixedTimeSeries : FixedTimeSeries
 			StorageFactor = storageFactor,
 			Interval = interval,
 			Length = length,
-			HasMinMaxValues = hasMinMaxValues
+			HasMinMaxValues = hasMinMaxValues,
+			TimeZone = timeZone
 		};
 	}
 
@@ -470,7 +486,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 			File.Move(newSeries.fileName, fileName, true);
 			OpenFile();
 			ResetMaxRecordCount();
-			var readConfig = ReadFileHeader();
+			var readConfig = ReadFileHeader(Config.TimeZone);
 			Config = readConfig;
 			SetHeaderAndRecordLength();
 		}

@@ -126,6 +126,40 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void CombineStoredAndGivenConfigWithAutoConfig()
+	{
+		using var tempDir = new TempDirectory();
+		var timeZone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(5), "Test", "Test");
+		var storedConfig = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			StorageFactor = 0.1,
+			HasMinMaxValues = true,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		using (var series = new FileFlexibleTimeSeries(tempDir.FullName, "test", storedConfig))
+		{
+			series.AddOrUpdate(new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 12.3));
+		}
+		var givenConfig = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = timeZone
+		};
+
+		using var reopened = new FileFlexibleTimeSeries(tempDir.FullName, "test", givenConfig, autoConfig: true);
+
+		Assert.AreEqual(TimeSeriesStorageType.Int16, reopened.Config.StorageType);
+		Assert.AreEqual(0.1, reopened.Config.StorageFactor);
+		Assert.IsTrue(reopened.Config.HasMinMaxValues);
+		Assert.AreEqual(Duration.Parse("P1D"), reopened.Config.Interval);
+		Assert.AreEqual(Duration.Parse("P10D"), reopened.Config.Length);
+		Assert.AreSame(timeZone, reopened.Config.TimeZone);
+	}
+
+	[TestMethod]
 	public void DeleteRecord()
 	{
 		using var tempDir = new TempDirectory();
