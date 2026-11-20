@@ -118,7 +118,8 @@ public partial struct Duration : IEquatable<Duration>
 	/// </summary>
 	/// <param name="value">The string to parse.</param>
 	/// <returns>The parsed <see cref="Duration"/>.</returns>
-	/// <exception cref="FormatException"><paramref name="value"/> is not a valid duration string.</exception>
+	/// <exception cref="FormatException"><paramref name="value"/> is not a valid duration string,
+	///   or a component is too large for a duration.</exception>
 	public static Duration Parse(string value)
 	{
 		return TryParse(value, out var duration) ?
@@ -134,7 +135,8 @@ public partial struct Duration : IEquatable<Duration>
 	/// <param name="duration">When this method returns, contains the parsed <see cref="Duration"/>
 	///   if the conversion succeeded, or the default value if it failed.</param>
 	/// <returns><see langword="true"/> if <paramref name="value"/> was parsed successfully;
-	///   otherwise, <see langword="false"/>.</returns>
+	///   otherwise, <see langword="false"/>, also if a component is too large for a
+	///   duration.</returns>
 	public static bool TryParse(string value, out Duration duration)
 	{
 		var match = ParsePattern().Match(value);
@@ -147,23 +149,35 @@ public partial struct Duration : IEquatable<Duration>
 		long ticks = 0;
 		int months = 0;
 
-		if (match.Groups[2].Success)
-			months += int.Parse(match.Groups[2].ValueSpan) * 12;
-		if (match.Groups[3].Success)
-			months += int.Parse(match.Groups[3].ValueSpan);
-		if (match.Groups[4].Success)
-			ticks += int.Parse(match.Groups[4].ValueSpan) * TimeSpan.TicksPerDay;
-		if (match.Groups[5].Success)
-			ticks += int.Parse(match.Groups[5].ValueSpan) * TimeSpan.TicksPerHour;
-		if (match.Groups[6].Success)
-			ticks += int.Parse(match.Groups[6].ValueSpan) * TimeSpan.TicksPerMinute;
-		if (match.Groups[7].Success)
-			ticks += (long)(decimal.Parse(match.Groups[7].Value.Replace(',', '.'), NumberFormatInfo.InvariantInfo) * TimeSpan.TicksPerSecond);
-
-		if (match.Groups[1].Success)
+		try
 		{
-			ticks = -ticks;
-			months = -months;
+			checked
+			{
+				if (match.Groups[2].Success)
+					months += int.Parse(match.Groups[2].ValueSpan) * 12;
+				if (match.Groups[3].Success)
+					months += int.Parse(match.Groups[3].ValueSpan);
+				if (match.Groups[4].Success)
+					ticks += int.Parse(match.Groups[4].ValueSpan) * TimeSpan.TicksPerDay;
+				if (match.Groups[5].Success)
+					ticks += int.Parse(match.Groups[5].ValueSpan) * TimeSpan.TicksPerHour;
+				if (match.Groups[6].Success)
+					ticks += int.Parse(match.Groups[6].ValueSpan) * TimeSpan.TicksPerMinute;
+				if (match.Groups[7].Success)
+					ticks += (long)(decimal.Parse(match.Groups[7].Value.Replace(',', '.'), NumberFormatInfo.InvariantInfo) * TimeSpan.TicksPerSecond);
+
+				if (match.Groups[1].Success)
+				{
+					ticks = -ticks;
+					months = -months;
+				}
+			}
+		}
+		catch (OverflowException)
+		{
+			// A component does not fit into the ticks or months of a duration
+			duration = default;
+			return false;
 		}
 
 		duration = new Duration(ticks, months);

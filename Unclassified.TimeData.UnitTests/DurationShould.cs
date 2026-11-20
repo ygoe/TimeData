@@ -194,6 +194,31 @@ public class DurationShould
 		Assert.ThrowsException<FormatException>(() => Duration.Parse("P1Y2M3DT4H5M6-7S"));
 	}
 
+	[TestMethod]
+	[DataRow("P200000000Y")]
+	[DataRow("P3000000000M")]
+	[DataRow("P11000000D")]
+	[DataRow("P25000000D")]
+	[DataRow("-P25000000D")]
+	[DataRow("P3000000000D")]
+	[DataRow("PT300000000H")]
+	[DataRow("PT3000000000M")]
+	[DataRow("PT1000000000000S")]
+	[DataRow("P1000000DT1000000000H")]
+	public void NotParseComponentTooLarge(string value)
+	{
+		Assert.ThrowsException<FormatException>(() => Duration.Parse(value));
+		Assert.IsFalse(Duration.TryParse(value, out _));
+	}
+
+	[TestMethod]
+	public void ParseLargestDayCountWithinTicks()
+	{
+		var duration = Duration.Parse("P10000000D");
+
+		Assert.AreEqual(10_000_000 * TimeSpan.TicksPerDay, duration.Ticks);
+	}
+
 	#endregion Parsing
 
 	#region Information properties
