@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Unclassified.TimeData;
 using Unclassified.TimeData.Aggregations;
 using Unclassified.TimeData.Storage;

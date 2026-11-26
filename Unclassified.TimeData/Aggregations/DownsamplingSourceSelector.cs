@@ -1,4 +1,4 @@
-﻿namespace Unclassified.TimeData.Aggregations;
+namespace Unclassified.TimeData.Aggregations;
 
 public class DownsamplingSourceSelector
 {

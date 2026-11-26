@@ -1,4 +1,4 @@
-﻿namespace Unclassified.TimeData.Storage;
+namespace Unclassified.TimeData.Storage;
 
 /// <summary>
 /// Defines the storage type for time series data. This enum is used to specify the data type of the

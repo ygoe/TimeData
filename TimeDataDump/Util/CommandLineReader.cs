@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2020-2024, Yves Goergen, https://ygoe.de
+// Copyright (c) 2020-2024, Yves Goergen, https://ygoe.de
 //
 // Copying and distribution of this file, with or without modification, are permitted provided the
 // copyright notice and this notice are preserved. This file is offered as-is, without any warranty.

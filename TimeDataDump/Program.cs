@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using TimeDataDump.Util;
 using Unclassified.TimeData;
 using Unclassified.TimeData.Aggregations;

@@ -1,4 +1,4 @@
-﻿namespace Unclassified.TimeData.Storage;
+namespace Unclassified.TimeData.Storage;
 
 public class TimeSeriesConfig
 {

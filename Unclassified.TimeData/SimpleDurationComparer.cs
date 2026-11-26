@@ -1,4 +1,4 @@
-﻿namespace Unclassified.TimeData;
+namespace Unclassified.TimeData;
 
 /// <summary>
 /// An approximate duration comparer that considers a month to have 30 days.

@@ -1,4 +1,4 @@
-﻿using Unclassified.TimeData.Aggregations;
+using Unclassified.TimeData.Aggregations;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 

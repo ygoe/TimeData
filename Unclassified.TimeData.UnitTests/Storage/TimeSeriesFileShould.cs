@@ -1,4 +1,4 @@
-﻿using Unclassified.TimeData.Storage;
+using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 

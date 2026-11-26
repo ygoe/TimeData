@@ -1,4 +1,4 @@
-﻿namespace Unclassified.TimeData.Storage;
+namespace Unclassified.TimeData.Storage;
 
 /// <summary>
 /// A time series that stores records of type <see cref="TimeValue"/> in files and provides read and
