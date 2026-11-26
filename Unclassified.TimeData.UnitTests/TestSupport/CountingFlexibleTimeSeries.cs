@@ -1,6 +1,6 @@
 using Unclassified.TimeData.Storage;
 
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// A <see cref="FileFlexibleTimeSeries"/> that counts how often its read methods are called. Used to

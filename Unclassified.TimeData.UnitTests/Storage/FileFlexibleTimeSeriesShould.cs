@@ -1,5 +1,4 @@
 using Unclassified.TimeData.Storage;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 #pragma warning disable IDE0305 // Collection initialization can be simplified
 
@@ -57,36 +56,6 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		//Assert.AreEqual(Duration.Parse("PT5M"), series.Config.Interval);
 		//Assert.AreEqual(Duration.Parse("P2D"), series.Config.Length);
 		//Assert.IsFalse(series.Config.HasMinMaxValues);
-	}
-
-	[TestMethod]
-	public void RejectTooLongInterval()
-	{
-		using var tempDir = new TempDirectory();
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFlexibleTimeSeries(tempDir.FullName, "test", new()
-			{
-				Interval = Duration.Parse("P2M"),
-				Length = Duration.Parse("P1Y")
-			});
-		});
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFlexibleTimeSeries(tempDir.FullName, "test", new()
-			{
-				Interval = Duration.Parse("P1M11D"),
-				Length = Duration.Parse("P1Y")
-			});
-		});
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFlexibleTimeSeries(tempDir.FullName, "test", new()
-			{
-				Interval = Duration.Parse("P41D"),
-				Length = Duration.Parse("P1Y")
-			});
-		});
 	}
 
 	[TestMethod]

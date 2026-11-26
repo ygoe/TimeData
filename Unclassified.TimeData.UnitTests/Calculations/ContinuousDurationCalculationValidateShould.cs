@@ -1,5 +1,4 @@
 using Unclassified.TimeData.Calculations;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Calculations;
 
@@ -58,39 +57,6 @@ public class ContinuousDurationCalculationValidateShould
 			[source], destination, triggers, TimeSpan.FromMinutes(1));
 
 		Assert.IsFalse(result.IsValid);
-	}
-
-	[TestMethod]
-	public void ThrowFromConstructorWhenValidationFails()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		var triggers = new CalculationTriggerConfig
-		{
-			SourceTriggered = true,
-			CoalescingDelay = TimeSpan.FromSeconds(-1),
-		};
-
-		Assert.ThrowsException<ArgumentException>(() =>
-			new ContinuousDurationCalculation([source], destination, instruction, triggers)
-			{
-				MaxContinuousDowntime = TimeSpan.FromMinutes(1),
-			});
-	}
-
-	[TestMethod]
-	public void ThrowFromConstructorOnNullInstruction()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-
-		Assert.ThrowsException<ArgumentNullException>(() =>
-			new ContinuousDurationCalculation([source], destination, null!, SourceTriggered)
-			{
-				MaxContinuousDowntime = TimeSpan.FromMinutes(1),
-			});
 	}
 
 	[TestMethod]

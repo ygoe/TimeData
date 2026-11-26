@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Unclassified.TimeData.Storage;
 
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// Owns a temporary directory plus a <see cref="FileFlexibleTimeSeries"/> source and a

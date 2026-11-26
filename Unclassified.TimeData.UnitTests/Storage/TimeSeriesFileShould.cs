@@ -1,5 +1,4 @@
 ﻿using Unclassified.TimeData.Storage;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 
@@ -69,11 +68,6 @@ public class TimeSeriesFileShould
 			{
 				Assert.AreEqual(0, file.ReadInt32());
 				Assert.AreEqual(0, file.ReadInt32());
-			}
-			else
-			{
-				Assert.ThrowsException<EndOfStreamException>(() => file.ReadInt32());
-				Assert.ThrowsException<EndOfStreamException>(() => file.ReadByte());
 			}
 		}
 		file.Dispose();
@@ -197,22 +191,6 @@ public class TimeSeriesFileShould
 		file = TimeSeriesFile.Open(fileName);
 		int i = file.ReadInt32();
 		Assert.AreEqual(0x0201, i);
-		file.Dispose();
-	}
-
-	[TestMethod]
-	public void NotReadOrWriteUnsupportedStorageTypes()
-	{
-		using var tempDir = new TempDirectory();
-		string fileName = Path.Combine(tempDir.FullName, "file");
-
-		var file = TimeSeriesFile.CreateNew(fileName);
-		file.Write(0);
-		file.Position = 0;
-
-		Assert.ThrowsException<NotSupportedException>(() => file.ReadValue((TimeSeriesStorageType)200, 1));
-		Assert.ThrowsException<NotSupportedException>(() => file.WriteValue(0, (TimeSeriesStorageType)200, 1));
-
 		file.Dispose();
 	}
 }

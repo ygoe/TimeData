@@ -1,5 +1,4 @@
 using Unclassified.TimeData.Storage;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 
@@ -47,77 +46,6 @@ public class FileFixedTimeSeriesShould
 		Assert.AreEqual(Duration.Parse("PT5M"), series.Config.Interval);
 		Assert.AreEqual(Duration.Parse("P2D"), series.Config.Length);
 		Assert.IsFalse(series.Config.HasMinMaxValues);
-	}
-
-	[TestMethod]
-	public void RejectInvalidConfig()
-	{
-		using var tempDir = new TempDirectory();
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.None,
-				Interval = Duration.Parse("PT5M"),
-				Length = Duration.Parse("PT1H")
-			});
-		});
-		Assert.ThrowsException<ArgumentOutOfRangeException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.Int16,
-				StorageFactor = 0,
-				Interval = Duration.Parse("PT5M"),
-				Length = Duration.Parse("PT1H")
-			});
-		});
-		Assert.ThrowsException<ArgumentOutOfRangeException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.Int16,
-				StorageFactor = -1,
-				Interval = Duration.Parse("PT5M"),
-				Length = Duration.Parse("PT1H")
-			});
-		});
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.Int16,
-				Interval = Duration.Parse("-PT5M"),
-				Length = Duration.Parse("PT1H")
-			});
-		});
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.Int16,
-				Interval = Duration.Parse("PT5M"),
-				Length = Duration.Parse("-PT1H")
-			});
-		});
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.Int16,
-				Interval = Duration.Parse("P1D"),
-				Length = Duration.Parse("P1M")
-			});
-		});
-		Assert.ThrowsException<ArgumentException>(() =>
-		{
-			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", new()
-			{
-				StorageType = TimeSeriesStorageType.Int16,
-				Interval = Duration.Parse("P2D"),
-				Length = Duration.Parse("P1D")
-			});
-		});
 	}
 
 	[TestMethod]
@@ -726,27 +654,7 @@ public class FileFixedTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void NotWriteUnalignedTimes()
-	{
-		using var tempDir = new TempDirectory();
-		var config = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Int8,
-			Interval = Duration.Parse("PT15M"),
-			Length = Duration.Parse("P1D")
-		};
-		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
-
-		Assert.ThrowsException<ArgumentException>(() => series.AddOrUpdate(
-			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 2, DateTimeKind.Utc), 12)));
-		Assert.ThrowsException<ArgumentException>(() => series.AddOrUpdate(
-			new TimeValue(new DateTime(2024, 1, 1, 6, 1, 0, DateTimeKind.Utc), 12)));
-		Assert.ThrowsException<ArgumentException>(() => series.AddOrUpdate(
-			new TimeValue(new DateTime(2024, 1, 1, 6, 5, 0, DateTimeKind.Utc), 12)));
-	}
-
-	[TestMethod]
-	public void NotUseDisposed()
+	public void ReportDisposedState()
 	{
 		using var tempDir = new TempDirectory();
 		var config = new TimeSeriesConfig()
@@ -762,13 +670,6 @@ public class FileFixedTimeSeriesShould
 		series.Dispose();
 
 		Assert.IsTrue(series.IsDisposed);
-		Assert.ThrowsException<ObjectDisposedException>(() => series.AddOrUpdate(
-			new TimeValue(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 12)));
-		Assert.ThrowsException<ObjectDisposedException>(() => series.Get(
-			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
-		Assert.ThrowsException<ObjectDisposedException>(() => series.GetRange(
-			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-			new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc)).ToList());
 	}
 
 	[TestMethod]
@@ -956,25 +857,6 @@ public class FileFixedTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void ReleaseFileWhenRejectingDifferentInterval()
-	{
-		using var tempDir = new TempDirectory();
-		var config = new TimeSeriesConfig()
-		{
-			Interval = Duration.Parse("PT5M"),
-			Length = Duration.Parse("PT1H")
-		};
-		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
-		series.Dispose();
-		var otherConfig = new TimeSeriesConfig(config) { Interval = Duration.Parse("PT15M") };
-
-		Assert.ThrowsException<InvalidOperationException>(() =>
-			new FileFixedTimeSeries(tempDir.FullName, "test", otherConfig, allowRecreate: true));
-
-		File.Delete(series.fileName);
-	}
-
-	[TestMethod]
 	public void ReadIncompleteFile()
 	{
 		using var tempDir = new TempDirectory();
@@ -1114,23 +996,5 @@ public class FileFixedTimeSeriesShould
 		// But nothing was stored and the window did not advance
 		Assert.IsTrue(series.Get(time).IsEmpty);
 		Assert.AreEqual(DateTime.MinValue, series.EndTime);
-	}
-
-	[TestMethod]
-	public void StillValidateDoNotPersistRecord()
-	{
-		using var tempDir = new TempDirectory();
-		var config = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Int16,
-			Interval = Duration.Parse("PT15M"),
-			Length = Duration.Parse("P1D")
-		};
-		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
-
-		// An unaligned time is rejected even when not persisting
-		Assert.ThrowsException<ArgumentException>(() => series.AddOrUpdate(
-			new TimeValue(new DateTime(2024, 1, 1, 6, 5, 0, DateTimeKind.Utc), 12),
-			ProcessingFlags.DoNotPersist));
 	}
 }

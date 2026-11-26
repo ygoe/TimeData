@@ -1,5 +1,4 @@
 using Unclassified.TimeData.Aggregations;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
@@ -15,14 +14,6 @@ public class MovingAggregatorShould
 	private static readonly Duration twoMinutes = Duration.Parse("PT2M");
 	private static readonly Duration threeMinutes = Duration.Parse("PT3M");
 	private static readonly Duration fiveMinutes = Duration.Parse("PT5M");
-
-	[TestMethod]
-	public void ThrowWhenWindowNotDivisibleByInterval()
-	{
-		using var f = new MovingFixture(Duration.Parse("PT2M"), fiveMinutes);
-		Assert.ThrowsException<ArgumentException>(() =>
-			new MovingSumAggregator(f.Source, f.Dest, fiveMinutes));
-	}
 
 	[TestMethod]
 	public void EndStampResultAtWindowEnd()

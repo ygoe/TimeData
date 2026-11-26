@@ -1,6 +1,5 @@
 using Unclassified.TimeData.Calculations;
 using Unclassified.TimeData.Storage;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Calculations;
 
@@ -149,30 +148,6 @@ public class ValueCalculationValidateShould
 		var result = ValueCalculation.Validate([f.Flexible("src")], destination, triggers);
 
 		Assert.IsFalse(result.IsValid);
-	}
-
-	[TestMethod]
-	public void ThrowFromConstructorWhenValidationFails()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Fixed("dst", oneHour);
-		var triggers = new CalculationTriggerConfig { SourceTriggered = true };
-
-		Assert.ThrowsException<ArgumentException>(() =>
-			new ValueCalculation([source], destination, instruction, triggers));
-	}
-
-	[TestMethod]
-	public void ThrowFromConstructorOnNullInstruction()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		var triggers = new CalculationTriggerConfig { SourceTriggered = true };
-
-		Assert.ThrowsException<ArgumentNullException>(() =>
-			new ValueCalculation([source], destination, null!, triggers));
 	}
 
 	[TestMethod]

@@ -1,6 +1,5 @@
 using Unclassified.TimeData.Aggregations;
-using Unclassified.TimeData.UnitTests.Helpers;
-using static Unclassified.TimeData.UnitTests.Helpers.TestHelper;
+using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 

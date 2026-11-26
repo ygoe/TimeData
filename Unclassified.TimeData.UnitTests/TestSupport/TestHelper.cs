@@ -1,4 +1,4 @@
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 internal static class TestHelper
 {

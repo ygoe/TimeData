@@ -1,6 +1,6 @@
 ﻿using Unclassified.TimeData.Aggregations;
 
-namespace Unclassified.TimeData.UnitTests;
+namespace Unclassified.TimeData.UnitTests.Aggregations;
 
 [TestClass]
 public class DownsamplingSourceSelectorShould

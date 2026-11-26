@@ -1,6 +1,6 @@
 using Unclassified.TimeData.Storage;
 
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// Sets up an in-memory fixed-grid source and destination plus helpers for moving-aggregator tests.

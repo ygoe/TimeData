@@ -1,4 +1,4 @@
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// An IDisposable wrapper for a temporary directory that is automatically deleted when disposed.

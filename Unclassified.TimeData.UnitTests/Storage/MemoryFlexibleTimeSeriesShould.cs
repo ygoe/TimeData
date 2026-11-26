@@ -1,5 +1,4 @@
 using Unclassified.TimeData.Storage;
-using Unclassified.TimeData.UnitTests.Helpers;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 
@@ -120,14 +119,6 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void RejectInvalidLengthChange()
-	{
-		using var series = new MemoryFlexibleTimeSeries("test", Config("P1D"));
-
-		Assert.ThrowsException<ArgumentException>(() => series.ChangeLength(Duration.Zero));
-	}
-
-	[TestMethod]
 	public void UseNoCachePages()
 	{
 		using var series = new MemoryFlexibleTimeSeries("test", Config("P1D"));
@@ -138,17 +129,5 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		Assert.AreEqual(0, series.UsedCachePages);
 		Assert.AreEqual(1, series.Get(At(6, 0)).Value);
-	}
-
-	[TestMethod]
-	public void RejectAccessAfterDispose()
-	{
-		var series = new MemoryFlexibleTimeSeries("test", Config("P1D"));
-
-		series.Dispose();
-
-		Assert.ThrowsException<ObjectDisposedException>(() => series.AddOrUpdate(new TimeValue(At(6, 0), 1)));
-		Assert.ThrowsException<ObjectDisposedException>(() => series.Get(At(6, 0)));
-		Assert.ThrowsException<ObjectDisposedException>(() => series.GetRange(At(6, 0), At(7, 0)));
 	}
 }

@@ -1,0 +1,120 @@
+using Unclassified.TimeData.Storage;
+
+namespace Unclassified.TimeData.UnitTests.Storage;
+
+/// <summary>
+/// Shows how <see cref="FileFixedTimeSeries"/> rejects invalid configurations and operations.
+/// </summary>
+[TestClass]
+public class FileFixedTimeSeriesShouldFailTo
+{
+	private static readonly TimeSeriesConfig quarterHourConfig = new()
+	{
+		StorageType = TimeSeriesStorageType.Int16,
+		Interval = Duration.Parse("PT15M"),
+		Length = Duration.Parse("P1D")
+	};
+
+	[TestMethod]
+	[DataRow(TimeSeriesStorageType.None, "PT5M", "PT1H")]
+	[DataRow(TimeSeriesStorageType.Int16, "-PT5M", "PT1H")]
+	[DataRow(TimeSeriesStorageType.Int16, "PT5M", "-PT1H")]
+	[DataRow(TimeSeriesStorageType.Int16, "P1D", "P1M")]
+	[DataRow(TimeSeriesStorageType.Int16, "P2D", "P1D")]
+	public void CreateWithInvalidConfig(TimeSeriesStorageType storageType, string interval, string length)
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = storageType,
+			Interval = Duration.Parse(interval),
+			Length = Duration.Parse(length)
+		};
+
+		Assert.ThrowsExactly<ArgumentException>(() =>
+		{
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+		});
+	}
+
+	[TestMethod]
+	[DataRow(0)]
+	[DataRow(-1)]
+	public void CreateWithInvalidStorageFactor(double storageFactor)
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			StorageFactor = storageFactor,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H")
+		};
+
+		Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+		{
+			using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+		});
+	}
+
+	[TestMethod]
+	[DataRow(0, 2)]
+	[DataRow(1, 0)]
+	[DataRow(5, 0)]
+	public void AddUnalignedTime(int minute, int second)
+	{
+		using var tempDir = new TempDirectory();
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", quarterHourConfig);
+
+		Assert.ThrowsExactly<ArgumentException>(() => series.AddOrUpdate(
+			new TimeValue(new DateTime(2024, 1, 1, 6, minute, second, DateTimeKind.Utc), 12)));
+	}
+
+	[TestMethod]
+	public void AddUnalignedDoNotPersistRecord()
+	{
+		using var tempDir = new TempDirectory();
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", quarterHourConfig);
+
+		Assert.ThrowsExactly<ArgumentException>(() => series.AddOrUpdate(
+			new TimeValue(new DateTime(2024, 1, 1, 6, 5, 0, DateTimeKind.Utc), 12),
+			ProcessingFlags.DoNotPersist));
+	}
+
+	[TestMethod]
+	public void AccessAfterDispose()
+	{
+		using var tempDir = new TempDirectory();
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", quarterHourConfig);
+
+		series.Dispose();
+
+		Assert.ThrowsExactly<ObjectDisposedException>(() => series.AddOrUpdate(
+			new TimeValue(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 12)));
+		Assert.ThrowsExactly<ObjectDisposedException>(() => series.Get(
+			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
+		Assert.ThrowsExactly<ObjectDisposedException>(() => series.GetRange(
+			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+			new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc)).ToList());
+	}
+
+	[TestMethod]
+	public void ReopenWithDifferentInterval()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H")
+		};
+		var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+		series.Dispose();
+		var otherConfig = new TimeSeriesConfig(config) { Interval = Duration.Parse("PT15M") };
+
+		Assert.ThrowsExactly<InvalidOperationException>(() =>
+			new FileFixedTimeSeries(tempDir.FullName, "test", otherConfig, allowRecreate: true));
+
+		// The rejected instance has released the file
+		File.Delete(series.fileName);
+	}
+}

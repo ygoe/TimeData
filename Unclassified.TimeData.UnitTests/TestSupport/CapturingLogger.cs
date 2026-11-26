@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// An <see cref="ILogger"/> that records every log call so tests can assert using a logger. It is

@@ -1,4 +1,4 @@
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// A clock that stands still at the UTC time that it is created with.

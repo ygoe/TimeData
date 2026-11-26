@@ -1,7 +1,7 @@
 using System.Globalization;
 using Unclassified.TimeData.Storage;
 
-namespace Unclassified.TimeData.UnitTests.Helpers;
+namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 /// <summary>
 /// Owns a temporary directory plus the source and destination series a calculation test needs, and

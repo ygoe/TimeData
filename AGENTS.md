@@ -1,20 +1,22 @@
-# AGENTS.md
+# Unclassified.TimeData
 
-This file provides guidance to AI agents when working with code in this repository.
+A .NET library that stores numeric time-series data in its own compact binary file format and derives aggregations and calculations from it, built for small hosts such as a Raspberry Pi.
 
 ## Build & test
 
-The solution targets **.NET 9** and uses `Unclassified.TimeData.sln`.
+The solution targets .NET 9 and .NET 10 and uses `Unclassified.TimeData.sln`.
 
 ```powershell
 dotnet build Unclassified.TimeData.sln
-dotnet test Unclassified.TimeData.UnitTests
-dotnet test Unclassified.TimeData.UnitTests --filter "FullyQualifiedName~AverageAggregatorShould"
+dotnet test --project Unclassified.TimeData.UnitTests
+dotnet test --project Unclassified.TimeData.UnitTests --filter "FullyQualifiedName~AverageAggregatorShould"
 dotnet run --project TimeDataDump   # AOT-compatible CLI demo, exercises the full pipeline against a temp dir
 dotnet run --project Playground     # Scratch/experimentation entry point
 ```
 
-Unit tests use MSTest (`MSTest.TestFramework`). Test classes follow the `XxxShould` naming convention. The library project sets `InternalsVisibleTo` for the unit test assembly, so tests can reach `internal` members directly.
+Unit tests use MSTest on the Microsoft.Testing.Platform runner; see Unit test guidelines.
+
+Every build of the library also packs it as a NuGet package (`GeneratePackageOnBuild`). The package metadata is in `Unclassified.TimeData.csproj`, and the root `README.md` is packed as the package readme, so it must exist and describe the current state of the library. `Unclassified.NetRevisionTask` sets the version from the git history at build time; don't add a `Version` property.
 
 ## Library constraints
 
@@ -79,7 +81,7 @@ When a host application configures downsampling, each resolution level is still 
 
 ### Calculation layer
 
-`Calculation` (abstract) is a **separate, parallel concept to aggregators**: it shares no base class or code with `Aggregator`, but deliberately mirrors its conventions (host constructs it and calls `Initialize()`, is driven by the host's clock through `Tick`, supports `Recalculate`, participates in the same notification-buffering mechanism). The full behavioural spec lives in `doc/spec/calculations-feature-spec.md`; the `spec §x.y` references throughout the calculation source and tests point into it, so consult it for the *why* before changing behaviour. `doc/spec/calculations-missing-tests.md` tracks test cases intentionally deferred from the first TDD round.
+`Calculation` (abstract) is a **separate, parallel concept to aggregators**: it shares no base class or code with `Aggregator`, but deliberately mirrors its conventions (host constructs it and calls `Initialize()`, is driven by the host's clock through `Tick`, supports `Recalculate`, participates in the same notification-buffering mechanism). The full behavioural spec lives in `docs/spec/calculations-feature-spec.md`; the `spec §x.y` references throughout the calculation source and tests point into it, so consult it for the *why* before changing behaviour. `docs/spec/calculations-missing-tests.md` tracks test cases intentionally deferred from the first TDD round.
 
 Two concrete kinds, used directly by hosts (no further subtyping is expected):
 
@@ -97,7 +99,7 @@ Notable non-obvious behaviour:
 - `ContinuousDurationCalculation`'s live running value (the elapsed seconds of an open episode) is delivered through the destination series but never persisted to disk, using the storage layer's `ProcessingFlags.DoNotPersist` (`Storage/ProcessingFlags.cs`, added specifically to support this feature and intended for a future de-noising feature too). Each re-emission first revokes the previous one (an empty `DoNotPersist` record at its own time), and the running value is revoked again before the episode's real, persisted final record is written. At clean shutdown (`Dispose`) exactly one persisted checkpoint record (flagged `Provisional`, value = running seconds, or `-1` when idle) is written so a restart can resume cheaply instead of replaying history; whether a restart resumes, finalizes the checkpoint as `Incomplete`, or reconstructs from scratch depends on the downtime measured against `MaxContinuousDowntime` (spec §5.7).
 - Both kinds reject cyclic wiring at `Initialize()` via `ConnectSourceEdges()`, the same graph-based check aggregators use (see Thread safety above).
 
-Known pre-existing gap, not calculation-specific: `Recalculate` unsubscribes from its sources for the duration of the replay, so a source record written concurrently on another thread during that window can be silently dropped. See `doc/spec/recalculate-concurrency-issue.md` for the analysis and the proposed fix (hold-and-resync instead of unsubscribe); it applies equally to `Aggregator.Recalculate` and is not yet fixed.
+Known pre-existing gap, not calculation-specific: `Recalculate` unsubscribes from its sources for the duration of the replay, so a source record written concurrently on another thread during that window can be silently dropped. See `docs/spec/recalculate-concurrency-issue.md` for the analysis and the proposed fix (hold-and-resync instead of unsubscribe); it applies equally to `Aggregator.Recalculate` and is not yet fixed.
 
 ### Time-zone handling
 
@@ -116,59 +118,78 @@ Two rules make this work and are easy to break by accident:
 - **Event handlers run outside the series locks.** `RaiseRecordAdded` is deliberately called after the storage `lock` block is left, so a handler may write back into the same series without deadlocking. The `RecordAdded` buffer therefore has its own `bufferLock`, and the flush in the `BufferRecordAddedEvent` setter snapshots and clears the buffer under that lock but raises the events outside it. Never invoke an event while holding a lock, and never leave shared state outside one just because the surrounding method looks single-threaded.
 - **Locks are acquired in DAG order only**: aggregator/calculation `locker` → destination series lock → downstream handler's `locker`. Since aggregators always write *downstream*, no cycle can form. A back-edge (a series feeding, directly or transitively, into itself) is unsupported and rejected at two levels. When an aggregator or calculation goes live in `Initialize`, it registers its source→destination edges on the series graph (`TimeSeries.ConnectDownstream`, guarded by the static `graphLock` taken only at wiring time) and a reachability check throws `CyclicSeriesDependencyException` before the new edge carries any record, so a cyclic wiring never starts. This structural check is thread-independent, so it also rejects a cycle that would otherwise only deadlock across threads. As a backstop for a cycle formed *outside* that graph (e.g. a raw `RecordAdded` handler a host attaches directly, which registers no edge), `RaiseRecordAdded` keeps a per-thread chain of the series currently propagating and throws the same exception when a series would re-enter its own propagation, before the single-threaded event chain re-enters an aggregator's `locker` (which `System.Threading.Lock` allows recursively on one thread) and overflows the stack. The backstop only sees one synchronous chain, so a cycle it is left to catch that is driven from two threads at once can still lock-order-deadlock. Hosts must not wire a cycle.
 
-## Testing conventions
-
-Unit tests live in `Unclassified.TimeData.UnitTests/` (MSTest, `XxxShould` class names). The aggregator tests need to verify state that accumulates across many source records, so they centre on `SeriesFixture` plus its `Step` helper rather than naive `Assert.*` chains.
-
-- **Setup**: use `SeriesFixture` (in `Helper.cs`) for tests that need a `FlexibleTimeSeries` source + `FixedTimeSeries` destination. It owns the temp directory, both series, and the captured `RecordAdded` event payload, and disposes everything on test exit. Pass a `destConfig` argument only when you need something other than the default with-min/max destination (e.g. `DurationAggregator` tests use `SeriesFixture.DefaultHourlyDestConfig()`).
-- **Time anchor**: always use `TestHelper.TestAnchorDate` (resolves to `DateTime.UtcNow.Date`) and `fixture.At("6:00")` to build timestamps. The argument is an offset from the anchor in standard `TimeSpan` format, so `"6:30"` is +6:30 and `"2.05:00"` is +2 days 5:00 (negatives like `"-2.04:00"` work too). Never call `DateTime.UtcNow` directly from a test. A test that depends on the clock sets `Aggregator.TimeProvider` or passes the `timeProvider` of `FileFlexibleTimeSeries`, with a `FixedTimeProvider` from `Helpers/`.
-- **Loop tests**: for temporal-accumulation flows where each new record's assertion depends on prior records, use `fixture.Step(index, addTime, addValue[, addFlags], f => { ... })`. `Step` builds a record at `addTime` (relative to the anchor), calls `Source.AddOrUpdate`, runs the assertion lambda, **catches the failure**, tags it with `[step N]`, and continues – so one bad expectation does not hide the next ten. Call `fixture.AssertAllStepsPassed()` once at the end of the loop to surface collected failures (the fixture's `Dispose` fails loudly if you used `Step` but forgot this call). Use `StepNoAdd(index, ...)` for assertions about state changes triggered by something other than a new source record (e.g. `aggregator.FinishInterval`).
-- **Scenario tests**: each `[TestMethod]` covers exactly one behaviour, named in concise PascalCase that completes the `XxxAggregatorShould` sentence (e.g. `AggregateUnratedValues`, `CarryForwardFromPreviousInterval`). Build the scenario from the minimum number of records needed to demonstrate the rule; don't replay an unrelated canonical sequence as setup. Keep the record times/values self-explanatory (prefer half/quarter hours, or 6-minute steps when finer time-weighting is needed) and comment only the non-obvious. **Records placed exactly on an interval boundary skip the aggregator's carry-forward path** (the previous interval's last value is only carried into a new interval when the new interval's first record is some time *after* the boundary) – so put scenario records a few minutes into the interval (e.g. `f.At("10:15")`, not `f.At("10:00")`) when you want to exercise that behavior; `SuppressCarryForwardForRecordAtIntervalStart` tests the opposite. The `IgnoreRecordOlderThanLength` and `UpdatePastIntervalsWhenOutOfOrderEarlierTime` tests in each aggregator file are the template for a minimal standalone scenario.
-- **Convenience asserts**: `fixture.AssertDestAt("6:00", expected[, flags])`, `AssertDestAtWithMinMax("6:00", value, min, max[, flags])` (only AverageAggregator emits distinct min/max), `AssertDestEmptyAt`, `AssertDestMissingAt` – all pick up the current step index automatically inside a `Step` block so failure messages remain self-identifying.
-- **Re-deriving expectations**: when an aggregator change invalidates expected values, drop a temporary `[TestMethod]` that loops the canonical record sequence and calls `fixture.DumpDestExpectations(daysOffset, hourStart, hourEnd)` after each step. Read the stdout to update test expectations, then delete the diagnostic method before committing.
-- **Coverage for a new aggregator**: provide one focused test per behaviour. The sub-points below define the standard catalogue and the aggregator-specific expectations to assert.
-  - **Scenario catalogue** (mirror across aggregators so they compare side by side): `AggregateUnratedValues`, `AggregateRatedValues`, `AggregateValuesWithOtherFlags`, `AggregateWithMissingRecordInInterval`, `MarkIntervalMissingWhenAllRecordsMissing`, `CarryMissingForwardToFollowingIntervals`, `CarryForwardFromPreviousInterval`, `CarryForwardAcrossSkippedIntervals`, `AggregateOutOfOrderRecordsWithinInterval`, `FinishIntervalForcesCompletion`, plus `CarryForwardPreservesRatingsAndFlags` and `SuppressCarryForwardForRecordAtIntervalStart` for carry-forward aggregators. Use the *same* record times/values per scenario across aggregators; only the expected outputs differ.
-  - **Rating/flag handling is aggregator-specific** – assert the actual behaviour: Average/Minimum/Maximum propagate ratings (max-severity wins) and OR in Implausible/Incomplete/Provisional; Sum and Difference ignore ratings but pass Implausible/Incomplete/Provisional through; Duration, Count and Changes ignore every flag except Missing (Duration has no `CarryForwardPreservesRatingsAndFlags` test for that reason, and Count and Changes do not carry forward at all); First and Last pass through only the chosen record's rating and flags. First does not mark a still-open interval `Provisional` like the others: its first value is final once chosen, so First sets `Provisional` only on an interim all-missing open interval (which a later non-missing record would replace).
-  - **Incomplete vs. Provisional in expectations**: assert `Provisional` for a still-open (unfinished) interval and `Incomplete` for missing or excluded source data; both apply at once when an unfinished interval already contains missing/excluded records. A finished interval keeps `Incomplete` but never `Provisional`.
-  - **Missing handling**: Missing always raises Incomplete for the accumulating aggregators, and an all-missing interval becomes Missing (Sum, Count, Changes), stays empty (Difference, which needs two valid records to compute anything), or is marked Missing and carried forward (Average/Minimum/Maximum/Duration/First/Last). Count excludes missing records from the count; Changes cannot count a change across a missing baseline (like Difference's default), so the record after a missing one is not counted but still becomes the next baseline. First and Last skip missing records when choosing the value, so a missing record alongside a valid chosen value neither changes the value nor raises Incomplete; only an all-missing interval is marked Missing. For First that all-missing interval is also `Provisional` while still open, because a later non-missing record would become the first value and replace it.
-  - **One fixed set-up per test**: `DurationAggregator` uses a single value-range set per method and adds dedicated `AggregateDurationFor{SingleValue,FiniteRange,OpenRange,MultipleRanges}` tests for the range kinds; aggregator-specific gaps get their own methods (e.g. `DifferenceAggregator` adds `IgnoreChangesExceedingMaxChangeRate` and `NegateDifferences`; `ChangesAggregator` adds `CountRepeatedValuesAsNoChange`).
-  - **Structural tests round out coverage**: `IgnoreRecordOlderThanLength`, `UpdatePastIntervalsWhenOutOfOrderEarlierTime`, `AggregateExistingData` (`Initialize` replay from an existing source), and `AggregateTwoLevels`/`AggregateTwoLevelsWithMissing` (chained aggregation); still exercise `Recalculate(from)` and `Initialize` resume-from-partial-interval where relevant.
-- **Calculation tests** (`Unclassified.TimeData.UnitTests/Calculations/`) use `CalculationFixture` instead of `SeriesFixture`: it owns a temp directory plus `Flexible`/`Fixed` source and destination series, and `Capture(destination)` records every record the destination emits, persisted or not, into `Emitted`. This matters because a `ContinuousDurationCalculation`'s live running value and its revocation only ever appear as emitted (`ProcessingFlags.DoNotPersist`) records, never as something `Get`/`GetRange` can read back.
-- **Flexible series tests** (`Unclassified.TimeData.UnitTests/Storage/`): the behaviour both flexible series share lives in the abstract `FlexibleTimeSeriesShould`, which creates its series through the abstract `CreateSeries` and is run by `FileFlexibleTimeSeriesShould` and `MemoryFlexibleTimeSeriesShould`. Put a new behaviour test there unless it concerns files (persistence across instances, file layout, sorting, `Optimize`, `PurgeFiles`, idle closing) or only the in-memory retention.
-
-### Coverage workflow
-
-`coverlet.collector` is already referenced by the test project, so the Visual Studio **Fine Code Coverage** extension picks up coverage automatically after a run. From the CLI:
-
-```powershell
-dotnet test Unclassified.TimeData.UnitTests --collect:"XPlat Code Coverage"
-```
-
-There is no CI coverage gate – but before declaring a feature "tested" check the FCC panel for uncovered branches in the touched files.
-
 ## C# coding guidelines
 
-- Tabs for indentation in C# (match existing files).
+### Format
+
+- Tabs for indentation.
 - File-scoped namespaces.
-- `Nullable` and `ImplicitUsings` are enabled solution-wide.
-- Use XML doc comments with a `<summary>` element for the most important part and an optional `<remarks>` for details or the why. `<param>` and `<returns>` may be omitted if obvious from the names; but must be complete per-tag-family if used. An `async Task` method without a true return value needs no `<returns>`. See comment policy.
-- Braces for single-line bodys of conditions are optional. If any branch in an `if` statement needs or has braces around the body, add them to all other branches as well. Always add braces around the body of other types (loops, locks etc.).
-- Use the explicit language type keyword instead of `var` for simple types (.editorconfig `csharp_style_var_for_built_in_types = false`).
+- Braces around a single-line body of an `if` statement are optional, but if any branch needs or has braces around the body, add them to all other branches as well. Always add braces around the body of other statements (loops, locks etc.).
+- Wrap a method chain such as a LINQ query before each `.`, with one call per line, indented one level deeper than the statement. A short chain may stay on one line.
+  ```csharp
+  return records.Values
+  	.Skip(FindFirstIndexFrom(fromTime))
+  	.Take(count)
+  	.ToList();
+  ```
+- Wrap a conditional expression after `?` and `:`, so that both stay at the line ends like other operators. A chained conditional starts on a new line and puts each condition with its result on one line, with the fallback last.
+  ```csharp
+  ConditionState state =
+  	!TryEvaluate(targetTimeUtc, out double value) ? ConditionState.Unknown :
+  	value != 0 ? ConditionState.True :
+  	ConditionState.False;
+  ```
+
+### Naming
+
+- Name a boolean member, parameter or local as a statement, usually with `Is`, `Has` or `Use` (`IsSorted`, `HasMinMaxValues`, `UseUniversalTime`).
+- Name a point in time that is known to be UTC with a `Utc` suffix (`targetTimeUtc`); name a local time with a `Local` suffix. A time that the public API accepts as either (see Time-zone handling) has neither suffix until `TimeSeries.AdaptTimeZone` has converted it. Use `TimeSpan` for durations of a fixed length and `Duration` where months can occur; where a duration has to be a plain number, its name ends with the unit (`delayMs`).
+- Name tuple elements in PascalCase, like properties: `(DateTime Time, double Value)`.
+- Name a method that raises an event `Raise<Event>` (`RaiseRecordAdded`). Name an event handler method `Handle<Source><Event>` (`HandleSourceRecordAdded`), or `Handle<Event>` if the class handles that event from a single source only, and name its parameters `sender` and `args`. Use the `Handle` prefix for event handlers only. An override of an `On<Event>` method that a base class defines keeps its name.
+- Don't add the `Async` suffix to new asynchronous methods. Use it only to tell an asynchronous method from a synchronous one with the same name (`FlushAsync` next to `Flush`), or where an interface or base class prescribes it.
+
+### Language
+
+- `Nullable` and `ImplicitUsings` are enabled in all projects, each in its own `.csproj`.
+- Use the explicit language type keyword instead of `var` for simple types.
+- Use `""` instead of `string.Empty`.
+- Anchor a match of a whole string with `\z`, not `$`, which also matches before a final `\n`. Match ASCII digits with `[0-9]`, not `\d`, which matches any Unicode digit that `int.Parse` rejects.
+- Catch specific exceptions. A broad handler (`catch (Exception)`, bare `catch` or an empty catch block) must not hide an exception without a discoverable reason: it logs the exception, handles it in an obviously proper way, e.g. by reporting an error result to the caller, or has a comment that says why the exception is ignored. A log call needs no additional comment. Rethrow with `throw;`, or wrap the caught exception as `InnerException` of a new one. Throw the most specific exception type that applies, e.g. `ArgumentNullException` rather than `ArgumentException`, and `UnreachableException` for a case that cannot happen.
+- Never drop a `Task` unobserved: its exception would go unnoticed, or end the process if it escapes an `async void` method. Await or return it; a test that calls an asynchronous method is itself declared `async Task`.
+- Read the time and wait only through the host's `TimeProvider`: `GetUtcNow`, `GetLocalNow`, `LocalTimeZone`, `GetTimestamp` with `GetElapsedTime`, `Task.Delay` with the provider, and `CreateTimer`. Never call `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `Stopwatch`, `DateTime.ToLocalTime`, `DateTime.ToUniversalTime`, `TimeZoneInfo.Local`, `Thread.Sleep` or `Task.Delay` without a provider. Convert between UTC and local time in the series' configured `TimeZone`, through `TimeSeries.AdaptTimeZone`. Static code takes the time or the zone as a parameter. Aggregators get the provider through `Aggregator.TimeProvider` and `FileFlexibleTimeSeries` through its `timeProvider` constructor parameter, both defaulting to `TimeProvider.System`; a type that one of them creates gets the same provider passed in. Some code still uses the real clock and is no pattern for new code: the coalescing timer in `Calculation`, the `Stopwatch` and the idle-close timer in `FileFlexibleTimeSeries`, and the `TimeZoneInfo.Local` default of `TimeSeriesConfig.TimeZone`.
+
+### Structure
+
+- Prefer early returns over nested conditions: handle invalid and trivial cases first and keep the main path at the lowest indentation level.
+- Keep a member within 100 lines from its declaration to its closing brace; the XML doc comment above it does not count. About 50 lines fit on one screen and are the better size. A member that a task adds or makes longer must stay within the limit, so the task splits it: extract coherent parts into methods that return what they compute rather than set the caller's variables, so that every assignment stays visible in the caller.
+- Order the members of a type: fields (readonly fields holding injected services first, then other readonly fields, then mutable fields), constructors, events, properties, public methods, private methods, and nested types last.
+- A file holds one main type and is named after it. An interface whose only implementation is the main type may precede it in the same file. Small types that belong to the main type, such as its `EventArgs` classes and the enums of its properties, go into the same file below it (`DurationUnit` in `Duration.cs`).
+- Split a large class that serves several domains into partial class files named `<Class>.<Domain>.cs`, e.g. `TimeSeries.Graph.cs`. The main file `<Class>.cs` keeps the constructor and the fields and helpers that several parts share; a field or helper that only one part uses goes into that part's file.
+- The first member of an enum is its default value: `None` (`TimeSeriesStorageType.None`), `Unknown` (`ConditionState.Unknown`) or the natural initial state, such as `Off`.
+
+### Messages
+
+- Write log messages as message templates with named placeholders in PascalCase, never with string interpolation, and without a trailing period. A log message is a single statement: join a second part with a comma or semicolon instead of starting a new sentence. Refer to an entity by its name in escaped quotes (`"Calculation \"{Description}\" instruction returned an invalid value ({Value}) at {TargetTime}"`).
+- Write exception messages as a short sentence that names the problem and ends with a period: `"Invalid file signature."`, `"Cannot round to a zero-length duration."`.
 
 ## General coding guidelines
 
 - When adding new methods/functions, sections or similar to a set where existing entries are sorted in alphabetical order, also insert new elements in alphabetical order. When renaming elements, move them to maintain the sort order.
 - Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments; find other ways to phrase it, e.g. using colon, semicolon or a new sentence and use a regular hyphen for maths or exceptional cases.
-- Try to limit line length to 100 chars, with tab indentation of 4 columns. Consider it even more when exceeding 120 chars.
+- Keep lines within 100 chars, counting a tab as 4 columns. Go past that only where a break would hurt readability or deviate from similar lines nearby, and rarely past 120. An auto-property declaration such as `public Type Name { get; set; }` stays on one line even when it is longer: once it is wrapped, the formatter requires the accessor braces on lines of their own, which is worse.
+- When wrapping calls, either move all call arguments together on the next line, or move each argument on its own line. Never place more than one argument in a line where all arguments span multiple lines. When wrapping arguments, always wrap the first argument and don't keep it on the line with the method name. Only deviate from this rule for groups of adjacent short arguments that belong together, e.g. coordinates with x and y, or maps with key and value, and where the line length limit is not exceeded.
+- Files use CRLF line endings unless LF endings are necessary (e.g. for Bash scripts), and `.gitattributes` disables git's line ending normalization, so write new and edited files with CRLF. A tool that can only write LF endings needs a conversion of each file it creates to CRLF, e.g. with a short PowerShell command, keeping UTF-8 without BOM; edits keep a file's existing endings.
+- Files use UTF-8 encoding without BOM.
 
 ## Comment policy
 
+- Comments in English only.
 - Wrap comments at 100 chars, with tab indentation of 4 columns, if the comment is multiple lines long. Single-line comments up to 120 chars are acceptable inside a body. Exceeding that makes side-by-side comparisons harder to read.
 - Preserve existing comments verbatim unless your own change makes them incorrect.
 - Don't compare with a previous version of the code, only mention what is there now.
 - When mentioning a code symbol (e.g. an enum flag like "Complete" in PascalCase) that happens to be an adjective or other existing word, preserve the symbol's casing for differentiation.
 - Magic values:
-	- A literal a reader cannot name gets its name, not a sentence: `0x58   // RgbColor`. If the value appears in several places, consider giving it (and related values) a named constant instead of a comment.
+	- A literal a reader cannot name gets its name, not a sentence: `0xef   // UTF-8 BOM`. If the value appears in several places, consider giving it (and related values) a named constant instead of a comment.
 	- A literal needs a reason only when a reader cannot tell from nearby code whether it is right: a margin or timing threshold, a value that must match something outside this file, or an exception carved out of a range.
 	- A size or count whose only job is to fit its content needs neither; if it is wrong, the result shows it.
 	- When the non-obvious part is the approach rather than the number, that is a rejected alternative, not a magic value.
@@ -184,13 +205,14 @@ There is no CI coverage gate – but before declaring a feature "tested" check t
 - Never restate what the code does ("// increment counter").
 - Don't add comments to code that had none, unless the logic is non-obvious.
 - A comment explaining an absence has nothing to attach to, so it has to be phrased as a statement about what is there.
+- Put three spaces between code and a trailing `//` comment on the same line.
 
 ### Function and class header comments
 
 - Open with one short line, phrased so that someone scanning search results can tell whether it is relevant to them:
-	- third person without a subject for anything that acts (`Writes the value to the file.`) or defines (`Defines the supported protocols.`)
-	- a plain noun phrase for anything that only holds a value (`The unique ID of the dashboard.`)
-- Use one of the two forms throughout a type; do not mix `Gets or sets the ...` and `The ...` for properties in the same class.
+	- third person without a subject for anything that acts (`Notifies of a new record that was added to the time series.`) or defines (`Defines the storage type for time series data.`)
+	- a plain noun phrase for anything that only holds a value (`The series this one feeds.`)
+- Use one of the two forms throughout a type; do not mix `Gets or sets the ...` and `The ...` for properties in the same class. In an existing type, keep the form it already uses.
 - Add more only where a reader needs it in order not to break the code, and cannot get it from the code itself or its immediate surroundings (examples below). Having nothing to add is the normal case.
 	- an ordering constraint
 	- an invariant
@@ -199,4 +221,69 @@ There is no CI coverage gate – but before declaring a feature "tested" check t
 	- an approach that was tried and does not work
 	- why something a reader would expect to find is deliberately absent
 - Prefer explaining why over what. The test is whether a reader could recover the sentence at a glance from the body itself; if they could, cut it.
-- When adding or changing a public, protected or exported member, give it a comment that at least states what it does.
+- When adding or changing a public, protected or exported member, give it a comment that at least states what it does. Also describe private members where it provides value and cannot easily be derived from the code. Prefer a more descriptive name over a simple description, e.g. `modifiedPartitions` instead of `partitions` with a comment stating "the partitions that were modified".
+- Use XML doc comments with a `<summary>` element for the most important part and an optional `<remarks>` for details or the why. `<param>` and `<returns>` may be omitted if obvious from the names; but must be complete if used. An `async Task` method without a true return value needs no `<returns>`. Keep `<param>` tags and contents in one line and indent wrapped lines with two spaces. Use `<para>` for longer remarks.
+- In XML doc comments, refer to types and members with `<see cref="..."/>` and to parameters with `<paramref name="..."/>` (or `<typeparamref name="..."/>`), so the references follow renames.
+- The library generates its XML documentation file (`GenerateDocumentationFile`), so the build warns about a public or protected member without a doc comment (CS1591), an ambiguous or unresolved `cref` (CS0419, CS1574) and a `<param>` tag that does not match the parameters (CS1572, CS1573). A change adds none of these warnings to the members it touches.
+
+## Unit test guidelines
+
+### Projects and naming
+
+- Unit tests live in `Unclassified.TimeData.UnitTests/` (MSTest). A test class is named `XxxShould` after the type whose behaviour it shows. Tests of the failure behaviour of that type (exceptions, rejected input) go into a second class `XxxShouldFailTo` next to it, with method names that complete that sentence (`DurationShouldFailTo.ParseComponentTooLarge`). An abstract test class shared by several implementations gets an abstract `XxxShouldFailTo` counterpart in the same way (`FlexibleTimeSeriesShouldFailTo`).
+- Each `[TestMethod]` covers exactly one behaviour. Name it in concise PascalCase that completes the `XxxShould` sentence, without articles unless the name would be misread without them (`CarryForwardFromPreviousInterval`, not `CarryTheValueForwardFromThePreviousInterval`).
+- A test file mirrors the directory and namespace of the type under test: `Unclassified.TimeData/Storage/FileFixedTimeSeries.cs` is tested in `Unclassified.TimeData.UnitTests/Storage/FileFixedTimeSeriesShould.cs`, namespace `Unclassified.TimeData.UnitTests.Storage`. Split a large test class into partial class files by domain, like other classes.
+- A type with several entry points whose tests would make one class too large may have one test class per entry point, named `<Type><Domain>Should` (`AggregatorInitializeShould`, `ValueCalculationTickShould`).
+- Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
+- Separate arrange, act and assert by blank lines.
+- Test methods need no XML doc comment, since the method name states the behaviour. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup, such as the series it creates or the files it expects in its directory.
+
+### Where test knowledge goes
+
+- This file only holds what applies to more than one test class. A detail of one test helper goes into the helper's header comments, and a detail of one test class into its `<remarks>`.
+
+### Test project setup
+
+- The library makes its internal types visible to the test project with `InternalsVisibleTo` (in `Unclassified.TimeData.csproj`), so tests call them directly instead of making them public.
+- Run the tests with `dotnet test --project Unclassified.TimeData.UnitTests`. `global.json` selects the Microsoft.Testing.Platform runner, so the test project must keep `EnableMSTestRunner`.
+
+### Test doubles
+
+- Use real collaborators, not a mocking library. The only boundary to the outside world is the file system: a test of a file series uses a real temporary directory that it deletes afterwards (`TempDirectory`, which the fixtures below own). Where a test needs to observe a collaborator, a small helper derives from the real type or implements the real interface: `CountingFlexibleTimeSeries` counts the read calls of a `FileFlexibleTimeSeries`, `CapturingLogger` records log calls, and `FixedTimeProvider` is a clock that stands still.
+- Keep shared test setup in helpers in a `TestSupport/` directory of the test project, namespace `Unclassified.TimeData.UnitTests.TestSupport`, which the test project imports globally.
+
+### Test data
+
+- Feed the code under test the way it receives data in operation: add source records through `AddOrUpdate`, so that the `RecordAdded` events reach the aggregators and calculations as they do in a host, rather than calling an aggregator's `Add` directly, unless `Add` is the behaviour under test.
+- Build timestamps from `TestHelper.TestAnchorDate` (resolves to `DateTime.UtcNow.Date`) with `fixture.At("6:00")`. The argument is an offset from the anchor in standard `TimeSpan` format, so `"6:30"` is +6:30 and `"2.05:00"` is +2 days 5:00 (negatives like `"-2.04:00"` work too). Never call `DateTime.UtcNow` directly from a test. A test that depends on the clock sets `Aggregator.TimeProvider` or passes the `timeProvider` of `FileFlexibleTimeSeries`, with a `FixedTimeProvider`.
+
+### Shared state
+
+- A test never depends on what an earlier test left behind: it creates the series and the files it needs itself.
+- Tests run in parallel per method (`MSTestSettings.cs`). Mark a test that changes static state `[DoNotParallelize]`, on the line of `[TestMethod]`: `[TestMethod, DoNotParallelize]`.
+- A test that changes static state restores it in `finally`, in addition to being marked `[DoNotParallelize]`, so that later tests see the original value.
+
+### Aggregator tests
+
+The aggregator tests need to verify state that accumulates across many source records, so they centre on `SeriesFixture` plus its `Step` helper rather than naive `Assert.*` chains.
+
+- **Setup**: use `SeriesFixture` (`TestSupport/SeriesFixture.cs`) for tests that need a `FlexibleTimeSeries` source + `FixedTimeSeries` destination. It owns the temp directory, both series, and the captured `RecordAdded` event payload, and disposes everything on test exit. Pass a `destConfig` argument only when you need something other than the default with-min/max destination (e.g. `DurationAggregator` tests use `SeriesFixture.DefaultHourlyDestConfig()`). Moving aggregators use `MovingFixture` instead.
+- **Loop tests**: for temporal-accumulation flows where each new record's assertion depends on prior records, use `fixture.Step(index, addTime, addValue[, addFlags], f => { ... })`. `Step` builds a record at `addTime` (relative to the anchor), calls `Source.AddOrUpdate`, runs the assertion lambda, **catches the failure**, tags it with `[step N]`, and continues – so one bad expectation does not hide the next ten. Call `fixture.AssertAllStepsPassed()` once at the end of the loop to surface collected failures (the fixture's `Dispose` fails loudly if you used `Step` but forgot this call). Use `StepNoAdd(index, ...)` for assertions about state changes triggered by something other than a new source record (e.g. `aggregator.FinishInterval`).
+- **Scenario tests**: name them so they complete the `XxxAggregatorShould` sentence (e.g. `AggregateUnratedValues`, `CarryForwardFromPreviousInterval`). Build the scenario from the minimum number of records needed to demonstrate the rule; don't replay an unrelated canonical sequence as setup. Keep the record times/values self-explanatory (prefer half/quarter hours, or 6-minute steps when finer time-weighting is needed) and comment only the non-obvious. **Records placed exactly on an interval boundary skip the aggregator's carry-forward path** (the previous interval's last value is only carried into a new interval when the new interval's first record is some time *after* the boundary) – so put scenario records a few minutes into the interval (e.g. `f.At("10:15")`, not `f.At("10:00")`) when you want to exercise that behavior; `SuppressCarryForwardForRecordAtIntervalStart` tests the opposite. The `IgnoreRecordOlderThanLength` and `UpdatePastIntervalsWhenOutOfOrderEarlierTime` tests in each aggregator file are the template for a minimal standalone scenario.
+- **Convenience asserts**: `fixture.AssertDestAt("6:00", expected[, flags])`, `AssertDestAtWithMinMax("6:00", value, min, max[, flags])` (only AverageAggregator emits distinct min/max), `AssertDestEmptyAt`, `AssertDestMissingAt` – all pick up the current step index automatically inside a `Step` block so failure messages remain self-identifying.
+- **Re-deriving expectations**: when an aggregator change invalidates expected values, drop a temporary `[TestMethod]` that loops the canonical record sequence and calls `fixture.DumpDestExpectations(daysOffset, hourStart, hourEnd)` after each step. Read the stdout to update test expectations, then delete the diagnostic method before committing.
+- **Coverage for a new aggregator**: provide one focused test per behaviour. The sub-points below define the standard catalogue and the aggregator-specific expectations to assert.
+  - **Scenario catalogue** (mirror across aggregators so they compare side by side): `AggregateUnratedValues`, `AggregateRatedValues`, `AggregateValuesWithOtherFlags`, `AggregateWithMissingRecordInInterval`, `MarkIntervalMissingWhenAllRecordsMissing`, `CarryMissingForwardToFollowingIntervals`, `CarryForwardFromPreviousInterval`, `CarryForwardAcrossSkippedIntervals`, `AggregateOutOfOrderRecordsWithinInterval`, `FinishIntervalForcesCompletion`, plus `CarryForwardPreservesRatingsAndFlags` and `SuppressCarryForwardForRecordAtIntervalStart` for carry-forward aggregators. Use the *same* record times/values per scenario across aggregators; only the expected outputs differ.
+  - **Rating/flag handling is aggregator-specific** – assert the actual behaviour: Average/Minimum/Maximum propagate ratings (max-severity wins) and OR in Implausible/Incomplete/Provisional; Sum and Difference ignore ratings but pass Implausible/Incomplete/Provisional through; Duration, Count and Changes ignore every flag except Missing (Duration has no `CarryForwardPreservesRatingsAndFlags` test for that reason, and Count and Changes do not carry forward at all); First and Last pass through only the chosen record's rating and flags. First does not mark a still-open interval `Provisional` like the others: its first value is final once chosen, so First sets `Provisional` only on an interim all-missing open interval (which a later non-missing record would replace).
+  - **Incomplete vs. Provisional in expectations**: assert `Provisional` for a still-open (unfinished) interval and `Incomplete` for missing or excluded source data; both apply at once when an unfinished interval already contains missing/excluded records. A finished interval keeps `Incomplete` but never `Provisional`.
+  - **Missing handling**: Missing always raises Incomplete for the accumulating aggregators, and an all-missing interval becomes Missing (Sum, Count, Changes), stays empty (Difference, which needs two valid records to compute anything), or is marked Missing and carried forward (Average/Minimum/Maximum/Duration/First/Last). Count excludes missing records from the count; Changes cannot count a change across a missing baseline (like Difference's default), so the record after a missing one is not counted but still becomes the next baseline. First and Last skip missing records when choosing the value, so a missing record alongside a valid chosen value neither changes the value nor raises Incomplete; only an all-missing interval is marked Missing. For First that all-missing interval is also `Provisional` while still open, because a later non-missing record would become the first value and replace it.
+  - **One fixed set-up per test**: `DurationAggregator` uses a single value-range set per method and adds dedicated `AggregateDurationFor{SingleValue,FiniteRange,OpenRange,MultipleRanges}` tests for the range kinds; aggregator-specific gaps get their own methods (e.g. `DifferenceAggregator` adds `IgnoreChangesExceedingMaxChangeRate` and `NegateDifferences`; `ChangesAggregator` adds `CountRepeatedValuesAsNoChange`).
+  - **Structural tests round out coverage**: `IgnoreRecordOlderThanLength`, `UpdatePastIntervalsWhenOutOfOrderEarlierTime`, `AggregateExistingData` (`Initialize` replay from an existing source), and `AggregateTwoLevels`/`AggregateTwoLevelsWithMissing` (chained aggregation); still exercise `Recalculate(from)` and `Initialize` resume-from-partial-interval where relevant.
+
+### Calculation tests
+
+Calculation tests (`Unclassified.TimeData.UnitTests/Calculations/`) use `CalculationFixture` instead of `SeriesFixture`: it owns a temp directory plus `Flexible`/`Fixed` source and destination series, and `Capture(destination)` records every record the destination emits, persisted or not, into `Emitted`. This matters because a `ContinuousDurationCalculation`'s live running value and its revocation only ever appear as emitted (`ProcessingFlags.DoNotPersist`) records, never as something `Get`/`GetRange` can read back.
+
+### Flexible series tests
+
+The behaviour both flexible series share lives in the abstract `FlexibleTimeSeriesShould` (`Unclassified.TimeData.UnitTests/Storage/`), which creates its series through the abstract `CreateSeries` and is run by `FileFlexibleTimeSeriesShould` and `MemoryFlexibleTimeSeriesShould`; the shared failure tests live in `FlexibleTimeSeriesShouldFailTo` in the same way. Put a new behaviour test there unless it concerns files (persistence across instances, file layout, sorting, `Optimize`, `PurgeFiles`, idle closing) or only the in-memory retention.

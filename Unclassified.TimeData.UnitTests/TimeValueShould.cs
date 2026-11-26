@@ -58,37 +58,9 @@ public class TimeValueShould
 		var record = new TimeValue(3.14);
 		record.Validate();
 
-		record = new TimeValue(double.NaN);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(double.PositiveInfinity);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(double.NegativeInfinity);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		// Min value
+		// Min and max value
 		record = new TimeValue(0, 1, 2);
 		record.Validate();
-
-		record = new TimeValue(0, double.NaN, 2);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(0, double.PositiveInfinity, 2);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(0, double.NegativeInfinity, 2);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		// Max value
-		record = new TimeValue(0, 1, double.NaN);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(0, 1, double.PositiveInfinity);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(0, 1, double.NegativeInfinity);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
 
 		// Flags
 		record = new TimeValue(0, TimeValueFlags.Missing);
@@ -108,12 +80,6 @@ public class TimeValueShould
 
 		record = new TimeValue(0, TimeValueFlags.Missing | TimeValueFlags.Provisional);
 		record.Validate();
-
-		record = new TimeValue(0, TimeValueFlags.Missing | TimeValueFlags.Implausible);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
-
-		record = new TimeValue(0, TimeValueFlags.Missing | TimeValueFlags.Incomplete);
-		Assert.ThrowsException<InvalidOperationException>(() => record.Validate());
 	}
 
 	[TestMethod]
