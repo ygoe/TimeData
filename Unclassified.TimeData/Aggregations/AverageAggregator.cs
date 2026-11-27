@@ -95,6 +95,9 @@ public class AverageAggregator : IntervalAggregator
 
 		//Log($"Start -> GenerateValue");
 		GenerateValue(state.Clone(), IntervalStartUtc, IntervalEndUtc);
+		// Without a record in or before the interval, nothing is left to carry forward
+		if (records.Count == 0)
+			DeleteDestinationRecord(IntervalStartUtc);
 
 		if (record != default)
 			UpdateFollowingIntervals(record);
@@ -141,11 +144,13 @@ public class AverageAggregator : IntervalAggregator
 
 	private void UpdateFollowingIntervals(TimeValue record)
 	{
-		if (record.Time == LastAddRecordTime && LastSourceRecordTime >= IntervalEndUtc)
+		if (IsLastRecordOfInterval(record) && LastSourceRecordTime >= IntervalEndUtc)
 		{
 			// The updated record is the last of its interval, and there are more intervals in the
 			// source series
 			var intervalStart = IntervalEnd;
+			// The record itself for an addition, the remaining last record for a deletion
+			var carry = state.LastRecord;
 			while (true)
 			{
 				var intervalEnd = intervalStart + destination.Config.Interval;
@@ -172,13 +177,14 @@ public class AverageAggregator : IntervalAggregator
 						// The interval doesn't start immediately with its own value, so the
 						// previous interval still affects this
 						var otherState = new State();
-						UpdateMinMax(ref otherState.Min, ref otherState.Max, record);
+						if (!carry.IsEmpty)
+							UpdateMinMax(ref otherState.Min, ref otherState.Max, carry);
 
 						// Cover the time between the interval start and the first interval record.
 						// The carry value only fills the gap before records[0]; the spans between
 						// later records are covered by their own values inside the loop.
-						if (!record.IsMissing)
-							AddToState(otherState, intervalStartUtc, intervalStartUtc, records[0].Time, record.Value);
+						if (!carry.IsEmpty && !carry.IsMissing)
+							AddToState(otherState, intervalStartUtc, intervalStartUtc, records[0].Time, carry.Value);
 
 						for (int i = 0; i < records.Count; i++)
 						{
@@ -211,10 +217,15 @@ public class AverageAggregator : IntervalAggregator
 					// ends there
 					break;
 				}
+				else if (carry.IsEmpty)
+				{
+					// The interval has no own values and there is no value before it
+					DeleteDestinationRecord(intervalStartUtc);
+				}
 				else
 				{
 					// The interval has no own values, so the last value before it applies
-					var newRecord = new TimeValue(intervalStart, record.Value, record.Value, record.Value, record.Flags);
+					var newRecord = new TimeValue(intervalStart, carry.Value, carry.Value, carry.Value, carry.Flags);
 					Log($"UpdateFollowingIntervals (empty interval): Writing record: {newRecord}");
 					destination.AddOrUpdate(newRecord);
 				}

@@ -816,6 +816,26 @@ public class DifferenceAggregatorShould
 		f.AssertDestAt("10:00", 55, TimeValueFlags.Provisional);
 	}
 
+	[TestMethod]
+	public void DeleteResultWhenIntervalLosesItsDifference()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 100);
+		f.AddSourceRecord("6:30", 110);
+		f.AddSourceRecord("7:15", 130);
+		f.AssertDestAt("6:00", 10);
+		f.AssertDestAt("7:00", 20, TimeValueFlags.Provisional);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("6:30")));
+
+		// A single record yields no difference
+		f.AssertDestEmptyAt("6:00");
+		// 6:15 is the new baseline of 7:15
+		f.AssertDestAt("7:00", 30, TimeValueFlags.Provisional);
+	}
+
 	/// <summary>
 	/// Aggregating a realistic batch of source data must yield correct per-interval results despite
 	/// out-of-order, replaced, and out-of-window records.

@@ -458,6 +458,22 @@ public class CountAggregatorShould
 		f.AssertDestAt("10:00", 1, TimeValueFlags.Provisional);
 	}
 
+	[TestMethod]
+	public void DeleteResultWhenIntervalLosesItsRecords()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new CountAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10);
+		f.AddSourceRecord("7:15", 20);
+		f.AssertDestAt("6:00", 1);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("6:15")));
+
+		f.AssertDestEmptyAt("6:00");
+		f.AssertDestAt("7:00", 1, TimeValueFlags.Provisional);
+	}
+
 	/// <summary>
 	/// Aggregating a realistic batch of source data must yield correct per-interval counts despite
 	/// out-of-order, replaced, and out-of-window records.

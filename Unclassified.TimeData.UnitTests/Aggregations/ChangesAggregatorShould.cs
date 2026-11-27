@@ -546,6 +546,24 @@ public class ChangesAggregatorShould
 		f.AssertDestAt("10:00", 2, TimeValueFlags.Provisional);
 	}
 
+	[TestMethod]
+	public void DeleteResultWhenIntervalLosesItsRecords()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new ChangesAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10);
+		f.AddSourceRecord("7:15", 20);
+		f.AssertDestAt("6:00", 0);
+		f.AssertDestAt("7:00", 1, TimeValueFlags.Provisional);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("6:15")));
+
+		f.AssertDestEmptyAt("6:00");
+		// 7:15 lost its baseline, so it is no change any more
+		f.AssertDestAt("7:00", 0, TimeValueFlags.Provisional);
+	}
+
 	/// <summary>
 	/// Aggregating a realistic batch of source data must yield correct per-interval change counts
 	/// despite out-of-order, replaced, and out-of-window records.

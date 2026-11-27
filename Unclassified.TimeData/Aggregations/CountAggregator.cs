@@ -113,6 +113,10 @@ public class CountAggregator : IntervalAggregator
 			var newRecord = new TimeValue(intervalStartUtc, state.Count, state.Flags);
 			destination.AddOrUpdate(newRecord);
 		}
+		else
+		{
+			DeleteDestinationRecord(intervalStartUtc);
+		}
 	}
 
 	// Derives the flags purely from the missing counts, because the result is a count, not a value,

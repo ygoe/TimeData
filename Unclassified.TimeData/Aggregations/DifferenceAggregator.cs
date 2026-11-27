@@ -207,7 +207,7 @@ public class DifferenceAggregator : IntervalAggregator
 
 	private void UpdateFollowingIntervals(TimeValue record)
 	{
-		if (record.Time == LastAddRecordTime && LastSourceRecordTime >= IntervalEndUtc)
+		if (IsLastRecordOfInterval(record) && LastSourceRecordTime >= IntervalEndUtc)
 		{
 			// The updated record is the last of its interval, and there are more intervals in the
 			// source series
@@ -271,9 +271,7 @@ public class DifferenceAggregator : IntervalAggregator
 				else
 				{
 					// The interval has no own values
-					var newRecord = TimeValue.EmptyFor(intervalStart);
-					Log($"UpdateFollowingIntervals (empty interval): Writing record: {newRecord}");
-					destination.AddOrUpdate(newRecord);
+					DeleteDestinationRecord(intervalStartUtc);
 				}
 				intervalStart = intervalEnd;
 				otherState = new()
@@ -301,6 +299,10 @@ public class DifferenceAggregator : IntervalAggregator
 			var newRecord = new TimeValue(intervalStartUtc, (double)state.Diff, state.Flags);
 			Log($"GenerateValue: Writing record: {newRecord}");
 			destination.AddOrUpdate(newRecord);
+		}
+		else
+		{
+			DeleteDestinationRecord(intervalStartUtc);
 		}
 	}
 

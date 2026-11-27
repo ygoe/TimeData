@@ -70,6 +70,9 @@ public class LastAggregator : IntervalAggregator
 
 		//Log($"Start -> GenerateValue");
 		GenerateValue(state.Clone(), IntervalStartUtc, IntervalEndUtc);
+		// Without a record in or before the interval, nothing is left to carry forward
+		if (records.Count == 0)
+			DeleteDestinationRecord(IntervalStartUtc);
 
 		if (record != default)
 			UpdateFollowingIntervals(record);
@@ -104,11 +107,13 @@ public class LastAggregator : IntervalAggregator
 
 	private void UpdateFollowingIntervals(TimeValue record)
 	{
-		if (record.Time == LastAddRecordTime && LastSourceRecordTime >= IntervalEndUtc)
+		if (IsLastRecordOfInterval(record) && LastSourceRecordTime >= IntervalEndUtc)
 		{
 			// The updated record is the last of its interval, and there are more intervals in the
 			// source series
 			var intervalStart = IntervalEnd;
+			// The record itself for an addition, the remaining last record for a deletion
+			var carry = state.LastRecord;
 			while (true)
 			{
 				var intervalEnd = intervalStart + destination.Config.Interval;
@@ -138,8 +143,8 @@ public class LastAggregator : IntervalAggregator
 
 						// The carried value covers the gap before the first record but is replaced
 						// by every later in-interval record
-						if (!record.IsMissing)
-							AddToState(otherState, record);
+						if (!carry.IsEmpty && !carry.IsMissing)
+							AddToState(otherState, carry);
 
 						for (int i = 0; i < records.Count; i++)
 						{
@@ -158,10 +163,15 @@ public class LastAggregator : IntervalAggregator
 					// ends there
 					break;
 				}
+				else if (carry.IsEmpty)
+				{
+					// The interval has no own values and there is no value before it
+					DeleteDestinationRecord(intervalStartUtc);
+				}
 				else
 				{
 					// The interval has no own values, so the last value before it applies
-					var newRecord = CarryRecord(intervalStart, record, record.Flags);
+					var newRecord = CarryRecord(intervalStart, carry, carry.Flags);
 					Log($"UpdateFollowingIntervals (empty interval): Writing record: {newRecord}");
 					destination.AddOrUpdate(newRecord);
 				}

@@ -75,6 +75,9 @@ public class MaximumAggregator : IntervalAggregator
 
 		//Log($"Start -> GenerateValue");
 		GenerateValue(state.Clone(), IntervalStartUtc, IntervalEndUtc);
+		// Without a record in or before the interval, nothing is left to carry forward
+		if (records.Count == 0)
+			DeleteDestinationRecord(IntervalStartUtc);
 
 		if (record != default)
 			UpdateFollowingIntervals(record);
@@ -116,11 +119,13 @@ public class MaximumAggregator : IntervalAggregator
 
 	private void UpdateFollowingIntervals(TimeValue record)
 	{
-		if (record.Time == LastAddRecordTime && LastSourceRecordTime >= IntervalEndUtc)
+		if (IsLastRecordOfInterval(record) && LastSourceRecordTime >= IntervalEndUtc)
 		{
 			// The updated record is the last of its interval, and there are more intervals in the
 			// source series
 			var intervalStart = IntervalEnd;
+			// The record itself for an addition, the remaining last record for a deletion
+			var carry = state.LastRecord;
 			while (true)
 			{
 				var intervalEnd = intervalStart + destination.Config.Interval;
@@ -151,9 +156,9 @@ public class MaximumAggregator : IntervalAggregator
 						// Cover the time between the interval start and the first interval record.
 						// The carry value only fills the gap before the first record; later records
 						// contribute their own values inside the loop.
-						if (!record.IsMissing)
+						if (!carry.IsEmpty && !carry.IsMissing)
 						{
-							double value = source.Config.HasMinMaxValues ? record.MaxValue : record.Value;
+							double value = source.Config.HasMinMaxValues ? carry.MaxValue : carry.Value;
 							AddToState(otherState, value);
 						}
 
@@ -182,10 +187,15 @@ public class MaximumAggregator : IntervalAggregator
 					// ends there
 					break;
 				}
+				else if (carry.IsEmpty)
+				{
+					// The interval has no own values and there is no value before it
+					DeleteDestinationRecord(intervalStartUtc);
+				}
 				else
 				{
 					// The interval has no own values, so the last value before it applies
-					var newRecord = new TimeValue(intervalStart, record.Value, record.Value, record.Value, record.Flags);
+					var newRecord = new TimeValue(intervalStart, carry.Value, carry.Value, carry.Value, carry.Flags);
 					Log($"UpdateFollowingIntervals (empty interval): Writing record: {newRecord}");
 					destination.AddOrUpdate(newRecord);
 				}

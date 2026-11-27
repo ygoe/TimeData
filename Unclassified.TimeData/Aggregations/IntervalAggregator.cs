@@ -526,6 +526,38 @@ public abstract class IntervalAggregator : Aggregator
 	}
 
 	/// <summary>
+	/// Deletes the destination record of an interval that yields no result, if one exists.
+	/// </summary>
+	/// <param name="intervalStartUtc">The start time of the interval, in UTC.</param>
+	/// <remarks>
+	/// An aggregator that writes nothing for an interval without a result must call this instead,
+	/// because a recompute after a source record was deleted can take a result away that an earlier
+	/// pass wrote. The record is read first so that intervals that never had a result cause no
+	/// write.
+	/// </remarks>
+	protected void DeleteDestinationRecord(DateTime intervalStartUtc)
+	{
+		if (!destination.Get(intervalStartUtc).IsEmpty)
+			destination.AddOrUpdate(TimeValue.EmptyFor(intervalStartUtc));
+	}
+
+	/// <summary>
+	/// Determines whether a processed record is the last record of the current interval, or for a
+	/// deletion was the last one, so that a following interval may use it as its baseline.
+	/// </summary>
+	/// <param name="record">The record that was just processed by <see cref="Start"/> or
+	///   <see cref="Update"/>, with UTC time.</param>
+	/// <remarks>
+	/// Must be called after <see cref="LastAddRecordTime"/> was set from the interval's remaining
+	/// records. A deletion lies after them when it removed the last record, but only counts if it
+	/// lies within the current interval, because the skip-fill in <see cref="Add(TimeValue)"/>
+	/// passes a later record to the skipped intervals.
+	/// </remarks>
+	protected bool IsLastRecordOfInterval(TimeValue record) =>
+		record.Time == LastAddRecordTime ||
+		record.IsEmpty && record.Time > LastAddRecordTime && record.Time < IntervalEndUtc;
+
+	/// <summary>
 	/// Gets the source records of the current interval, optionally prepended with the latest
 	/// records from before the interval start to carry a value forward into the interval.
 	/// </summary>

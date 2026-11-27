@@ -677,4 +677,40 @@ public class DurationAggregatorShould
 
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 5)]));
 	}
+
+	[TestMethod]
+	public void DeleteResultWhenNothingIsLeftToCarryForward()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 1);
+		f.AddSourceRecord("7:15", 5);
+		f.AddSourceRecord("9:15", 1);
+		f.AddSourceRecord("10:15", 5);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("6:15")));
+
+		f.AssertDestEmptyAt("6:00");
+		// The in-range value before 7:15 is gone
+		f.AssertDestAt("7:00", 0);
+	}
+
+	[TestMethod]
+	public void CarryRemainingRecordForwardAfterDelete()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 1);
+		f.AddSourceRecord("7:15", 5);
+		f.AddSourceRecord("9:15", 1);
+		f.AddSourceRecord("10:15", 5);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("7:15")));
+
+		f.AssertDestAt("7:00", 60 * 60);
+		f.AssertDestAt("8:00", 60 * 60);
+		f.AssertDestAt("9:00", 60 * 60);
+	}
 }

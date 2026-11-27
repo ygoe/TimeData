@@ -128,7 +128,7 @@ public class ChangesAggregator : IntervalAggregator
 
 	private void UpdateFollowingIntervals(TimeValue record)
 	{
-		if (record.Time == LastAddRecordTime && LastSourceRecordTime >= IntervalEndUtc)
+		if (IsLastRecordOfInterval(record) && LastSourceRecordTime >= IntervalEndUtc)
 		{
 			// The updated record is the last of its interval, and there are more intervals in the
 			// source series
@@ -179,8 +179,7 @@ public class ChangesAggregator : IntervalAggregator
 				else
 				{
 					// The interval has no own values
-					var newRecord = TimeValue.EmptyFor(intervalStart);
-					destination.AddOrUpdate(newRecord);
+					DeleteDestinationRecord(intervalStartUtc);
 				}
 				intervalStart = intervalEnd;
 				otherState = new()
@@ -206,6 +205,10 @@ public class ChangesAggregator : IntervalAggregator
 		{
 			var newRecord = new TimeValue(intervalStartUtc, state.Changes, state.Flags);
 			destination.AddOrUpdate(newRecord);
+		}
+		else
+		{
+			DeleteDestinationRecord(intervalStartUtc);
 		}
 	}
 

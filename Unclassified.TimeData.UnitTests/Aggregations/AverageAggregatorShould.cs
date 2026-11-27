@@ -921,4 +921,41 @@ public class AverageAggregatorShould
 		dest2Record = dest2Series.Get(startTime.AddMinutes(40));
 		Assert.IsFalse(dest2Record.IsMissing);
 	}
+
+	[TestMethod]
+	public void DeleteResultWhenNothingIsLeftToCarryForward()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10);
+		f.AddSourceRecord("7:15", 20);
+		f.AddSourceRecord("9:15", 30);
+		f.AddSourceRecord("10:15", 40);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("6:15")));
+
+		f.AssertDestEmptyAt("6:00");
+		// Nothing is known before 7:15 any more
+		f.AssertDestAt("7:00", 20);
+	}
+
+	[TestMethod]
+	public void CarryRemainingRecordForwardAfterDelete()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10);
+		f.AddSourceRecord("7:15", 20);
+		f.AddSourceRecord("9:15", 30);
+		f.AddSourceRecord("10:15", 40);
+
+		f.Source.AddOrUpdate(TimeValue.EmptyFor(f.At("7:15")));
+
+		f.AssertDestAt("7:00", 10);
+		f.AssertDestAt("8:00", 10);
+		// 15 minutes of 10, 45 minutes of 30
+		f.AssertDestAt("9:00", 25);
+	}
 }

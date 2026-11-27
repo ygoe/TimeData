@@ -116,6 +116,10 @@ public class SumAggregator : IntervalAggregator
 			Log($"GenerateValue: Writing record: {newRecord}");
 			destination.AddOrUpdate(newRecord);
 		}
+		else
+		{
+			DeleteDestinationRecord(intervalStartUtc);
+		}
 	}
 
 	private static void AddToState(State state, double value)

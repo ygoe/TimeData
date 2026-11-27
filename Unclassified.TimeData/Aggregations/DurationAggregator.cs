@@ -114,6 +114,9 @@ public class DurationAggregator : IntervalAggregator
 			UpdateLastSourceRecordTime(record);
 
 		GenerateValue(state.Clone(), IntervalStartUtc, IntervalEndUtc);
+		// Without a record in or before the interval, nothing is left to carry forward
+		if (records.Count == 0)
+			DeleteDestinationRecord(IntervalStartUtc);
 
 		if (record != default)
 			UpdateFollowingIntervals(record);
@@ -157,11 +160,13 @@ public class DurationAggregator : IntervalAggregator
 
 	private void UpdateFollowingIntervals(TimeValue record)
 	{
-		if (record.Time == LastAddRecordTime && LastSourceRecordTime >= IntervalEndUtc)
+		if (IsLastRecordOfInterval(record) && LastSourceRecordTime >= IntervalEndUtc)
 		{
 			// The updated record is the last of its interval, and there are more intervals in the
 			// source series
 			var intervalStart = IntervalEnd;
+			// The record itself for an addition, the remaining last record for a deletion
+			var carry = state.LastRecord;
 			while (true)
 			{
 				var intervalEnd = intervalStart + destination.Config.Interval;
@@ -189,13 +194,14 @@ public class DurationAggregator : IntervalAggregator
 						// previous interval still affects this
 						var otherState = new State();
 						// The carried-forward previous record affects the interval, count it too.
-						otherState.CountRecord(record);
+						if (!carry.IsEmpty)
+							otherState.CountRecord(carry);
 
 						// Cover the time between the interval start and the first interval record.
 						// The carry value only fills the gap before records[0]; the spans between
 						// later records are covered by their own values inside the loop.
-						if (!record.IsMissing)
-							AddToState(otherState, intervalStartUtc, intervalStartUtc, records[0].Time, record.Value);
+						if (!carry.IsEmpty && !carry.IsMissing)
+							AddToState(otherState, intervalStartUtc, intervalStartUtc, records[0].Time, carry.Value);
 
 						for (int i = 0; i < records.Count; i++)
 						{
@@ -225,14 +231,19 @@ public class DurationAggregator : IntervalAggregator
 					// ends there
 					break;
 				}
+				else if (carry.IsEmpty)
+				{
+					// The interval has no own values and there is no value before it
+					DeleteDestinationRecord(intervalStartUtc);
+				}
 				else
 				{
 					// The interval has no own values, so the last value before it applies
 					double value = 0;
-					if (IsInRange(record.Value))
+					if (IsInRange(carry.Value))
 						value = (intervalEndUtc - intervalStartUtc).TotalSeconds;
 
-					var newRecord = new TimeValue(intervalStart, value, record.Flags);
+					var newRecord = new TimeValue(intervalStart, value, carry.Flags);
 					destination.AddOrUpdate(newRecord);
 				}
 				intervalStart = intervalEnd;
