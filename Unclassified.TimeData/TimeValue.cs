@@ -16,7 +16,8 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	/// An empty record with no time (actually DateTime.MinValue) and no value (actually 0).
 	/// This record is used to represent the absence of a record without a specific time.
 	/// </summary>
-	public static TimeValue Empty { get; } = new(default, default, TimeValueFlags.EmptyRecord);
+	public static TimeValue Empty { get; } =
+		new(DateTime.SpecifyKind(default, DateTimeKind.Utc), default, TimeValueFlags.EmptyRecord);
 
 	/// <summary>
 	/// Gets an empty record with the specified time and no value. This record is used to represent
@@ -144,7 +145,7 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	public TimeValue(DateTime time, double value, double minValue, double maxValue, TimeValueFlags flags)
 	{
 		flags &= ~TimeValueFlags.Local;
-		if (time.Kind != DateTimeKind.Utc && flags != TimeValueFlags.EmptyRecord)
+		if (time.Kind != DateTimeKind.Utc)
 			flags |= TimeValueFlags.Local;
 
 		ulong timeMilliseconds = (ulong)(time.Ticks / TimeSpan.TicksPerMillisecond);

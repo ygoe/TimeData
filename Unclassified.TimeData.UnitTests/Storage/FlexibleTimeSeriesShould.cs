@@ -433,6 +433,30 @@ public abstract class FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void DeleteRecordByLocalTime()
+	{
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")
+		};
+		var record1 = new TimeValue(new DateTime(2024, 1, 10, 6, 0, 0, DateTimeKind.Utc), 11);
+		var record2 = new TimeValue(new DateTime(2024, 1, 10, 8, 0, 0, DateTimeKind.Utc), 22);
+		using var series = CreateSeries("", config);
+		series.AddOrUpdate(record1);
+		series.AddOrUpdate(record2);
+
+		// 07:00 in Berlin (UTC+1 in January) is record1
+		var localTime = new DateTime(2024, 1, 10, 7, 0, 0, DateTimeKind.Unspecified);
+		series.AddOrUpdate(TimeValue.EmptyFor(localTime));
+
+		var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
+		TestHelper.AssertRecords([record2], readRecords);
+	}
+
+	[TestMethod]
 	public void ChangeLength()
 	{
 		var config = new TimeSeriesConfig()

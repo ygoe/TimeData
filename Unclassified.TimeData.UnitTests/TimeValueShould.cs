@@ -18,6 +18,29 @@ public class TimeValueShould
 	}
 
 	[TestMethod]
+	public void KeepEmptyInUniversalTime()
+	{
+		var record = TimeValue.Empty;
+
+		Assert.AreEqual(DateTimeKind.Utc, record.Time.Kind);
+		Assert.AreEqual(TimeValueFlags.EmptyRecord, record.Flags);
+	}
+
+	[TestMethod]
+	[DataRow(DateTimeKind.Local)]
+	[DataRow(DateTimeKind.Unspecified)]
+	public void KeepLocalTimeOfEmptyRecord(DateTimeKind kind)
+	{
+		var time = new DateTime(2024, 1, 10, 7, 0, 0, kind);
+
+		var record = TimeValue.EmptyFor(time);
+
+		Assert.IsTrue(record.IsEmpty);
+		Assert.AreEqual(time.Ticks, record.Time.Ticks);
+		Assert.AreEqual(DateTimeKind.Local, record.Time.Kind);
+	}
+
+	[TestMethod]
 	public void GetFlagsProperties()
 	{
 		var record = new TimeValue(3.14);
