@@ -533,4 +533,18 @@ public class SumAggregatorShould
 		f.AssertDestAt("14:00", 14);
 		f.AssertDestAt("15:00", 16, TimeValueFlags.Provisional);
 	}
+
+	[TestMethod]
+	public void IgnoreRatingAfterMissingRecord()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:00", 0, TimeValueFlags.Missing);
+		f.AssertDestMissingAt("6:00");
+
+		f.AddSourceRecord("6:30", 10, TimeValueFlags.Good);
+
+		f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
+	}
 }

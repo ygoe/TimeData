@@ -277,7 +277,8 @@ public abstract class Aggregator : IDisposable
 		}
 		else if (rating == TimeValueFlags.Missing)
 		{
-			rating = newRating;
+			// The first value after only missing records ends the Missing mark
+			rating = allRatings ? newRating : TimeValueFlags.Unrated;
 			incomplete = true;
 		}
 

@@ -897,4 +897,18 @@ public class DifferenceAggregatorShould
 		f.AssertDestAt("14:00", 1);
 		f.AssertDestAt("15:00", 2, TimeValueFlags.Provisional);
 	}
+
+	[TestMethod]
+	public void IgnoreRatingAfterMissingRecord()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:10", 0, TimeValueFlags.Missing);
+		f.AddSourceRecord("6:20", 100, TimeValueFlags.Good);
+
+		f.AddSourceRecord("6:30", 110, TimeValueFlags.Good);
+
+		f.AssertDestAt("6:00", 10, TimeValueFlags.Incomplete | TimeValueFlags.Provisional);
+	}
 }
