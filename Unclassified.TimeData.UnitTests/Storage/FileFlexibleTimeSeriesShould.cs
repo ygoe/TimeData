@@ -129,6 +129,49 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
+	[DataRow(false, true)]
+	[DataRow(true, false)]
+	public void KeepRecordLayoutOfExistingFile(bool storedHasMinMaxValues, bool givenHasMinMaxValues)
+	{
+		using var tempDir = new TempDirectory();
+		var storedConfig = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			HasMinMaxValues = storedHasMinMaxValues,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		var givenConfig = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			HasMinMaxValues = givenHasMinMaxValues,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D")
+		};
+		var time1 = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		var time2 = new DateTime(2024, 1, 1, 6, 15, 0, DateTimeKind.Utc);
+		var time3 = new DateTime(2024, 1, 1, 6, 30, 0, DateTimeKind.Utc);
+		using (var series = new FileFlexibleTimeSeries(tempDir.FullName, "", storedConfig))
+		{
+			series.AddOrUpdate(new TimeValue(time1, 12, 10, 14));
+			series.AddOrUpdate(new TimeValue(time2, 30, 20, 40));
+		}
+		using var reopened = new FileFlexibleTimeSeries(tempDir.FullName, "", givenConfig);
+
+		reopened.AddOrUpdate(new TimeValue(time3, 50, 45, 55));
+
+		// Min/max values are kept only where both the file and the series have them
+		TimeValue[] expected = [
+			new TimeValue(time1, 12, 0, 0),
+			new TimeValue(time2, 30, 0, 0),
+			new TimeValue(time3, 50, 0, 0),
+		];
+		TestHelper.AssertRecordsWithMinMax(expected, reopened.GetRange(time1, time3.AddMinutes(1)));
+		reopened.CloseFiles();
+		TestHelper.AssertRecordsWithMinMax(expected, reopened.GetRange(time1, time3.AddMinutes(1)));
+	}
+
+	[TestMethod]
 	public void DeleteRecord()
 	{
 		using var tempDir = new TempDirectory();

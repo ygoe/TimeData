@@ -52,7 +52,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	/// <param name="directory">The directory that holds the data files.</param>
 	/// <param name="fileNamePrefix">The prefix of the data file names.</param>
 	/// <param name="createConfig">The configuration of the series.</param>
-	/// <param name="autoConfig">Takes the configuration except the interval from the first data file.</param>
+	/// <param name="autoConfig">Takes the storage type, storage factor and min/max setting from the first data file.</param>
 	/// <param name="timeProvider">The clock that the retention is counted from, by default the system clock.</param>
 	/// <remarks>
 	/// The closing of idle files stays on the real clock, like the timer that drives it, because
@@ -804,7 +804,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		openFile.File!.Write((byte)record.Flags);
 		openFile.File.Write((uint)(record.Time - openFile.StartTime).TotalMilliseconds);
 		openFile.File.WriteValue(record.Value, openFile.Config!.StorageType, openFile.Config.StorageFactor);
-		if (Config.HasMinMaxValues)
+		if (openFile.Config.HasMinMaxValues)
 		{
 			openFile.File.WriteValue(record.MinValue, openFile.Config.StorageType, openFile.Config.StorageFactor);
 			openFile.File.WriteValue(record.MaxValue, openFile.Config.StorageType, openFile.Config.StorageFactor);
@@ -818,10 +818,16 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		double value = openFile.File.ReadValue(openFile.Config!.StorageType, openFile.Config.StorageFactor);
 		double minValue = 0;
 		double maxValue = 0;
-		if (Config.HasMinMaxValues)
+		// The record layout follows the file header, which can differ from the series config
+		if (openFile.Config.HasMinMaxValues)
 		{
 			minValue = openFile.File.ReadValue(openFile.Config.StorageType, openFile.Config.StorageFactor);
 			maxValue = openFile.File.ReadValue(openFile.Config.StorageType, openFile.Config.StorageFactor);
+		}
+		if (!Config.HasMinMaxValues)
+		{
+			minValue = 0;
+			maxValue = 0;
 		}
 		return new TimeValue(time, value, minValue, maxValue, flags);
 	}
