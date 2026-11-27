@@ -774,4 +774,20 @@ public class LastAggregatorShould
 		f.AssertDestAt("8:00", 10);
 		f.AssertDestAt("9:00", 30);
 	}
+
+	[TestMethod]
+	public void MarkFollowingIntervalMissingOnLateCorrection()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new LastAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10);
+		f.AddSourceRecord("7:15", 0, TimeValueFlags.Missing);
+		f.AddSourceRecord("8:15", 30);
+		f.AssertDestAt("7:00", 10);
+
+		f.AddSourceRecord("6:15", 0, TimeValueFlags.Missing);
+
+		f.AssertDestMissingAt("7:00");
+	}
 }

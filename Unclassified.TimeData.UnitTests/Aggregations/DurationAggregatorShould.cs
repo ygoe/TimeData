@@ -713,4 +713,20 @@ public class DurationAggregatorShould
 		f.AssertDestAt("8:00", 60 * 60);
 		f.AssertDestAt("9:00", 60 * 60);
 	}
+
+	[TestMethod]
+	public void MarkFollowingIntervalMissingOnLateCorrection()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 1)] };
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 1);
+		f.AddSourceRecord("7:15", 0, TimeValueFlags.Missing);
+		f.AddSourceRecord("8:15", 1);
+		f.AssertDestAt("7:00", 15 * 60, TimeValueFlags.Incomplete);
+
+		f.AddSourceRecord("6:15", 0, TimeValueFlags.Missing);
+
+		f.AssertDestMissingAt("7:00");
+	}
 }

@@ -778,4 +778,51 @@ public class MinimumAggregatorShould
 		f.AssertDestAt("8:00", 10);
 		f.AssertDestAt("9:00", 10);
 	}
+
+	[TestMethod]
+	public void MarkFollowingIntervalMissingOnLateCorrection()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10);
+		f.AddSourceRecord("7:15", 0, TimeValueFlags.Missing);
+		f.AddSourceRecord("8:15", 30);
+		f.AssertDestAt("7:00", 10, TimeValueFlags.Incomplete);
+
+		f.AddSourceRecord("6:15", 0, TimeValueFlags.Missing);
+
+		f.AssertDestMissingAt("7:00");
+	}
+
+	[TestMethod]
+	public void MergeCarriedFlagsOnLateCorrection()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.AddSourceRecord("6:15", 10, TimeValueFlags.Error);
+		f.AddSourceRecord("7:15", 0, TimeValueFlags.Missing);
+		f.AddSourceRecord("7:30", 20);
+		f.AddSourceRecord("8:10", 30);
+
+		f.AddSourceRecord("6:15", 11, TimeValueFlags.Error);
+
+		f.AssertDestAt("7:00", 11, TimeValueFlags.Error | TimeValueFlags.Incomplete);
+	}
+
+	[TestMethod]
+	public void CarrySourceRangeOnLateCorrection()
+	{
+		using var f = new SeriesFixture(sourceConfig: SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var aggregator = new MinimumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		f.Source.AddOrUpdate(new TimeValue(f.At("6:15"), 10, 5, 15));
+		f.AddSourceRecord("9:30", 20);
+
+		f.Source.AddOrUpdate(new TimeValue(f.At("6:15"), 10, 4, 16));
+
+		f.AssertDestAt("7:00", 4);
+		f.AssertDestAt("8:00", 4);
+	}
 }
