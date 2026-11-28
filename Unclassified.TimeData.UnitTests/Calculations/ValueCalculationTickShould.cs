@@ -340,4 +340,32 @@ public class ValueCalculationTickShould
 
 		Assert.IsTrue(destination.Get(f.At("9:00")).IsEmpty);
 	}
+
+	[TestMethod]
+	public void ReEmitBetweenSourceChangesWithShorterTimer()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		// Also depends on the time, like a rule using the sun's position
+		CalculationInstruction instruction = (t, s) => s[source].Value + t.Minute;
+		var triggers = new CalculationTriggerConfig
+		{
+			SourceTriggered = true,
+			TimerInterval = Duration.Parse("PT15M"),
+		};
+		using var calculation = new ValueCalculation([source], destination, instruction, triggers);
+		calculation.Initialize();
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 100));
+		calculation.Tick(f.At("6:00"));
+
+		calculation.Tick(f.At("6:50"));
+		source.AddOrUpdate(new TimeValue(f.At("7:00"), 200));
+
+		Assert.AreEqual(100, destination.Get(f.At("6:00")).Value);
+		Assert.AreEqual(115, destination.Get(f.At("6:15")).Value);
+		Assert.AreEqual(130, destination.Get(f.At("6:30")).Value);
+		Assert.AreEqual(145, destination.Get(f.At("6:45")).Value);
+		Assert.AreEqual(200, destination.Get(f.At("7:00")).Value);
+	}
 }

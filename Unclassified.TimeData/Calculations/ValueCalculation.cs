@@ -328,6 +328,10 @@ public class ValueCalculation : Calculation
 				lastTickTime = alignedNow;
 			return false;
 		}
+		// A calculation without sources has no start point, and subtracting the delay from
+		// DateTime.MinValue below would not be representable
+		if (startPoint == DateTime.MinValue)
+			return true;
 
 		// The first tick whose evaluation time is at or after the start point, mirroring the grid
 		// that ComputeTimerTickTimes walks

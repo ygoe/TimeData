@@ -1,4 +1,5 @@
 using Unclassified.TimeData.Calculations;
+using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Calculations;
 
@@ -111,5 +112,51 @@ public class ValueCalculationTimerDelayShould
 		Assert.AreEqual(10, destination.Get(f.At("8:00:10")).Value);
 		// 9:00's evaluation time 9:00:10 is past the latest source record, so it is not produced yet
 		Assert.IsTrue(destination.Get(f.At("9:00:10")).IsEmpty);
+	}
+
+	[TestMethod]
+	public void FillShiftedGridOverSeveralIntervals()
+	{
+		using var f = new CalculationFixture();
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => t.Hour;
+		using var calculation = new ValueCalculation([], destination, instruction, DelayedTimer);
+		calculation.Initialize();
+		calculation.Tick(f.At("9:05"));
+
+		calculation.Tick(f.At("11:05"));
+
+		var records = destination.GetRange(f.At("8:00"), f.At("12:00")).ToList();
+		CollectionAssert.AreEqual(
+			new[] { f.At("9:00:10"), f.At("10:00:10"), f.At("11:00:10") },
+			records.Select(r => r.Time).ToArray());
+	}
+
+	[TestMethod]
+	[DataRow(true)]
+	[DataRow(false)]
+	public void ContinueShiftedGridAfterRestart(bool isFixedDestination)
+	{
+		using var f = new CalculationFixture();
+		TimeSeries destination = isFixedDestination ? f.Fixed("dst", oneHour) : f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => t.Hour;
+		using (var beforeRestart = new ValueCalculation([], destination, instruction, DelayedTimer))
+		{
+			beforeRestart.Initialize();
+			beforeRestart.Tick(f.At("9:05"));
+		}
+		using var calculation = new ValueCalculation([], destination, instruction, DelayedTimer);
+		calculation.Initialize();
+
+		calculation.Tick(f.At("11:05"));
+
+		string[] stamps = isFixedDestination ?
+			["9:00", "10:00", "11:00"] :
+			["9:00:10", "10:00:10", "11:00:10"];
+		var records = destination.GetRange(f.At("8:00"), f.At("12:00")).ToList();
+		CollectionAssert.AreEqual(
+			stamps.Select(f.At).ToArray(),
+			records.Select(r => r.Time).ToArray());
+		CollectionAssert.AreEqual(new[] { 9.0, 10, 11 }, records.Select(r => r.Value).ToArray());
 	}
 }

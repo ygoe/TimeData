@@ -108,4 +108,35 @@ public class ContinuousDurationCalculationTickShould
 		// The running value is not persisted.
 		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
 	}
+
+	[TestMethod]
+	public void RefreshAndFinalizeThroughHostThresholdTimer()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		f.Capture(destination);
+		// True while the source is set, until 6:05
+		CalculationInstruction instruction = (t, s) => s[source].Value != 0 && t < f.At("6:05") ? 1 : 0;
+		var triggers = new CalculationTriggerConfig { SourceTriggered = true };
+		using var calculation = new ContinuousDurationCalculation([source], destination, instruction, triggers)
+		{
+			MaxContinuousDowntime = maxDowntime,
+		};
+		calculation.Initialize();
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 1));
+		// The host arms its own timer for "longer than one minute" from the running value's baseline
+		var start = f.Emitted.Last(r => !r.IsEmpty);
+		var threshold = start.Time.AddSeconds(start.Value + 60);
+
+		calculation.Tick(threshold);
+		var atThreshold = f.Emitted.Last(r => !r.IsEmpty);
+		calculation.Tick(f.At("6:05"));
+
+		Assert.AreEqual(f.At("6:01"), atThreshold.Time);
+		Assert.AreEqual(60, atThreshold.Value);
+		Assert.IsTrue(atThreshold.IsProvisional);
+		Assert.AreEqual(300, destination.Get(f.At("6:05")).Value);
+		Assert.AreEqual(1, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+	}
 }

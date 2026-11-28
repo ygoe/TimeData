@@ -245,6 +245,48 @@ public class ValueCalculationShould
 	}
 
 	[TestMethod]
+	public void DropProvisionalWhenSourceFinalizesSameMoment()
+	{
+		using var f = new CalculationFixture();
+		var a = f.Flexible("a");
+		var b = f.Flexible("b");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[a].Value + s[b].Value;
+		using var calculation = new ValueCalculation([a, b], destination, instruction, SourceTriggered);
+		calculation.Initialize();
+		a.AddOrUpdate(new TimeValue(f.At("6:00"), 10, TimeValueFlags.Provisional));
+		b.AddOrUpdate(new TimeValue(f.At("6:00"), 5));
+		Assert.IsTrue(destination.Get(f.At("6:00")).IsProvisional);
+
+		a.AddOrUpdate(new TimeValue(f.At("6:00"), 12));
+
+		var record = destination.Get(f.At("6:00"));
+		Assert.AreEqual(17, record.Value);
+		Assert.IsFalse(record.IsProvisional);
+	}
+
+	[TestMethod]
+	public void CombineFlagsOfSourcesWithDifferentIntervals()
+	{
+		using var f = new CalculationFixture();
+		var hourly = f.Fixed("hourly", Duration.Parse("PT1H"));
+		var quarterHourly = f.Fixed("quarter", Duration.Parse("PT15M"));
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[hourly].Value + s[quarterHourly].Value;
+		using var calculation = new ValueCalculation([hourly, quarterHourly], destination, instruction, SourceTriggered);
+		calculation.Initialize();
+		hourly.AddOrUpdate(new TimeValue(f.At("6:00"), 10, TimeValueFlags.Warning | TimeValueFlags.Incomplete));
+		quarterHourly.AddOrUpdate(new TimeValue(f.At("6:00"), 1, TimeValueFlags.Good));
+
+		quarterHourly.AddOrUpdate(new TimeValue(f.At("6:15"), 2, TimeValueFlags.Error | TimeValueFlags.Provisional));
+
+		// The hourly record is carried forward into the quarter-hourly moment with its flags
+		var record = destination.Get(f.At("6:15"));
+		Assert.AreEqual(12, record.Value);
+		Assert.AreEqual(TimeValueFlags.Error | TimeValueFlags.Incomplete | TimeValueFlags.Provisional, record.Flags);
+	}
+
+	[TestMethod]
 	public void StopProducingResultsAfterDispose()
 	{
 		using var f = new CalculationFixture();

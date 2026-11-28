@@ -8,11 +8,11 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 /// <summary>
 /// Tests for the start-up and clean-shutdown behaviour of <see cref="ContinuousDurationCalculation"/>
 /// (calculations spec §5.7). Clean shutdown (in <c>Dispose</c>) writes a single provisional
-/// checkpoint; start-up resumes from the latest record. Covered here are the deterministic
-/// branches: the checkpoint contents, resuming from a final record with the first evaluation
-/// already true, and reconstructing an episode from an empty destination (including the
-/// first-observed-true edge). The wall-clock-dependent downtime-threshold rows are listed in
-/// calculations-missing-tests.md.
+/// checkpoint; start-up resumes from the latest record. Covered here are the checkpoint contents,
+/// the downtime-threshold rows of the restart table (made deterministic by
+/// <see cref="ContinuousDurationCalculation.InitializationTime"/>), resuming from a final record
+/// with the first evaluation already true, and reconstructing episodes from an empty destination
+/// (including the first-observed-true edge).
 /// </summary>
 [TestClass]
 public class ContinuousDurationCalculationStartupShould
@@ -264,5 +264,177 @@ public class ContinuousDurationCalculationStartupShould
 		var reopened = destination.Get(now.AddMinutes(-4));
 		Assert.AreEqual(360, reopened.Value);   // now-4 minus now-10 = 6 min
 		Assert.IsTrue(reopened.IsIncomplete);
+	}
+
+	[TestMethod]
+	public void StoreRunningSecondsInCheckpoint()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		var calculation = Create(source, destination, instruction);
+		calculation.Initialize();
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 1));
+		calculation.Tick(f.At("6:05"));
+
+		calculation.Dispose();
+
+		var records = destination.GetRange(f.At("5:00"), f.At("7:00")).ToList();
+		Assert.AreEqual(1, records.Count);
+		Assert.AreEqual(f.At("6:05"), records[0].Time);
+		Assert.AreEqual(300, records[0].Value);
+		Assert.AreEqual(TimeValueFlags.Provisional, records[0].Flags);
+	}
+
+	[TestMethod]
+	[DataRow(5)]
+	[DataRow(25)]
+	public void DeleteIdleCheckpointOnRestart(int downtimeMinutes)
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		WriteIdleCheckpoint(f, source, destination, instruction);
+		using var calculation = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
+		{
+			MaxContinuousDowntime = TimeSpan.FromMinutes(10),
+			InitializationTime = f.At("6:10").AddMinutes(downtimeMinutes),
+		};
+
+		calculation.Initialize();
+
+		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+	}
+
+	[TestMethod]
+	[DataRow(5)]
+	[DataRow(25)]
+	public void OpenIncompleteEpisodeAfterIdleCheckpointWhenConditionTrue(int downtimeMinutes)
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		var restartTime = f.At("6:10").AddMinutes(downtimeMinutes);
+		// False at shutdown, true at the restart time
+		CalculationInstruction instruction = (t, s) => t >= restartTime ? 1 : s[source].Value;
+		WriteIdleCheckpoint(f, source, destination, instruction);
+		f.Capture(destination);
+		using var calculation = new ContinuousDurationCalculation([source], destination, instruction, SourceTriggered)
+		{
+			MaxContinuousDowntime = TimeSpan.FromMinutes(10),
+			InitializationTime = restartTime,
+		};
+
+		calculation.Initialize();
+
+		var running = f.Emitted.Last(r => !r.IsEmpty);
+		Assert.AreEqual(restartTime, running.Time);
+		Assert.AreEqual(0, running.Value);
+		Assert.AreEqual(TimeValueFlags.Provisional | TimeValueFlags.Incomplete, running.Flags);
+		Assert.IsTrue(destination.Get(f.At("6:10")).IsEmpty);
+	}
+
+	[TestMethod]
+	public void ReconstructSeveralEpisodesAndTrailingOpenEpisode()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 0));
+		source.AddOrUpdate(new TimeValue(f.At("6:10"), 1));
+		source.AddOrUpdate(new TimeValue(f.At("6:20"), 0));
+		source.AddOrUpdate(new TimeValue(f.At("6:30"), 1));
+		source.AddOrUpdate(new TimeValue(f.At("6:45"), 0));
+		source.AddOrUpdate(new TimeValue(f.At("7:00"), 1));
+		source.AddOrUpdate(new TimeValue(f.At("7:10"), 1));
+		f.Capture(destination);
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = Create(source, destination, instruction);
+
+		calculation.Initialize();
+
+		var finals = destination.GetRange(f.At("5:00"), f.At("8:00")).ToList();
+		CollectionAssert.AreEqual(new[] { f.At("6:20"), f.At("6:45") }, finals.Select(r => r.Time).ToArray());
+		CollectionAssert.AreEqual(new[] { 600.0, 900 }, finals.Select(r => r.Value).ToArray());
+		Assert.IsTrue(finals.All(r => r.Flags == TimeValueFlags.Unrated));
+		// The episode open since 7:00 is published as the running value at the latest record
+		var running = f.Emitted.Last(r => !r.IsEmpty);
+		Assert.AreEqual(f.At("7:10"), running.Time);
+		Assert.AreEqual(600, running.Value);
+		Assert.AreEqual(TimeValueFlags.Provisional, running.Flags);
+	}
+
+	[TestMethod]
+	public void NotReconstructBeyondDestinationLength()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst", Duration.Parse("P1D"));
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 0));
+		source.AddOrUpdate(new TimeValue(f.At("6:10"), 1));
+		source.AddOrUpdate(new TimeValue(f.At("6:20"), 0));
+		source.AddOrUpdate(new TimeValue(f.At("2.06:00"), 1));
+		source.AddOrUpdate(new TimeValue(f.At("2.06:30"), 0));
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = Create(source, destination, instruction);
+
+		calculation.Initialize();
+
+		// The horizon is one day before the latest source record at 2.06:30
+		var finals = destination.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList();
+		Assert.AreEqual(1, finals.Count);
+		Assert.AreEqual(f.At("2.06:30"), finals[0].Time);
+		Assert.AreEqual(1800, finals[0].Value);
+		Assert.IsFalse(finals[0].IsIncomplete);
+	}
+
+	[TestMethod]
+	public void ShiftReconstructedTimerTicksByDelay()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 1));
+		source.AddOrUpdate(new TimeValue(f.At("10:30"), 1));
+		// True from 8:00 to 10:00, so only the timer ticks see it change
+		CalculationInstruction instruction = (t, s) =>
+			s[source].Value != 0 && t >= f.At("8:00") && t < f.At("10:00") ? 1 : 0;
+		var triggers = new CalculationTriggerConfig
+		{
+			TimerInterval = Duration.Parse("PT1H"),
+			TimerDelay = TimeSpan.FromMinutes(10),
+		};
+		using var calculation = new ContinuousDurationCalculation([source], destination, instruction, triggers)
+		{
+			MaxContinuousDowntime = maxDowntime,
+		};
+
+		calculation.Initialize();
+
+		// Ticks at 8:10 and 10:10 instead of on the hour
+		var finals = destination.GetRange(f.At("5:00"), f.At("11:00")).ToList();
+		Assert.AreEqual(1, finals.Count);
+		Assert.AreEqual(f.At("10:10"), finals[0].Time);
+		Assert.AreEqual(7200, finals[0].Value);
+		Assert.IsFalse(finals[0].IsIncomplete);
+	}
+
+	/// <summary>
+	/// Runs a calculation that is idle at its shutdown, so it leaves a checkpoint of -1 at 6:10.
+	/// </summary>
+	private static void WriteIdleCheckpoint(
+		CalculationFixture f,
+		FileFlexibleTimeSeries source,
+		FileFlexibleTimeSeries destination,
+		CalculationInstruction instruction)
+	{
+		using var calculation = Create(source, destination, instruction);
+		calculation.Initialize();
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 0));
+		calculation.Tick(f.At("6:10"));
+		calculation.Dispose();
+		Assert.AreEqual(-1, destination.Get(f.At("6:10")).Value);
 	}
 }

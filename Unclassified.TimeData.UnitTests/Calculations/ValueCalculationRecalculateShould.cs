@@ -81,4 +81,47 @@ public class ValueCalculationRecalculateShould
 		Assert.IsTrue(destination.Get(f.At("7:00")).IsEmpty);
 		Assert.AreEqual(30, destination.Get(f.At("8:00")).Value);
 	}
+
+	[TestMethod]
+	public void NotRewriteRecordsOlderThanDestinationLength()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst", Duration.Parse("P1D"));
+		destination.AddOrUpdate(new TimeValue(f.At("6:00"), 999));
+		destination.AddOrUpdate(new TimeValue(f.At("2.06:00"), 999));
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10));
+		source.AddOrUpdate(new TimeValue(f.At("2.06:00"), 30));
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
+		calculation.Initialize();
+
+		calculation.Recalculate(f.At("6:00"));
+
+		// Bounded by one day before the latest source record at 2.06:00
+		Assert.AreEqual(999, destination.Get(f.At("6:00")).Value);
+		Assert.AreEqual(30, destination.Get(f.At("2.06:00")).Value);
+	}
+
+	[TestMethod]
+	public void KeepOlderRecordsDeletedByHost()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst", Duration.Parse("P1D"));
+		destination.AddOrUpdate(new TimeValue(f.At("6:00"), 999));
+		destination.AddOrUpdate(new TimeValue(f.At("2.06:00"), 999));
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10));
+		source.AddOrUpdate(new TimeValue(f.At("2.06:00"), 30));
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
+		calculation.Initialize();
+		// The severe case: the host removes stale data older than the destination length itself
+		destination.AddOrUpdate(TimeValue.EmptyFor(f.At("6:00")));
+
+		calculation.Recalculate(f.At("6:00"));
+
+		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
+		Assert.AreEqual(30, destination.Get(f.At("2.06:00")).Value);
+	}
 }

@@ -9,7 +9,8 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 /// spec §3.4). Folding is governed by the records' recorded times, not by when they physically
 /// arrive: records whose recorded times fall within the delay collapse into one result stamped at
 /// the latest; records spaced farther apart than the delay stay separate. The deterministic cases
-/// use the back-fill replay (all records read at once); two live cases use a short real-time delay.
+/// use the back-fill replay (all records read at once) or flush the pending group with
+/// <c>Tick</c>; three live cases use a short real-time delay.
 /// </summary>
 [TestClass]
 public class ValueCalculationCoalescingShould
@@ -135,5 +136,59 @@ public class ValueCalculationCoalescingShould
 		Assert.AreEqual(10, destination.Get(tA).Value);
 		Assert.AreEqual(20, destination.Get(tB).Value);
 		Assert.AreEqual(2, destination.GetRange(tA, tB).Count());
+	}
+
+	[TestMethod]
+	public void RestartQuietWindowOnEachRecordLive()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		var triggers = new CalculationTriggerConfig
+		{
+			SourceTriggered = true,
+			CoalescingDelay = TimeSpan.FromMilliseconds(500),
+		};
+		using var calculation = new ValueCalculation([source], destination, instruction, triggers);
+		calculation.Initialize();
+		var t1 = f.At("6:00:00.000");
+		var t3 = f.At("6:00:00.300");
+
+		// Arrivals 150 ms apart, each within the 500 ms delay of the previous one
+		source.AddOrUpdate(new TimeValue(t1, 10));
+		Thread.Sleep(150);
+		source.AddOrUpdate(new TimeValue(f.At("6:00:00.150"), 20));
+		Thread.Sleep(150);
+		source.AddOrUpdate(new TimeValue(t3, 30));
+		Thread.Sleep(300);
+
+		// 600 ms after the first arrival, but only 300 ms after the last one
+		Assert.AreEqual(0, destination.GetRange(t1, t3).Count());
+		Thread.Sleep(700);
+		Assert.AreEqual(30, destination.Get(t3).Value);
+		Assert.AreEqual(1, destination.GetRange(t1, t3).Count());
+	}
+
+	[TestMethod]
+	public void FoldRecordsOfThreeSourcesIntoOneResult()
+	{
+		using var f = new CalculationFixture();
+		var a = f.Flexible("a");
+		var b = f.Flexible("b");
+		var c = f.Flexible("c");
+		var destination = f.Flexible("dst");
+		CalculationInstruction instruction = (t, s) => s[a].Value + s[b].Value + s[c].Value;
+		using var calculation = new ValueCalculation([a, b, c], destination, instruction, CoalescingTenMinutes);
+		calculation.Initialize();
+		a.AddOrUpdate(new TimeValue(f.At("6:00"), 1));
+		b.AddOrUpdate(new TimeValue(f.At("6:02"), 2));
+		c.AddOrUpdate(new TimeValue(f.At("6:04"), 3));
+
+		// Evaluates the pending group without waiting for the real-time quiet window
+		calculation.Tick(f.At("6:04"));
+
+		Assert.AreEqual(6, destination.Get(f.At("6:04")).Value);
+		Assert.AreEqual(1, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
 	}
 }

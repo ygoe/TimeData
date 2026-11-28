@@ -126,4 +126,53 @@ public class ValueCalculationInitializeShould
 		// The completed record is preserved untouched (resume does not regenerate it).
 		Assert.AreEqual(999, destination.Get(f.At("6:00")).Value);
 	}
+
+	[TestMethod]
+	public void NotBackFillBeyondDestinationLength()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst", Duration.Parse("P1D"));
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10));
+		source.AddOrUpdate(new TimeValue(f.At("1.12:00"), 20));
+		source.AddOrUpdate(new TimeValue(f.At("2.06:00"), 30));
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
+
+		calculation.Initialize();
+
+		// The horizon is one day before the latest source record at 2.06:00
+		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
+		Assert.AreEqual(20, destination.Get(f.At("1.12:00")).Value);
+		Assert.AreEqual(30, destination.Get(f.At("2.06:00")).Value);
+	}
+
+	[TestMethod]
+	public void BackFillFixedDestinationOnGrid()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Fixed("src", Duration.Parse("PT1H"));
+		var destination = f.Fixed("dst", Duration.Parse("PT30M"));
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10));
+		source.AddOrUpdate(new TimeValue(f.At("7:00"), 20));
+		source.AddOrUpdate(new TimeValue(f.At("8:00"), 30));
+		CalculationInstruction instruction = (t, s) => s[source].Value;
+		var triggers = new CalculationTriggerConfig
+		{
+			SourceTriggered = true,
+			TimerInterval = Duration.Parse("PT30M"),
+		};
+		using var calculation = new ValueCalculation([source], destination, instruction, triggers);
+
+		calculation.Initialize();
+
+		// Source records on the hour, past timer ticks carry them forward onto the half hours
+		var records = destination.GetRange(f.At("5:00"), f.At("9:00")).ToList();
+		CollectionAssert.AreEqual(
+			new[] { f.At("6:00"), f.At("6:30"), f.At("7:00"), f.At("7:30"), f.At("8:00") },
+			records.Select(r => r.Time).ToArray());
+		CollectionAssert.AreEqual(
+			new[] { 10.0, 10, 20, 20, 30 },
+			records.Select(r => r.Value).ToArray());
+	}
 }
