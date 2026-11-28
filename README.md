@@ -47,7 +47,7 @@ The `TimeSeriesConfig` sets the storage format:
 | `StorageType` | `Int8`, `Int16`, `Int32`, `Float16`, `Float32` or `Float64` (default). Integer types store `round(value * StorageFactor)`, clamped to their range. |
 | `StorageFactor` | E.g. 10 to keep one decimal place in an integer type. |
 | `Interval` | Fixed series: the record interval. Flexible series: the time covered by one file (at most 49 days, or one month plus up to 18 days). |
-| `Length` | How far back the series keeps data. For a fixed series, it must be given in the same units as the interval (both in months or both without months). |
+| `Length` | How far back the series keeps data, in calendar time. A fixed series can combine a length in months with an interval in days or hours, or the other way around; its file then has room for the longest months (31 days per month of the length, 28 days per month of the interval). |
 | `HasMinMaxValues` | Also store a minimum and maximum per record, e.g. for averages. Triples the value size. |
 | `TimeZone` | The time zone of non-UTC times, by default the local one. Not stored in the file. |
 

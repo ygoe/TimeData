@@ -1,3 +1,4 @@
+using System.Globalization;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
@@ -17,6 +18,12 @@ public class MemoryFixedTimeSeriesShould
 	};
 
 	private static DateTime Anchor => TestHelper.TestAnchorDate;
+
+	private static DateTime ParseUtcDate(string date) => DateTime.ParseExact(
+		date,
+		"yyyy-MM-dd",
+		CultureInfo.InvariantCulture,
+		DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
 	[TestMethod]
 	public void StoreAndReadRecord()
@@ -85,6 +92,51 @@ public class MemoryFixedTimeSeriesShould
 		var records = series.GetFirst(DateTime.MinValue, 1).ToList();
 
 		TestHelper.AssertRecords([new TimeValue(Anchor, 10)], records);
+	}
+
+	[TestMethod]
+	[DataRow("PT1H", "P1D", 24)]
+	[DataRow("PT1H", "P1M", 744)]
+	[DataRow("P1D", "P1M", 31)]
+	[DataRow("P1D", "P1M15D", 46)]
+	[DataRow("P1M", "P1Y", 12)]
+	[DataRow("P1M", "P2000D", 72)]
+	[DataRow("P1M", "P1Y15D", 13)]
+	public void ProvideSlotsForLongestMonths(string interval, string length, long expectedCount)
+	{
+		using var series = new MemoryFixedTimeSeries("test", Config(interval, length));
+
+		Assert.AreEqual(expectedCount, series.MaxRecordCount);
+	}
+
+	[TestMethod]
+	// A month has 31 days in March and 28 days in February 2025
+	[DataRow("P1D", "P1M", "2025-03-31", "2025-03-01")]
+	[DataRow("P1D", "P1M", "2025-03-15", "2025-02-16")]
+	[DataRow("P1M", "P100D", "2025-12-01", "2025-09-01")]
+	public void KeepCalendarLengthWithIntervalOfOtherKind(
+		string interval,
+		string length,
+		string latestTime,
+		string expectedFirstTime)
+	{
+		var config = new TimeSeriesConfig(Config(interval, length)) { TimeZone = TimeZoneInfo.Utc };
+		using var series = new MemoryFixedTimeSeries("test", config);
+		var step = Duration.Parse(interval);
+		var latest = ParseUtcDate(latestTime);
+		for (var time = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc); time <= latest; time += step)
+		{
+			series.AddOrUpdate(new TimeValue(time, time.DayOfYear));
+		}
+
+		var records = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList();
+
+		var expected = new List<TimeValue>();
+		for (var time = ParseUtcDate(expectedFirstTime); time <= latest; time += step)
+		{
+			expected.Add(new TimeValue(time, time.DayOfYear));
+		}
+		TestHelper.AssertRecords(expected, records);
 	}
 
 	[TestMethod]

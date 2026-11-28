@@ -59,13 +59,18 @@ public abstract class FixedTimeSeries : TimeSeries
 	/// <summary>
 	/// Gets the number of records that can be stored in this series.
 	/// </summary>
+	/// <remarks>
+	/// Where only one of <see cref="TimeSeriesConfig.Length"/> and
+	/// <see cref="TimeSeriesConfig.Interval"/> is given in months, this is the number needed in the
+	/// longest months, so it can be larger than the number of records that the series returns.
+	/// </remarks>
 	public long MaxRecordCount
 	{
 		get
 		{
 			if (maxRecordCount == -1)
 			{
-				maxRecordCount = (long)Math.Ceiling(Config.Length / Config.Interval);
+				maxRecordCount = Config.GetMaxRecordCount();
 			}
 			return maxRecordCount;
 		}

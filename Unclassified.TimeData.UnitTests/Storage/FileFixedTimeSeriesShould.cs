@@ -97,6 +97,39 @@ public class FileFixedTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void WriteAndReadLengthInMonthsWithIntervalInHours()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("PT1H"),
+			Length = Duration.Parse("P1M")
+		};
+		TimeValue[] records = [
+			new TimeValue(new DateTime(2025, 2, 28, 23, 0, 0, DateTimeKind.Utc), 1),
+			new TimeValue(new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc), 2),
+			new TimeValue(new DateTime(2025, 3, 31, 23, 0, 0, DateTimeKind.Utc), 3),
+		];
+
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
+		{
+			foreach (var record in records)
+			{
+				series.AddOrUpdate(record);
+			}
+		}
+
+		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
+		{
+			Assert.AreEqual(Duration.Parse("P1M"), series.Config.Length);
+			Assert.AreEqual(744, series.MaxRecordCount);
+			TestHelper.AssertRecords(
+				[records[1], records[2]],
+				series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
+		}
+	}
+
+	[TestMethod]
 	public void DeleteRecord()
 	{
 		using var tempDir = new TempDirectory();

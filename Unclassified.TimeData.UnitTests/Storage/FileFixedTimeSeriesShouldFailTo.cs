@@ -19,8 +19,14 @@ public class FileFixedTimeSeriesShouldFailTo
 	[DataRow(TimeSeriesStorageType.None, "PT5M", "PT1H")]
 	[DataRow(TimeSeriesStorageType.Int16, "-PT5M", "PT1H")]
 	[DataRow(TimeSeriesStorageType.Int16, "PT5M", "-PT1H")]
-	[DataRow(TimeSeriesStorageType.Int16, "P1D", "P1M")]
 	[DataRow(TimeSeriesStorageType.Int16, "P2D", "P1D")]
+	[DataRow(TimeSeriesStorageType.Int16, "P2M", "P1M")]
+	// Longer than the length in February
+	[DataRow(TimeSeriesStorageType.Int16, "P29D", "P1M")]
+	// Longer than the length in a month with 31 days
+	[DataRow(TimeSeriesStorageType.Int16, "P1M", "P30D")]
+	[DataRow(TimeSeriesStorageType.Int16, "P2M", "P1M30D")]
+	[DataRow(TimeSeriesStorageType.Int16, "P1M1D", "P1Y")]
 	public void CreateWithInvalidConfig(TimeSeriesStorageType storageType, string interval, string length)
 	{
 		using var tempDir = new TempDirectory();

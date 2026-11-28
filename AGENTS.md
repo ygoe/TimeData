@@ -52,7 +52,7 @@ The library has three main layers: **storage** (`Storage/`), **aggregations** (`
 
 `TimeSeriesFile` is the low-level paged I/O primitive used by both. Page size is 4096 bytes, max 16 cached pages, backed by a shared `ArrayPool<byte>`. `Stream.Length` is cached because reading it on Windows is a slow kernel call.
 
-`TimeSeriesConfig` is immutable (`init`-only). Use `Validate(isFlexible)` before persisting a new series. `Length` and `Interval` must be of the same `Duration` kind (only-ticks or only-months) for a fixed series.
+`TimeSeriesConfig` is immutable (`init`-only). Use `Validate(isFlexible)` before persisting a new series. For a fixed series, `Length` and `Interval` may be of different `Duration` kinds (months vs. ticks): `TimeSeriesConfig.GetMaxRecordCount` then sizes the ring buffer for the longest months (31 days per month of the length, 28 days per month of the interval), and the reads still check the exact calendar length, so the extra slots in shorter months hold only records that are no longer returned. The interval itself must not mix months and ticks.
 
 `Duration` (ISO 8601 P… format, e.g. `"PT5M"`, `"P1D"`, `"P1M"`) keeps months separate from ticks because month length varies. It does **not** handle DST/timezones – convert to UTC first. Use `Duration.Parse(...)` rather than constructing manually.
 

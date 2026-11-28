@@ -11,6 +11,9 @@ namespace Unclassified.TimeData.Storage;
 /// </remarks>
 public class TimeSeriesConfig
 {
+	private const long LongestMonthTicks = 31 * TimeSpan.TicksPerDay;
+	private const long ShortestMonthTicks = 28 * TimeSpan.TicksPerDay;
+
 	/// <summary>
 	/// The configuration with all default values. It has no interval and length, so it is not valid
 	/// for creating a series.
@@ -87,9 +90,17 @@ public class TimeSeriesConfig
 	/// For flexible time series, a purge process can be applied to delete older files.
 	/// </summary>
 	/// <remarks>
-	/// For a fixed series, <see cref="Length"/> and <see cref="Interval"/> must both be given in
-	/// months or both without months, because the number of slots must be known. An aggregator
-	/// back-fills an empty destination only as far back as the destination's length.
+	/// <para>
+	/// The length is measured in calendar time, so <c>P1M</c> covers the previous month whatever
+	/// its number of days. A fixed series can combine a length and an interval of different kinds,
+	/// e.g. a length in months with an interval in hours. It then has as many slots as the longest
+	/// months need, counting 31 days per month of the length or 28 days per month of the interval,
+	/// and in shorter months it returns fewer records than it has slots. The interval must fit
+	/// into the length in every calendar month.
+	/// </para>
+	/// <para>
+	/// An aggregator back-fills an empty destination only as far back as the destination's length.
+	/// </para>
 	/// </remarks>
 	public Duration Length { get; init; }
 
@@ -159,19 +170,48 @@ public class TimeSeriesConfig
 		{
 			if (Interval == Duration.Zero || Interval.IsAnyNegative)
 				throw new ArgumentException("The interval must not be negative or zero.");
-
-			try
-			{
-				long maxRecordCount = (long)Math.Ceiling(Length / Interval);
-			}
-			catch (InvalidOperationException)
-			{
-				throw new ArgumentException("Length and interval must be of the same duration kind (only ticks or months).");
-			}
-
-			if (Interval.Ticks > Length.Ticks ||
-				Interval.Months > Length.Months)
+			if (Interval.Months != 0 && Interval.Ticks != 0)
+				throw new ArgumentException("The interval must not have both months and shorter units.");
+			if (IsIntervalLongerThanLength())
 				throw new ArgumentException("The interval must not be longer than the length.");
 		}
+	}
+
+	/// <summary>
+	/// Computes the number of slots that a fixed series with this configuration needs to hold its
+	/// whole <see cref="Length"/>.
+	/// </summary>
+	/// <remarks>
+	/// Where only one of <see cref="Length"/> and <see cref="Interval"/> is given in months, the
+	/// months are converted to the number of days that gives the most slots, 31 days for the
+	/// length and 28 days for the interval, so that the slots cover the length in every calendar
+	/// month. The extra slots in shorter months hold records older than the length, which the
+	/// series does not return. The interval must not have both months and ticks set.
+	/// </remarks>
+	internal long GetMaxRecordCount()
+	{
+		if (Interval.Months == 0)
+		{
+			double lengthTicks = (double)Length.Months * LongestMonthTicks + Length.Ticks;
+			return (long)Math.Ceiling(lengthTicks / Interval.Ticks);
+		}
+		if (Length.Ticks == 0)
+			return (long)Math.Ceiling((double)Length.Months / Interval.Months);
+
+		double lengthMonths = Length.Months + (double)Length.Ticks / ShortestMonthTicks;
+		return (long)Math.Ceiling(lengthMonths / Interval.Months);
+	}
+
+	/// <summary>
+	/// Determines whether the interval can be longer than the length in any calendar month, by
+	/// comparing the longest possible interval with the shortest possible length.
+	/// </summary>
+	private bool IsIntervalLongerThanLength()
+	{
+		if (Interval.Months == 0)
+			return Interval.Ticks > (double)Length.Months * ShortestMonthTicks + Length.Ticks;
+		if (Interval.Months <= Length.Months)
+			return false;
+		return Length.Ticks < (double)(Interval.Months - Length.Months) * LongestMonthTicks;
 	}
 }
