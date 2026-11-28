@@ -137,10 +137,10 @@ public abstract class FixedTimeSeries : TimeSeries
 		AdaptTimeZone(ref startTime, UseUniversalTime);
 		AdaptTimeZone(ref endTime, UseUniversalTime);
 
+		// StartTime is off the grid when the length is no multiple of the interval
 		if (startTime < StartTime)
 			startTime = StartTime;
-		else
-			startTime = Config.Interval.Ceiling(startTime);
+		startTime = Config.Interval.Ceiling(startTime);
 		if (endTime > EndTime)
 			endTime = EndTime;
 
@@ -195,10 +195,10 @@ public abstract class FixedTimeSeries : TimeSeries
 
 		AdaptTimeZone(ref fromTime, UseUniversalTime);
 
+		// StartTime is off the grid when the length is no multiple of the interval
 		if (fromTime < StartTime)
 			fromTime = StartTime;
-		else
-			fromTime = Config.Interval.Ceiling(fromTime);
+		fromTime = Config.Interval.Ceiling(fromTime);
 
 		for (var time = fromTime; time <= EndTime; time += Config.Interval)
 		{

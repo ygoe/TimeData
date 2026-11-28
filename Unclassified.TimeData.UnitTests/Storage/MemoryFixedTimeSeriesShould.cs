@@ -57,6 +57,37 @@ public class MemoryFixedTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void KeepAllRecordsOfLengthNotMultipleOfInterval()
+	{
+		using var series = new MemoryFixedTimeSeries("test", Config("PT3M", "PT10M"));
+		var step = Duration.Parse("PT3M");
+		series.AddOrUpdate(new TimeValue(Anchor, 10));
+		series.AddOrUpdate(new TimeValue(Anchor + step * 3, 40));
+
+		var records = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList();
+
+		TestHelper.AssertRecords(
+			[
+				new TimeValue(Anchor, 10),
+				new TimeValue(Anchor + step * 3, 40),
+			],
+			records);
+	}
+
+	[TestMethod]
+	public void ReturnFirstRecordOfLengthNotMultipleOfInterval()
+	{
+		using var series = new MemoryFixedTimeSeries("test", Config("PT3M", "PT10M"));
+		var step = Duration.Parse("PT3M");
+		series.AddOrUpdate(new TimeValue(Anchor, 10));
+		series.AddOrUpdate(new TimeValue(Anchor + step * 3, 40));
+
+		var records = series.GetFirst(DateTime.MinValue, 1).ToList();
+
+		TestHelper.AssertRecords([new TimeValue(Anchor, 10)], records);
+	}
+
+	[TestMethod]
 	public void ReturnRecordsInRangeAscending()
 	{
 		using var series = new MemoryFixedTimeSeries("test", Config("PT1M", "PT10M"));

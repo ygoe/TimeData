@@ -84,8 +84,8 @@ public class DurationAggregator : CarryForwardAggregator
 			}
 			else
 			{
-				// Extend previous range
-				newRanges[^1] = (newRanges[^1].Min, range.Max);
+				// Extend previous range, unless the range lies completely within it
+				newRanges[^1] = (newRanges[^1].Min, Math.Max(newRanges[^1].Max, range.Max));
 			}
 		}
 		return [.. newRanges];

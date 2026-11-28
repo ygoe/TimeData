@@ -416,7 +416,10 @@ public partial struct Duration : IEquatable<Duration>
 
 			long floorMonths = time.Year * 12 + (time.Month - 1);
 			floorMonths = floorMonths / Months * Months;
-			var floorTime = new DateTime((int)(floorMonths / 12), (int)(floorMonths % 12) + 1, 1);
+			var floorTime = new DateTime(
+				(int)(floorMonths / 12), (int)(floorMonths % 12) + 1, 1,
+				0, 0, 0,
+				time.Kind);
 
 			var ceilingTime = floorTime;
 			if (ceilingTime == time)
@@ -663,9 +666,9 @@ public partial struct Duration : IEquatable<Duration>
 			throw new InvalidOperationException("Operands are incompatible.");
 
 		if (a.Months != 0)
-			return a.Months / b.Months;
+			return (double)a.Months / b.Months;
 		else
-			return a.Ticks / b.Ticks;
+			return (double)a.Ticks / b.Ticks;
 	}
 
 	/// <summary>

@@ -56,6 +56,8 @@ internal class Program
 
 		using var aggregator1 = new AverageAggregator(sourceSeries, dest1Series);
 		using var aggregator2 = new AverageAggregator(dest1Series, dest2Series);
+		aggregator1.Initialize();
+		aggregator2.Initialize();
 
 		for (var time = startTime; time <= startTime.AddHours(40); time += TimeSpan.FromSeconds(15))
 		{

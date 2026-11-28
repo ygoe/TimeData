@@ -487,6 +487,20 @@ public class DurationShould
 	}
 
 	[TestMethod]
+	[DataRow("2020-01-10T00:00:00", DateTimeKind.Utc)]
+	[DataRow("2020-02-20T00:00:00", DateTimeKind.Utc)]
+	[DataRow("2020-01-10T00:00:00", DateTimeKind.Local)]
+	[DataRow("2020-02-20T00:00:00", DateTimeKind.Local)]
+	public void KeepKindWhenRoundingWithMonths(string time, DateTimeKind kind)
+	{
+		var duration = new Duration(0, 3);
+
+		var roundedTime = duration.Round(DateTime.SpecifyKind(ParseTime(time), kind));
+
+		Assert.AreEqual(kind, roundedTime.Kind);
+	}
+
+	[TestMethod]
 	[DataRow("2020-03-01T09:07:25", "2020-01-01T00:00:00")]
 	[DataRow("2020-01-01T00:00:00", "2020-01-01T00:00:00")]
 	public void FloorWithMonths(string time, string expected)
@@ -724,31 +738,29 @@ public class DurationShould
 	}
 
 	[TestMethod]
-	public void DivideTicks()
+	[DataRow(100_000L, 100L, 1000.0)]
+	[DataRow(10L, 4L, 2.5)]
+	public void DivideTicks(long ticks1, long ticks2, double expected)
 	{
-		const long ticks1 = 100_000;
-		const long ticks2 = 100;
-
 		var duration1 = new Duration(ticks1, 0);
 		var duration2 = new Duration(ticks2, 0);
 
 		double fraction = duration1 / duration2;
 
-		Assert.AreEqual(ticks1 / ticks2, fraction);
+		Assert.AreEqual(expected, fraction);
 	}
 
 	[TestMethod]
-	public void DivideMonths()
+	[DataRow(24, 3, 8.0)]
+	[DataRow(3, 2, 1.5)]
+	public void DivideMonths(int months1, int months2, double expected)
 	{
-		const int months1 = 24;
-		const int months2 = 3;
-
 		var duration1 = new Duration(0, months1);
 		var duration2 = new Duration(0, months2);
 
 		double fraction = duration1 / duration2;
 
-		Assert.AreEqual(months1 / months2, fraction);
+		Assert.AreEqual(expected, fraction);
 	}
 
 	[TestMethod]

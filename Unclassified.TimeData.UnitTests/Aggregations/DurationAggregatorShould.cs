@@ -648,6 +648,15 @@ public class DurationAggregatorShould
 	}
 
 	[TestMethod]
+	public void ConsiderNestedValueRangeEqualToEnclosingRange()
+	{
+		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
+		using var aggregator = new DurationAggregator(f.Source, f.Dest) { ValueRanges = [(1, 10), (2, 5)] };
+
+		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 10)]));
+	}
+
+	[TestMethod]
 	public void ConsiderValueRangesUnequalWhenBoundariesDiffer()
 	{
 		using var f = new SeriesFixture(destConfig: SeriesFixture.DefaultHourlyDestConfig());
