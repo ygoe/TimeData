@@ -43,7 +43,7 @@ public class MemoryFixedTimeSeriesShould
 
 		Assert.AreEqual(DateTime.MinValue, series.StartTime);
 		Assert.IsTrue(series.Get(Anchor).IsEmpty);
-		Assert.IsFalse(series.GetLatest(DateTime.MaxValue, 1).Any());
+		Assert.IsEmpty(series.GetLatest(DateTime.MaxValue, 1));
 	}
 
 	[TestMethod]
@@ -150,7 +150,7 @@ public class MemoryFixedTimeSeriesShould
 		series.AddOrUpdate(new TimeValue(Anchor, 42), ProcessingFlags.DoNotPersist);
 
 		// The event was raised
-		Assert.AreEqual(1, captured.Count);
+		Assert.HasCount(1, captured);
 		Assert.AreEqual(42, captured[0].Value);
 
 		// But nothing was stored and the window did not advance

@@ -603,7 +603,7 @@ public class MinimumAggregatorShould
 			if (!prevRecord.IsEmpty)
 			{
 				Assert.AreNotEqual(prevRecord.Value, record.Value);
-				Assert.IsTrue(Math.Abs(record.Value - prevRecord.Value) < 0.25);
+				Assert.IsLessThan(0.25, Math.Abs(record.Value - prevRecord.Value));
 			}
 			prevRecord = record;
 		}
@@ -614,7 +614,7 @@ public class MinimumAggregatorShould
 			if (!prevRecord.IsEmpty)
 			{
 				Assert.AreNotEqual(prevRecord.Value, record.Value);
-				Assert.IsTrue(Math.Abs(record.Value - prevRecord.Value) < 1.1);
+				Assert.IsLessThan(1.1, Math.Abs(record.Value - prevRecord.Value));
 			}
 			prevRecord = record;
 		}

@@ -47,7 +47,7 @@ public class ValueCalculationCoalescingShould
 		// One result for the group, stamped at the latest recorded time with that moment's snapshot.
 		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
 		Assert.AreEqual(20, destination.Get(f.At("6:05")).Value);
-		Assert.AreEqual(1, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.HasCount(1, destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
 	[TestMethod]
@@ -67,7 +67,7 @@ public class ValueCalculationCoalescingShould
 
 		Assert.AreEqual(10, destination.Get(f.At("6:00")).Value);
 		Assert.AreEqual(20, destination.Get(f.At("6:30")).Value);
-		Assert.AreEqual(2, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.HasCount(2, destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
 	/// <summary>
@@ -100,7 +100,7 @@ public class ValueCalculationCoalescingShould
 		// Exactly one merged result at the latest recorded time.
 		Assert.IsTrue(destination.Get(t1).IsEmpty);
 		Assert.AreEqual(20, destination.Get(t2).Value);
-		Assert.AreEqual(1, destination.GetRange(t1, t2).Count());
+		Assert.HasCount(1, destination.GetRange(t1, t2));
 	}
 
 	/// <summary>
@@ -133,7 +133,7 @@ public class ValueCalculationCoalescingShould
 		// Two separate results, one per recorded-time group.
 		Assert.AreEqual(10, destination.Get(tA).Value);
 		Assert.AreEqual(20, destination.Get(tB).Value);
-		Assert.AreEqual(2, destination.GetRange(tA, tB).Count());
+		Assert.HasCount(2, destination.GetRange(tA, tB));
 	}
 
 	[TestMethod]
@@ -162,10 +162,10 @@ public class ValueCalculationCoalescingShould
 		Thread.Sleep(300);
 
 		// 600 ms after the first arrival, but only 300 ms after the last one
-		Assert.AreEqual(0, destination.GetRange(t1, t3).Count());
+		Assert.IsEmpty(destination.GetRange(t1, t3));
 		Thread.Sleep(700);
 		Assert.AreEqual(30, destination.Get(t3).Value);
-		Assert.AreEqual(1, destination.GetRange(t1, t3).Count());
+		Assert.HasCount(1, destination.GetRange(t1, t3));
 	}
 
 	[TestMethod]
@@ -187,6 +187,6 @@ public class ValueCalculationCoalescingShould
 		calculation.Tick(f.At("6:04"));
 
 		Assert.AreEqual(6, destination.Get(f.At("6:04")).Value);
-		Assert.AreEqual(1, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.HasCount(1, destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 }

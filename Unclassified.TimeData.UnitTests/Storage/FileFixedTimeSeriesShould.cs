@@ -239,7 +239,7 @@ public class FileFixedTimeSeriesShould
 		// Read full range
 		var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
 
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 
 		// Read full range
@@ -247,7 +247,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 
 		// Read start
@@ -255,7 +255,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 6, 15, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(4, readRecords.Length);
+		Assert.HasCount(4, readRecords);
 		TestHelper.AssertRecords(records[..4], readRecords);
 
 		// Read end
@@ -263,7 +263,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 6, 30, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(2, readRecords.Length);
+		Assert.HasCount(2, readRecords);
 		TestHelper.AssertRecords(records[4..], readRecords);
 
 		// Read middle
@@ -271,7 +271,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 6, 10, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 6, 30, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(3, readRecords.Length);
+		Assert.HasCount(3, readRecords);
 		TestHelper.AssertRecords(records[2..5], readRecords);
 	}
 
@@ -305,7 +305,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(3, readRecords.Length);
+		Assert.HasCount(3, readRecords);
 		TestHelper.AssertRecords([
 			records[0],
 			records[3],
@@ -396,7 +396,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 23, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		series.AddOrUpdate(records[0]);
 
@@ -404,7 +404,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 23, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecord(records[0], readRecords[0]);
 
 		series.AddOrUpdate(records[1]);
@@ -413,7 +413,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 23, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(2, readRecords.Length);
+		Assert.HasCount(2, readRecords);
 		TestHelper.AssertRecord(records[0], readRecords[1]);
 		TestHelper.AssertRecord(records[1], readRecords[0]);
 	}
@@ -447,7 +447,7 @@ public class FileFixedTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 8, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(records.Length - 1, readRecords.Length);
+		Assert.HasCount(records.Length - 1, readRecords);
 		TestHelper.AssertRecords([.. records[1..].OrderBy(r => r.Time)], readRecords);
 	}
 
@@ -479,40 +479,40 @@ public class FileFixedTimeSeriesShould
 
 		var readRecords = series.GetLatest(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 3).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[0]], readRecords);
 
 		readRecords = series.GetLatest(new DateTime(2024, 1, 1, 6, 2, 30, DateTimeKind.Utc), 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[0]], readRecords);
 
 		readRecords = series.GetLatest(new DateTime(2024, 1, 1, 6, 5, 0, DateTimeKind.Utc), 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[1]], readRecords);
 
 		readRecords = series.GetLatest(new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc), 2).ToArray();
 
-		Assert.AreEqual(2, readRecords.Length);
+		Assert.HasCount(2, readRecords);
 		TestHelper.AssertRecords([records[4], records[5]], readRecords);
 
 		readRecords = series.GetLatest(new DateTime(2024, 1, 1, 3, 0, 0, DateTimeKind.Utc), 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetLatest(DateTime.MinValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetLatest(DateTime.MaxValue, 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[5]], readRecords);
 
 		readRecords = series.GetLatest(DateTime.MaxValue, 0).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 	}
 
 	[TestMethod]
@@ -529,11 +529,11 @@ public class FileFixedTimeSeriesShould
 
 		var readRecords = series.GetLatest(DateTime.MinValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetLatest(DateTime.MaxValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 	}
 
 	[TestMethod]
@@ -564,40 +564,40 @@ public class FileFixedTimeSeriesShould
 
 		var readRecords = series.GetFirst(new DateTime(2024, 1, 1, 3, 0, 0, DateTimeKind.Utc), 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[0]], readRecords);
 
 		readRecords = series.GetFirst(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[0]], readRecords);
 
 		readRecords = series.GetFirst(new DateTime(2024, 1, 1, 6, 2, 30, DateTimeKind.Utc), 3).ToArray();
 
-		Assert.AreEqual(3, readRecords.Length);
+		Assert.HasCount(3, readRecords);
 		TestHelper.AssertRecords([records[1], records[2], records[3]], readRecords);
 
 		readRecords = series.GetFirst(new DateTime(2024, 1, 1, 6, 5, 0, DateTimeKind.Utc), 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[1]], readRecords);
 
 		readRecords = series.GetFirst(new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc), 2).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetFirst(DateTime.MaxValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetFirst(DateTime.MinValue, 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([records[0]], readRecords);
 
 		readRecords = series.GetFirst(DateTime.MinValue, 0).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 	}
 
 	[TestMethod]
@@ -614,11 +614,11 @@ public class FileFixedTimeSeriesShould
 
 		var readRecords = series.GetFirst(DateTime.MinValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetFirst(DateTime.MaxValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 	}
 
 	[TestMethod]
@@ -830,7 +830,7 @@ public class FileFixedTimeSeriesShould
 		Assert.AreEqual(Duration.Parse("PT2H"), series.Config.Length);
 
 		var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
@@ -905,7 +905,7 @@ public class FileFixedTimeSeriesShould
 			Assert.AreEqual(Duration.Parse("PT2H"), series.Config.Length);
 
 			var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-			Assert.AreEqual(records.Length, readRecords.Length);
+			Assert.HasCount(records.Length, readRecords);
 			TestHelper.AssertRecords(records, readRecords);
 		}
 	}
@@ -958,7 +958,7 @@ public class FileFixedTimeSeriesShould
 			series.AddOrUpdate(record);
 		}
 		var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 		series.Dispose();
 		Assert.AreEqual(81, new FileInfo(series.fileName).Length);
@@ -970,14 +970,14 @@ public class FileFixedTimeSeriesShould
 
 		series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length - 1, readRecords.Length);
+		Assert.HasCount(records.Length - 1, readRecords);
 		TestHelper.AssertRecords(records[..^1], readRecords);
 		series.Dispose();
 		Assert.AreEqual(78, new FileInfo(series.fileName).Length);
 
 		series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 		readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length - 1, readRecords.Length);
+		Assert.HasCount(records.Length - 1, readRecords);
 		TestHelper.AssertRecords(records[..^1], readRecords);
 		series.Dispose();
 	}
@@ -1067,7 +1067,7 @@ public class FileFixedTimeSeriesShould
 		series.AddOrUpdate(new TimeValue(time, 42), ProcessingFlags.DoNotPersist);
 
 		// The event was raised
-		Assert.AreEqual(1, captured.Count);
+		Assert.HasCount(1, captured);
 		TestHelper.AssertRecord(new TimeValue(time, 42), captured[0]);
 
 		// But nothing was stored and the window did not advance
@@ -1125,7 +1125,7 @@ public class FileFixedTimeSeriesShould
 		series.AddOrUpdate(new TimeValue(oldTime, 33));
 
 		Assert.IsTrue(series.Get(oldTime).IsEmpty);
-		Assert.AreEqual(0, captured.Count);
+		Assert.IsEmpty(captured);
 	}
 
 	private static DateTime ParseUtc(string time) =>

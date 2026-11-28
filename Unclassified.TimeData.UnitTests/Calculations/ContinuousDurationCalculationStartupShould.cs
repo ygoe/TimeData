@@ -52,7 +52,7 @@ public class ContinuousDurationCalculationStartupShould
 		calculation.Dispose();
 
 		var records = destination.GetRange(now.AddMinutes(-10), now.AddMinutes(10)).ToList();
-		Assert.AreEqual(1, records.Count);
+		Assert.HasCount(1, records);
 		Assert.AreEqual(-1, records[0].Value);
 		Assert.IsTrue(records[0].IsProvisional);
 	}
@@ -246,7 +246,7 @@ public class ContinuousDurationCalculationStartupShould
 		calculation.Dispose();
 
 		var records = destination.GetRange(f.At("5:00"), f.At("7:00")).ToList();
-		Assert.AreEqual(1, records.Count);
+		Assert.HasCount(1, records);
 		Assert.AreEqual(f.At("6:05"), records[0].Time);
 		Assert.AreEqual(300, records[0].Value);
 		Assert.AreEqual(TimeValueFlags.Provisional, records[0].Flags);
@@ -270,7 +270,7 @@ public class ContinuousDurationCalculationStartupShould
 
 		calculation.Initialize();
 
-		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
 	[TestMethod]
@@ -349,7 +349,7 @@ public class ContinuousDurationCalculationStartupShould
 
 		// The horizon is one day before the latest source record at 2.06:30
 		var finals = destination.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList();
-		Assert.AreEqual(1, finals.Count);
+		Assert.HasCount(1, finals);
 		Assert.AreEqual(f.At("2.06:30"), finals[0].Time);
 		Assert.AreEqual(1800, finals[0].Value);
 		Assert.IsFalse(finals[0].IsIncomplete);
@@ -380,7 +380,7 @@ public class ContinuousDurationCalculationStartupShould
 
 		// Ticks at 8:10 and 10:10 instead of on the hour
 		var finals = destination.GetRange(f.At("5:00"), f.At("11:00")).ToList();
-		Assert.AreEqual(1, finals.Count);
+		Assert.HasCount(1, finals);
 		Assert.AreEqual(f.At("10:10"), finals[0].Time);
 		Assert.AreEqual(7200, finals[0].Value);
 		Assert.IsFalse(finals[0].IsIncomplete);

@@ -69,7 +69,7 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.AddOrUpdate(new TimeValue(At(6, 0), 1));
 
-		Assert.AreEqual(0, captured.Count);
+		Assert.IsEmpty(captured);
 		Assert.IsTrue(series.Get(At(6, 0)).IsEmpty);
 	}
 
@@ -94,7 +94,7 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.Delete();
 
-		Assert.AreEqual(0, series.GetRange(DateTime.MinValue, DateTime.MaxValue).Count());
+		Assert.IsEmpty(series.GetRange(DateTime.MinValue, DateTime.MaxValue));
 		Assert.AreEqual(DateTime.MinValue, series.StartTime);
 	}
 

@@ -49,7 +49,7 @@ public class ContinuousDurationCalculationShould
 
 		source.AddOrUpdate(new TimeValue(f.At("6:00"), 1)); // true
 
-		Assert.AreEqual(1, f.Emitted.Count);
+		Assert.HasCount(1, f.Emitted);
 		var running = f.Emitted[0];
 		Assert.AreEqual(f.At("6:00"), running.Time);
 		Assert.AreEqual(0, running.Value);
@@ -105,7 +105,7 @@ public class ContinuousDurationCalculationShould
 		Assert.AreEqual(600, record.Value);
 		Assert.IsFalse(record.IsProvisional);
 		// The running value at the start was emitted, but not stored.
-		Assert.IsTrue(f.Emitted.Any(r => !r.IsEmpty && r.IsProvisional && r.Time == f.At("6:10")));
+		Assert.Contains(r => !r.IsEmpty && r.IsProvisional && r.Time == f.At("6:10"), f.Emitted);
 		Assert.IsTrue(destination.Get(f.At("6:10")).IsEmpty);
 		TestHelper.AssertRecords(
 			[new TimeValue(f.At("6:20"), 600)],
@@ -125,7 +125,7 @@ public class ContinuousDurationCalculationShould
 		source.AddOrUpdate(new TimeValue(f.At("6:00"), 1)); // true
 		source.AddOrUpdate(new TimeValue(f.At("6:05"), 1)); // still true
 
-		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
 	[TestMethod]
@@ -146,7 +146,7 @@ public class ContinuousDurationCalculationShould
 		Assert.AreEqual(0, f.Emitted[0].Value);
 		Assert.IsTrue(f.Emitted[0].IsProvisional);
 		// The previous running value is revoked (an empty record at its time).
-		Assert.IsTrue(f.Emitted.Any(r => r.IsEmpty && r.Time == f.At("6:00")));
+		Assert.Contains(r => r.IsEmpty && r.Time == f.At("6:00"), f.Emitted);
 		// The latest running value reflects the grown elapsed seconds.
 		var refreshed = f.Emitted.Last(r => !r.IsEmpty);
 		Assert.AreEqual(f.At("6:05"), refreshed.Time);
@@ -232,8 +232,8 @@ public class ContinuousDurationCalculationShould
 		source.AddOrUpdate(new TimeValue(f.At("6:00"), 0));  // false, no open episode
 		source.AddOrUpdate(new TimeValue(f.At("6:10"), -1)); // unknown, no open episode
 
-		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
-		Assert.AreEqual(0, f.Emitted.Count);
+		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
+		Assert.IsEmpty(f.Emitted);
 	}
 
 	/// <summary>

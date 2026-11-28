@@ -201,7 +201,7 @@ public class AggregatorRecalculateShould
 
 		aggregator.Recalculate(f.At("6:00"));
 
-		Assert.IsFalse(f.Dest.GetRange(f.Anchor, DateTime.MaxValue).Any(), "destination should stay empty");
+		Assert.IsEmpty(f.Dest.GetRange(f.Anchor, DateTime.MaxValue), "destination should stay empty");
 	}
 
 	/// <summary>

@@ -215,7 +215,7 @@ internal static class TestHelper
 		var finished = outputs.GetRange(DateTime.MinValue, DateTime.MaxValue)
 			.Where(r => !r.IsProvisional)
 			.ToList();
-		Assert.IsTrue(finished.Count > 0, "No finished record to check.");
+		Assert.IsNotEmpty(finished, "No finished record to check.");
 		foreach (var record in finished)
 		{
 			var intervalEnd = record.Time + interval - TimeSpan.FromTicks(1);

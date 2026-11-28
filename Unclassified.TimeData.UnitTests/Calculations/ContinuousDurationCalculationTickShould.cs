@@ -40,9 +40,9 @@ public class ContinuousDurationCalculationTickShould
 		calculation.Tick(f.At("6:05"));                     // still true, refresh running value
 
 		// Nothing is persisted by a tick.
-		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 		// The previous running value is revoked and a grown one re-emitted.
-		Assert.IsTrue(f.Emitted.Any(r => r.IsEmpty && r.Time == f.At("6:00")));
+		Assert.Contains(r => r.IsEmpty && r.Time == f.At("6:00"), f.Emitted);
 		var refreshed = f.Emitted.Last(r => !r.IsEmpty);
 		Assert.AreEqual(f.At("6:05"), refreshed.Time);
 		Assert.AreEqual(300, refreshed.Value);
@@ -106,7 +106,7 @@ public class ContinuousDurationCalculationTickShould
 		Assert.AreEqual(0, running.Value);
 		Assert.IsTrue(running.IsProvisional);
 		// The running value is not persisted.
-		Assert.AreEqual(0, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
 	[TestMethod]
@@ -137,6 +137,6 @@ public class ContinuousDurationCalculationTickShould
 		Assert.AreEqual(60, atThreshold.Value);
 		Assert.IsTrue(atThreshold.IsProvisional);
 		Assert.AreEqual(300, destination.Get(f.At("6:05")).Value);
-		Assert.AreEqual(1, destination.GetRange(f.At("5:00"), f.At("7:00")).Count());
+		Assert.HasCount(1, destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 }

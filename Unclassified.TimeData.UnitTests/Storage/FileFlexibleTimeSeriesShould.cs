@@ -206,7 +206,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 1, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords([.. records.OrderBy(r => r.Time)], readRecords);
 	}
 
@@ -244,7 +244,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.Flush();
 		long fileSizeAfterWrite = new FileInfo(Path.Combine(tempDir.FullName, "2024-01-01.db")).Length;
 
-		Assert.IsTrue(fileSizeAfterWrite > fileSizeBeforeWrite);
+		Assert.IsGreaterThan(fileSizeBeforeWrite, fileSizeAfterWrite);
 		TestHelper.AssertRecord(records[0], series.Get(records[0].Time));
 		TestHelper.AssertRecord(records[1], series.Get(records[1].Time));
 		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "2024-01-01.db")));
@@ -323,7 +323,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 8, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 
 		// Read start
@@ -331,7 +331,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 2, 6, 15, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(4, readRecords.Length);
+		Assert.HasCount(4, readRecords);
 		TestHelper.AssertRecords(records[..4], readRecords);
 
 		// Read end
@@ -339,7 +339,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			new DateTime(2024, 1, 3, 6, 30, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 8, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(2, readRecords.Length);
+		Assert.HasCount(2, readRecords);
 		TestHelper.AssertRecords(records[4..], readRecords);
 
 		// Also require to reopen existing files
@@ -350,7 +350,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			new DateTime(2024, 1, 2, 6, 0, 0, DateTimeKind.Utc),
 			new DateTime(2024, 1, 3, 7, 0, 0, DateTimeKind.Utc)).ToArray();
 
-		Assert.AreEqual(3, readRecords.Length);
+		Assert.HasCount(3, readRecords);
 		TestHelper.AssertRecords(records[2..5], readRecords);
 	}
 
@@ -408,11 +408,11 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		var readRecords = series.GetFirst(DateTime.MinValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 
 		readRecords = series.GetFirst(DateTime.MaxValue, 1).ToArray();
 
-		Assert.AreEqual(0, readRecords.Length);
+		Assert.IsEmpty(readRecords);
 	}
 
 	[TestMethod]
@@ -596,7 +596,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
 
 		// Read from the still empty series to fill the file name cache
-		Assert.AreEqual(0, series.GetRange(startTime, endTime).Count());
+		Assert.IsEmpty(series.GetRange(startTime, endTime));
 		Assert.AreEqual(0, series.cachedFileNames?.Count);
 
 		series.AddOrUpdate(record);
@@ -604,12 +604,12 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		// Both read paths must see the new file, not the state at the time of caching
 		var readRecords = series.GetRange(startTime, endTime).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([record], readRecords);
 
 		readRecords = series.GetLatest(endTime, 1).ToArray();
 
-		Assert.AreEqual(1, readRecords.Length);
+		Assert.HasCount(1, readRecords);
 		TestHelper.AssertRecords([record], readRecords);
 	}
 
@@ -655,7 +655,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		// Adjust input data for expected result
 		records.RemoveAt(4);
 
-		Assert.AreEqual(records.Count, readRecords.Length);
+		Assert.HasCount(records.Count, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
@@ -691,7 +691,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.Optimize();
 		long fileSizeAfterOptimize = new FileInfo(Path.Combine(tempDir.FullName, "test.2024-01-01.db")).Length;
 
-		Assert.IsTrue(fileSizeAfterOptimize < fileSizeBeforeOptimize);
+		Assert.IsLessThan(fileSizeBeforeOptimize, fileSizeAfterOptimize);
 
 		var readRecords = series.GetRange(
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
@@ -700,7 +700,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		// Adjust input data for expected result
 		records.RemoveAt(4);
 
-		Assert.AreEqual(records.Count, readRecords.Length);
+		Assert.HasCount(records.Count, readRecords);
 		TestHelper.AssertRecords([.. records.OrderBy(r => r.Time)], readRecords);
 	}
 
@@ -737,7 +737,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.Optimize();
 		long fileSizeAfterOptimize = new FileInfo(Path.Combine(tempDir.FullName, "test.2024-01-01.db")).Length;
 
-		Assert.IsTrue(fileSizeAfterOptimize < fileSizeBeforeOptimize);
+		Assert.IsLessThan(fileSizeBeforeOptimize, fileSizeAfterOptimize);
 
 		var readRecords = series.GetRange(
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
@@ -746,7 +746,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		// Adjust input data for expected result
 		records.RemoveAt(5);
 
-		Assert.AreEqual(records.Count, readRecords.Length);
+		Assert.HasCount(records.Count, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
@@ -775,7 +775,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			series.AddOrUpdate(record);
 		}
 		var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length, readRecords.Length);
+		Assert.HasCount(records.Length, readRecords);
 		TestHelper.AssertRecords(records, readRecords);
 		series.Dispose();
 		string fileName = Path.Combine(tempDir.FullName, "2024-01-01T06.db");
@@ -788,14 +788,14 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
 		readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length - 1, readRecords.Length);
+		Assert.HasCount(records.Length - 1, readRecords);
 		TestHelper.AssertRecords(records[..^1], readRecords);
 		series.Dispose();
 		Assert.AreEqual(62, new FileInfo(fileName).Length);
 
 		series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
 		readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
-		Assert.AreEqual(records.Length - 1, readRecords.Length);
+		Assert.HasCount(records.Length - 1, readRecords);
 		TestHelper.AssertRecords(records[..^1], readRecords);
 		series.Dispose();
 	}
@@ -824,12 +824,12 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			series.AddOrUpdate(record);
 		}
 
-		Assert.AreEqual(4, series.openFiles.Count);
+		Assert.HasCount(4, series.openFiles);
 
 		series.fileIdleTimeSpan = TimeSpan.FromSeconds(0);
 		series.CloseUnusedFiles(null);
 
-		Assert.AreEqual(0, series.openFiles.Count);
+		Assert.IsEmpty(series.openFiles);
 	}
 
 	[TestMethod]
@@ -878,7 +878,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.AddOrUpdate(new TimeValue(time, 0, TimeValueFlags.Provisional), ProcessingFlags.DoNotPersist);
 		series.AddOrUpdate(TimeValue.EmptyFor(time), ProcessingFlags.DoNotPersist);
 
-		Assert.AreEqual(0, Directory.GetFiles(tempDir.FullName).Length);
+		Assert.IsEmpty(Directory.GetFiles(tempDir.FullName));
 	}
 
 	[TestMethod]
@@ -949,7 +949,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		await Task.WhenAll([.. writers, reader]);
 
 		var readRecords = series.GetRange(baseTime, endTime).ToArray();
-		Assert.AreEqual(writerCount * recordsPerWriter, readRecords.Length);
+		Assert.HasCount(writerCount * recordsPerWriter, readRecords);
 		CollectionAssert.AllItemsAreUnique(readRecords.Select(r => r.Time).ToArray());
 	}
 

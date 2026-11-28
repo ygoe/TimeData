@@ -120,7 +120,7 @@ public class ValueCalculationTickShould
 
 		// 20 hourly ticks lie between the leftover result and the tick time
 		Assert.AreEqual(0, instructionCalls);
-		Assert.AreEqual(0, f.Emitted.Count);
+		Assert.IsEmpty(f.Emitted);
 	}
 
 	/// <summary>
@@ -202,7 +202,7 @@ public class ValueCalculationTickShould
 		// The source has no value at this moment, so the tick produces nothing
 		calculation.Tick(f.At("9:00"));
 
-		Assert.AreEqual(0, f.Emitted.Count);
+		Assert.IsEmpty(f.Emitted);
 	}
 
 	/// <summary>
@@ -285,7 +285,7 @@ public class ValueCalculationTickShould
 
 		// The run is already open, so the collapsed range writes nothing and calls nothing
 		Assert.AreEqual(0, instructionCalls);
-		Assert.AreEqual(0, f.Emitted.Count);
+		Assert.IsEmpty(f.Emitted);
 		// None of the 18 skipped grid points got a record of its own
 		Assert.IsTrue(destination.Get(f.At("10:00")).IsEmpty);
 		Assert.IsTrue(destination.Get(f.At("20:00")).IsEmpty);

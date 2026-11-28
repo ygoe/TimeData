@@ -392,8 +392,8 @@ public class SumAggregatorShould
 		f.AssertDestEmptyAt("7:00");
 		f.AssertDestEmptyAt("15:00");
 		f.AssertDestEmptyAt("23:00");
-		Assert.IsTrue(
-			spy.GetRangeCallCount <= 2,
+		Assert.IsLessThanOrEqualTo(
+			2, spy.GetRangeCallCount,
 			$"expected O(1) source range queries for the empty gap, but GetRange was called {spy.GetRangeCallCount} times");
 
 		// The state advanced to the target interval, so a later live record aggregates there.

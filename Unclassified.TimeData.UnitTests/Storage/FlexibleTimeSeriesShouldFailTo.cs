@@ -88,7 +88,7 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 			() => series.AddOrUpdate(new TimeValue(t, 1)));
 
 		// The reported cycle is the same series re-entered
-		Assert.AreEqual(2, ex.Cycle.Count);
+		Assert.HasCount(2, ex.Cycle);
 		Assert.AreSame(series, ex.Cycle[0]);
 		Assert.AreSame(series, ex.Cycle[^1]);
 	}
