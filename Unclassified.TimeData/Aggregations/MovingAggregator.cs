@@ -36,10 +36,17 @@ public abstract class MovingAggregator : Aggregator
 	/// </summary>
 	/// <param name="source">The fixed-grid source series the statistic is calculated from. Its
 	///   interval must evenly divide <paramref name="window"/>.</param>
-	/// <param name="destination">The destination series the moving values are written to.</param>
+	/// <param name="destination">The destination series the moving values are written to. Its
+	///   interval must equal the source interval.</param>
 	/// <param name="window">The length of the trailing window.</param>
-	/// <exception cref="ArgumentException">The window is not an integer multiple of the source
-	///   interval.</exception>
+	/// <exception cref="ArgumentException">The destination interval differs from the source
+	///   interval, or the window is not an integer multiple of the source interval.</exception>
+	/// <remarks>
+	/// A destination on a different grid is rejected because each result is computed for the
+	/// destination grid point at or before the current time, so a coarser grid would leave out the
+	/// source slots after its last grid point, and a finer one would only repeat records. A coarser
+	/// moving series is built over a coarser source series instead.
+	/// </remarks>
 	protected MovingAggregator(FixedTimeSeries source, FixedTimeSeries destination, Duration window)
 		: base(source, destination)
 	{
@@ -47,6 +54,8 @@ public abstract class MovingAggregator : Aggregator
 		sourceInterval = source.Config.Interval;
 		destInterval = destination.Config.Interval;
 
+		if (destInterval != sourceInterval)
+			throw new ArgumentException($"The destination interval ({destInterval}) must equal the source interval ({sourceInterval}).", nameof(destination));
 		if (!window.IsDivisableBy(sourceInterval))
 			throw new ArgumentException($"The window ({window}) must be an integer multiple of the source interval ({sourceInterval}).", nameof(window));
 	}

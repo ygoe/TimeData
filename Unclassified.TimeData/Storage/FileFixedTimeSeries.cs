@@ -474,6 +474,8 @@ public class FileFixedTimeSeries : FixedTimeSeries
 
 			// Copy the records to a new file with the changed length
 			string tmpPrefix = "~tmp~" + FileNamePrefix;
+			// A leftover from an interrupted earlier call would be reopened with its stale records
+			File.Delete(Path.Combine(Directory, tmpPrefix + ".db"));
 			var newSeries = new FileFixedTimeSeries(Directory, tmpPrefix, newConfig);
 			foreach (var record in GetRange(DateTime.MinValue, DateTime.MaxValue))
 			{

@@ -41,6 +41,20 @@ public class TimeValueShould
 	}
 
 	[TestMethod]
+	[DataRow(DateTimeKind.Utc, TimeValueFlags.Provisional)]
+	[DataRow(DateTimeKind.Unspecified, TimeValueFlags.Unrated)]
+	public void HashEqualEmptyRecordsEqually(DateTimeKind otherKind, TimeValueFlags otherExtraFlags)
+	{
+		var time = new DateTime(2024, 1, 10, 7, 0, 0, DateTimeKind.Utc);
+		var record = TimeValue.EmptyFor(time);
+		var otherTime = DateTime.SpecifyKind(time, otherKind);
+		var otherRecord = new TimeValue(otherTime, 0, TimeValueFlags.EmptyRecord | otherExtraFlags);
+		Assert.AreEqual(record, otherRecord);
+
+		Assert.AreEqual(record.GetHashCode(), otherRecord.GetHashCode());
+	}
+
+	[TestMethod]
 	public void GetFlagsProperties()
 	{
 		var record = new TimeValue(3.14);

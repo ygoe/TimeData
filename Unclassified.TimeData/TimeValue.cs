@@ -10,6 +10,9 @@ namespace Unclassified.TimeData;
 [DebuggerDisplay("{Time}, {Value}, {Flags}")]
 public readonly struct TimeValue : IEquatable<TimeValue>
 {
+	// The time part of TimeAndFlags, below the flags in the highest byte
+	private const ulong TimeMask = 0xffffffffffffff;
+
 	#region Static members
 
 	/// <summary>
@@ -195,7 +198,7 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	/// otherwise, it is returned as a UTC time.
 	/// </summary>
 	public DateTime Time => new(
-		(long)(TimeAndFlags & 0xffffffffffffff) * TimeSpan.TicksPerMillisecond,
+		(long)(TimeAndFlags & TimeMask) * TimeSpan.TicksPerMillisecond,
 		(Flags & TimeValueFlags.Local) == TimeValueFlags.Local ? DateTimeKind.Local : DateTimeKind.Utc);
 
 	/// <summary>
@@ -366,8 +369,18 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 
 	public static bool operator !=(TimeValue left, TimeValue right) => !(left == right);
 
-	[ExcludeFromCodeCoverage(Justification = "Behaviour not publicly specified")]
-	public override readonly int GetHashCode() => TimeAndFlags.GetHashCode();
+	/// <summary>
+	/// Returns a hash code that is the same for all records that <see cref="Equals(TimeValue)"/>
+	/// considers equal.
+	/// </summary>
+	/// <remarks>
+	/// An empty record is hashed by its time alone, without the flags, because all empty records
+	/// with the same time are equal.
+	/// </remarks>
+	public override readonly int GetHashCode() =>
+		IsEmpty ?
+			(TimeAndFlags & TimeMask).GetHashCode() :
+			TimeAndFlags.GetHashCode();
 
 	#endregion Equality members
 }

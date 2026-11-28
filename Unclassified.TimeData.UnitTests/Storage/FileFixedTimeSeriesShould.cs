@@ -791,6 +791,39 @@ public class FileFixedTimeSeriesShould
 	}
 
 	[TestMethod]
+	public void IgnoreLeftoverTemporaryFileOnChangeLength()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H")
+		};
+		var newLength = Duration.Parse("PT2H");
+		string fileNamePrefix = "test";
+		// Left behind by an interrupted ChangeLength to the same length
+		using (var leftover = new FileFixedTimeSeries(tempDir.FullName, "~tmp~" + fileNamePrefix, new(config) { Length = newLength }))
+		{
+			leftover.AddOrUpdate(new TimeValue(new DateTime(2024, 1, 1, 6, 20, 0, DateTimeKind.Utc), 99));
+		}
+		TimeValue[] records = [
+			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 11),
+			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 22),
+		];
+		using var series = new FileFixedTimeSeries(tempDir.FullName, fileNamePrefix, config);
+		foreach (var record in records)
+		{
+			series.AddOrUpdate(record);
+		}
+
+		series.ChangeLength(newLength);
+
+		var readRecords = series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray();
+		TestHelper.AssertRecords(records, readRecords);
+	}
+
+	[TestMethod]
 	public void RecreateDifferentConfig()
 	{
 		using var tempDir = new TempDirectory();
