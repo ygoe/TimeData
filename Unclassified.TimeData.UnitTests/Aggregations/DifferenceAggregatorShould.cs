@@ -843,8 +843,6 @@ public class DifferenceAggregatorShould
 	[TestMethod]
 	public void AggregateExistingData()
 	{
-		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
-		// so a local array beats inlining 18 records twice.
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
@@ -873,13 +871,13 @@ public class DifferenceAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new DifferenceAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		foreach (var record in records)
+		using var aggregator = new DifferenceAggregator(f.Source, f.Dest)
 		{
-			aggregator.Add(record);
-		}
+			// Counts the destination length back to the start of the test day
+			TimeProvider = new FixedTimeProvider(f.At("1.00:00")),
+		};
+
+		aggregator.Initialize();
 
 		f.AssertDestEmptyAt("1:00");
 		f.AssertDestAt("2:00", 1);

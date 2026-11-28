@@ -213,9 +213,12 @@ public abstract class MovingAggregator : Aggregator
 
 	private void ComputeAndWrite(DateTime recordTime)
 	{
-		var windowStart = recordTime - window;
-		var windowEnd = IncludeProvisionalSlot ? recordTime : recordTime - sourceInterval;
-		var slots = source.GetRange(windowStart, windowEnd).ToList();
+		// In universal time, because the source reads a local time in its own time zone
+		var windowStartUtc = recordTime - window;
+		destination.AdaptTimeZone(ref windowStartUtc, useUniversalTime: true);
+		var windowEndUtc = IncludeProvisionalSlot ? recordTime : recordTime - sourceInterval;
+		destination.AdaptTimeZone(ref windowEndUtc, useUniversalTime: true);
+		var slots = source.GetRange(windowStartUtc, windowEndUtc).ToList();
 
 		var usable = slots.Where(s => !s.IsMissing).ToList();
 		if (usable.Count == 0)
@@ -236,7 +239,7 @@ public abstract class MovingAggregator : Aggregator
 		// Provisional while the window is not yet fully backed by source data (cold start) or it
 		// still includes a provisional source slot (the OR-in happens via UpdateFlags above)
 		var earliest = source.GetFirst(DateTime.MinValue, 1).FirstOrDefault(TimeValue.Empty);
-		bool windowFull = !earliest.IsEmpty && earliest.Time <= windowStart;
+		bool windowFull = !earliest.IsEmpty && earliest.Time <= windowStartUtc;
 		if (!windowFull && flags != TimeValueFlags.Missing)
 			flags |= TimeValueFlags.Provisional;
 

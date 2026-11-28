@@ -1,3 +1,5 @@
+using Unclassified.TimeData.Storage;
+
 namespace Unclassified.TimeData.UnitTests.TestSupport;
 
 internal static class TestHelper
@@ -187,6 +189,38 @@ internal static class TestHelper
 				break;
 			AssertRecordWithMinMaxNoTime(expectedEnumerator.Current, actualEnumerator.Current, index);
 			index++;
+		}
+	}
+
+	/// <summary>
+	/// Asserts that every finished record of an aggregation level is the reduction of the input
+	/// records in its interval.
+	/// </summary>
+	/// <param name="inputs">The series the level aggregates.</param>
+	/// <param name="outputs">The fixed series the level writes.</param>
+	/// <param name="interval">The interval of <paramref name="outputs"/>.</param>
+	/// <param name="reduce">Computes the expected value from the inputs of one interval, in
+	///   ascending time order.</param>
+	/// <remarks>
+	/// Only valid for inputs that start exactly on an interval boundary, so that no value is carried
+	/// into an interval from before it. Provisional records are skipped, because their interval
+	/// is not finished.
+	/// </remarks>
+	public static void AssertAggregatedFromInputs(
+		TimeSeries inputs,
+		TimeSeries outputs,
+		TimeSpan interval,
+		Func<IReadOnlyList<TimeValue>, double> reduce)
+	{
+		var finished = outputs.GetRange(DateTime.MinValue, DateTime.MaxValue)
+			.Where(r => !r.IsProvisional)
+			.ToList();
+		Assert.IsTrue(finished.Count > 0, "No finished record to check.");
+		foreach (var record in finished)
+		{
+			var intervalEnd = record.Time + interval - TimeSpan.FromTicks(1);
+			var intervalInputs = inputs.GetRange(record.Time, intervalEnd).ToList();
+			Assert.AreEqual(reduce(intervalInputs), record.Value, 1e-9, $"Record at {record.Time:s}");
 		}
 	}
 }

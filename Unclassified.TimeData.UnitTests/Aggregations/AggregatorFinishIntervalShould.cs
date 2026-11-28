@@ -1,4 +1,5 @@
 using Unclassified.TimeData.Aggregations;
+using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
@@ -11,6 +12,43 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class AggregatorFinishIntervalShould
 {
+	[TestMethod]
+	public async Task StayConsistentWhenFinishIntervalRunsConcurrentlyWithAdd()
+	{
+		using var f = new SeriesFixture();
+		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		const int recordCount = 600;
+		long latestTicks = f.At("0:00").Ticks;
+		bool isWriting = true;
+
+		var writer = Task.Run(() =>
+		{
+			for (int i = 0; i < recordCount; i++)
+			{
+				var time = f.At("0:00").AddMinutes(i * 2);
+				f.Source.AddOrUpdate(new TimeValue(time, i % 7));
+				Interlocked.Exchange(ref latestTicks, time.Ticks);
+			}
+			Volatile.Write(ref isWriting, false);
+		});
+		// The host's timer thread finishes the intervals up to the latest data
+		var timer = Task.Run(() =>
+		{
+			while (Volatile.Read(ref isWriting))
+			{
+				aggregator.FinishInterval(new DateTime(Interlocked.Read(ref latestTicks), DateTimeKind.Utc));
+			}
+		});
+		await Task.WhenAll(writer, timer);
+		var concurrent = f.Dest.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList();
+
+		aggregator.Recalculate(f.At("0:00"));
+
+		var recalculated = f.Dest.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList();
+		AssertRecordsWithMinMax(recalculated, concurrent);
+	}
+
 	/// <summary>
 	/// An abandoned source (no new records) whose last record is far in the past must not regenerate
 	/// the carry-forward fill a previous run already wrote. After a restart, FinishInterval resumes

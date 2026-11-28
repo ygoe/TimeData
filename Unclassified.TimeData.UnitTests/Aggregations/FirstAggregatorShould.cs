@@ -533,8 +533,6 @@ public class FirstAggregatorShould
 	[TestMethod]
 	public void AggregateExistingData()
 	{
-		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
-		// so a local array beats inlining 18 records twice.
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
@@ -563,13 +561,13 @@ public class FirstAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new FirstAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		foreach (var record in records)
+		using var aggregator = new FirstAggregator(f.Source, f.Dest)
 		{
-			aggregator.Add(record);
-		}
+			// Counts the destination length back to the start of the test day
+			TimeProvider = new FixedTimeProvider(f.At("1.00:00")),
+		};
+
+		aggregator.Initialize();
 
 		f.AssertDestEmptyAt("1:00");
 		f.AssertDestAt("2:00", 18);
@@ -659,6 +657,10 @@ public class FirstAggregatorShould
 			}
 			prevRecord = record;
 		}
+
+		// Each finished value follows from its own inputs at the level below
+		AssertAggregatedFromInputs(sourceSeries, dest1Series, TimeSpan.FromMinutes(1), r => r[0].Value);
+		AssertAggregatedFromInputs(dest1Series, dest2Series, TimeSpan.FromMinutes(5), r => r[0].Value);
 	}
 
 	/// <summary>

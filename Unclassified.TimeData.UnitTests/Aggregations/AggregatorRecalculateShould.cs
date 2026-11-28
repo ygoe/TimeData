@@ -36,12 +36,11 @@ public class AggregatorRecalculateShould
 	}
 
 	/// <summary>
-	/// Recalculating from a populated middle interval must leave the earlier intervals untouched and
-	/// regenerate the later ones identically, including the carry-forward read from the record just
-	/// before the recalculation point.
+	/// Recalculating from a populated middle interval regenerates the later intervals identically,
+	/// including the carry-forward read from the record just before the recalculation point.
 	/// </summary>
 	[TestMethod]
-	public void PreserveEarlierIntervalsWhenRecalculatingFromMidpoint()
+	public void RegenerateLaterIntervalsWithCarriedValue()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
@@ -161,14 +160,10 @@ public class AggregatorRecalculateShould
 		// A new live record arrives after the recalculation.
 		f.AddSourceRecord("8:15", 30);
 
-		// 7:00 got finalized by the new record, 8:00 opened as the current (provisional) interval.
-		var r7 = f.GetDestAt("7:00");
-		Assert.IsFalse(r7.IsEmpty, "7:00 should exist");
-		Assert.IsFalse(r7.Flags.HasFlag(TimeValueFlags.Provisional), "7:00 should be finalized");
-
-		var r8 = f.GetDestAt("8:00");
-		Assert.IsFalse(r8.IsEmpty, "8:00 should exist");
-		Assert.IsTrue(r8.Flags.HasFlag(TimeValueFlags.Provisional), "8:00 should be provisional");
+		// 7:00 got finalized by the new record: 15 minutes of 10 and 45 minutes of 20
+		f.AssertDestAt("7:00", 17.5);
+		// 8:00 opened as the current interval, so far only covered by the carried 20
+		f.AssertDestAt("8:00", 20, TimeValueFlags.Provisional);
 	}
 
 	/// <summary>
@@ -198,7 +193,7 @@ public class AggregatorRecalculateShould
 	/// destination empty.
 	/// </summary>
 	[TestMethod]
-	public void HandleEmptySeries()
+	public void KeepEmptyDestinationEmpty()
 	{
 		using var f = new SeriesFixture();
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);

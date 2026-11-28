@@ -571,13 +571,14 @@ public abstract class IntervalAggregator : Aggregator
 	///   prepended with the carried-forward earlier records.</returns>
 	protected List<TimeValue> GetRecords(int withLatestBeforeInterval, bool skipIfRecordAtIntervalStart)
 	{
-		List<TimeValue> sourceRecords = [.. source.GetRange(IntervalStart, IntervalEnd.AddTicks(-1))];
+		// In universal time, because the source reads a local time in its own time zone
+		List<TimeValue> sourceRecords = [.. source.GetRange(IntervalStartUtc, IntervalEndUtc.AddTicks(-1))];
 
 		bool hasRecordAtIntervalStart = sourceRecords.Count > 0 && sourceRecords[0].Time == IntervalStartUtc;
 		bool considerEarlierRecords = !(hasRecordAtIntervalStart && skipIfRecordAtIntervalStart);
 		if (considerEarlierRecords && withLatestBeforeInterval > 0)
 		{
-			var earlierRecords = source.GetLatest(IntervalStart.AddTicks(-1), withLatestBeforeInterval);
+			var earlierRecords = source.GetLatest(IntervalStartUtc.AddTicks(-1), withLatestBeforeInterval);
 			sourceRecords = [.. earlierRecords, .. sourceRecords];
 		}
 		return sourceRecords;

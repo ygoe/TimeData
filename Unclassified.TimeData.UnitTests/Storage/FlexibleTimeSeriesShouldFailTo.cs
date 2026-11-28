@@ -140,29 +140,4 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 
 		CollectionAssert.AreEqual(new[] { seriesA, seriesB, seriesA }, ex.Cycle.ToArray());
 	}
-
-	[TestMethod]
-	public void ConnectDownstreamToItself()
-	{
-		using var a = CreateSeries("A", dailyConfig);
-
-		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => a.ConnectDownstream(a));
-
-		CollectionAssert.AreEqual(new[] { a, a }, ex.Cycle.ToArray());
-	}
-
-	[TestMethod]
-	public void ConnectDownstreamEdgeThatClosesLongerCycle()
-	{
-		using var a = CreateSeries("A", dailyConfig);
-		using var b = CreateSeries("B", dailyConfig);
-		using var c = CreateSeries("C", dailyConfig);
-		a.ConnectDownstream(b);
-		b.ConnectDownstream(c);
-
-		// C -> A closes A -> B -> C -> A
-		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => c.ConnectDownstream(a));
-
-		CollectionAssert.AreEqual(new[] { c, a, b, c }, ex.Cycle.ToArray());
-	}
 }

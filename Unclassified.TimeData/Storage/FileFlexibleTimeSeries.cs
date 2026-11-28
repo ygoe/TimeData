@@ -152,9 +152,18 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		{
 			File = TimeSeriesFile.Open(fileName)
 		};
-		info.Config = ReadFileHeader(info);
-		SetHeaderAndRecordLength(info);
-		CheckFileLength(info);
+		try
+		{
+			info.Config = ReadFileHeader(info);
+			SetHeaderAndRecordLength(info);
+			CheckFileLength(info);
+		}
+		catch
+		{
+			// The caller gets no file info to close
+			CloseFile(info);
+			throw;
+		}
 		return info;
 	}
 

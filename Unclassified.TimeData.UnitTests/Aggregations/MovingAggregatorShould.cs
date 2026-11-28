@@ -108,4 +108,25 @@ public class MovingAggregatorShould
 		// The stale record past the source's last slot was cleared, not left stale
 		Assert.IsTrue(f.DestAt(5).IsEmpty);
 	}
+
+	[TestMethod]
+	public void FillElapsedSlotsOnTick()
+	{
+		using var f = new MovingFixture(oneMinute, twoMinutes);
+		f.Add(0, 1);
+		f.Add(1, 2);
+		f.Add(2, 3);
+		f.Add(3, 4);
+		f.Add(4, 5);
+		using var agg = new MovingSumAggregator(f.Source, f.Dest, twoMinutes);
+		agg.Initialize();
+		agg.Tick(f.At(2));
+
+		agg.Tick(f.At(5));
+
+		// 2-minute window (2 slots): slot 3 -> 1,2 = 5; slot 4 -> 2,3 = 7; slot 5 -> 3,4 = 9
+		TestHelper.AssertRecordNoTime(new TimeValue(5, TimeValueFlags.Unrated), f.DestAt(3));
+		TestHelper.AssertRecordNoTime(new TimeValue(7, TimeValueFlags.Unrated), f.DestAt(4));
+		TestHelper.AssertRecordNoTime(new TimeValue(9, TimeValueFlags.Unrated), f.DestAt(5));
+	}
 }

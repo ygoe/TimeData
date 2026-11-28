@@ -10,7 +10,7 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 /// arrive: records whose recorded times fall within the delay collapse into one result stamped at
 /// the latest; records spaced farther apart than the delay stay separate. The deterministic cases
 /// use the back-fill replay (all records read at once) or flush the pending group with
-/// <c>Tick</c>; three live cases use a short real-time delay.
+/// <c>Tick</c>; two live cases use a short real-time delay.
 /// </summary>
 [TestClass]
 public class ValueCalculationCoalescingShould
@@ -107,11 +107,12 @@ public class ValueCalculationCoalescingShould
 	/// When two records arrive together in wall-clock time but their recorded times are farther
 	/// apart than the delay, they are not merged: grouping follows the recorded time. The older
 	/// record's group closes immediately (nothing more can fold into it), so its result is present
-	/// right away; the newer record's group still waits out its own quiet window. This is the
-	/// delayed-batch case of a source delivering several queued records at once.
+	/// right away; the newer record's group still waits for its own quiet window, which a
+	/// <c>Tick</c> ends here without waiting. This is the delayed-batch case of a source delivering
+	/// several queued records at once.
 	/// </summary>
 	[TestMethod]
-	public void NotMergeRecordsWithTimestampGapLive()
+	public void NotMergeLiveRecordsWithTimestampGap()
 	{
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
@@ -119,7 +120,6 @@ public class ValueCalculationCoalescingShould
 		CalculationInstruction instruction = (t, s) => s[source].Value;
 		using var calculation = new ValueCalculation([source], destination, instruction, Coalescing);
 		calculation.Initialize();
-
 		var tA = f.At("6:00:00.000");
 		var tB = f.At("6:00:01.000"); // 1 second after tA (recorded), beyond the 300 ms delay
 
@@ -129,9 +129,7 @@ public class ValueCalculationCoalescingShould
 		// The older group is already closed and produced; the newer group still pends.
 		Assert.AreEqual(10, destination.Get(tA).Value);
 		Assert.IsTrue(destination.Get(tB).IsEmpty);
-
-		Thread.Sleep(800);
-
+		calculation.Tick(tB);
 		// Two separate results, one per recorded-time group.
 		Assert.AreEqual(10, destination.Get(tA).Value);
 		Assert.AreEqual(20, destination.Get(tB).Value);

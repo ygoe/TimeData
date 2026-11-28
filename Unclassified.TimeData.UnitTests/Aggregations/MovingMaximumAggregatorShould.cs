@@ -56,4 +56,35 @@ public class MovingMaximumAggregatorShould
 		// The maximum is taken from the slots' own maximums, not their values
 		AssertRecordNoTime(new TimeValue(65, TimeValueFlags.Unrated), f.DestAt(2));
 	}
+
+	[TestMethod]
+	public void UpdateResultForLiveRecordBetweenTicks()
+	{
+		using var f = new MovingFixture(oneMinute, threeMinutes);
+		f.Add(0, 10);
+		f.Add(1, 20);
+		f.Add(2, 15);
+		using var agg = new MovingMaximumAggregator(f.Source, f.Dest, threeMinutes);
+		agg.Initialize();
+		agg.Tick(f.At(2));
+
+		f.Add(3, 50);
+
+		AssertRecordNoTime(new TimeValue(50, TimeValueFlags.Unrated), f.DestAt(3));
+	}
+
+	[TestMethod]
+	public void MarkResultIncompleteWithMissingSlot()
+	{
+		using var f = new MovingFixture(oneMinute, threeMinutes);
+		f.Add(0, 10);
+		f.Add(1, 0, TimeValueFlags.Missing);
+		f.Add(2, 30);
+		using var agg = new MovingMaximumAggregator(f.Source, f.Dest, threeMinutes);
+		agg.Initialize();
+
+		agg.Tick(f.At(3));
+
+		AssertRecordNoTime(new TimeValue(30, TimeValueFlags.Incomplete), f.DestAt(3));
+	}
 }

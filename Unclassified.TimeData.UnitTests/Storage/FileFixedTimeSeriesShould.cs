@@ -1,3 +1,4 @@
+using System.Globalization;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
@@ -5,48 +6,7 @@ namespace Unclassified.TimeData.UnitTests.Storage;
 [TestClass]
 public class FileFixedTimeSeriesShould
 {
-	//[TestMethod]
-	public void Create()
-	{
-		using var tempDir = new TempDirectory();
-		var config = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT15M"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = false
-		};
-
-		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
-		{
-		}
-
-		string fileName = Path.Combine(tempDir.FullName, "test.db");
-		byte[] bytes = File.ReadAllBytes(fileName);
-		// TODO: Compare to test sample
-	}
-
-	//[TestMethod]
-	public void Open()
-	{
-		using var tempDir = new TempDirectory();
-		var config = new TimeSeriesConfig()
-		{
-			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse("PT15M"),
-			Length = Duration.Parse("P1D"),
-			HasMinMaxValues = false
-		};
-		string fileName = Path.Combine(tempDir.FullName, "test.db");
-		// TODO: Write from test sample
-		File.WriteAllBytes(fileName, []);
-
-		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
-
-		Assert.AreEqual(Duration.Parse("PT5M"), series.Config.Interval);
-		Assert.AreEqual(Duration.Parse("P2D"), series.Config.Length);
-		Assert.IsFalse(series.Config.HasMinMaxValues);
-	}
+	private static readonly TimeZoneInfo berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
 	[TestMethod]
 	public void WriteAndReadSimple()
@@ -100,12 +60,19 @@ public class FileFixedTimeSeriesShould
 		var config = new TimeSeriesConfig()
 		{
 			Interval = Duration.Parse("P1M"),
-			Length = Duration.Parse("P1Y")
+			Length = Duration.Parse("P1Y"),
+			TimeZone = berlin
 		};
+		// Local month starts in Berlin, at UTC+1 in winter
 		TimeValue[] records = [
 			new TimeValue(new DateTime(2024, 1, 1), 12.3),
 			new TimeValue(new DateTime(2024, 2, 1), 3000),
 			new TimeValue(new DateTime(2024, 3, 1), 0.01),
+		];
+		TimeValue[] expectedRecords = [
+			new TimeValue(new DateTime(2023, 12, 31, 23, 0, 0, DateTimeKind.Utc), 12.3),
+			new TimeValue(new DateTime(2024, 1, 31, 23, 0, 0, DateTimeKind.Utc), 3000),
+			new TimeValue(new DateTime(2024, 2, 29, 23, 0, 0, DateTimeKind.Utc), 0.01),
 		];
 
 		using (var series = new FileFixedTimeSeries(tempDir.FullName, "test", config))
@@ -122,9 +89,10 @@ public class FileFixedTimeSeriesShould
 			Assert.AreEqual(Duration.Parse("P1Y"), series.Config.Length);
 			Assert.AreEqual(records[2].Time, series.EndTime);
 
-			TestHelper.AssertRecord(records[0].ToUniversalTime(config.TimeZone), series.Get(records[0].Time));
-			TestHelper.AssertRecord(records[1].ToUniversalTime(config.TimeZone), series.Get(records[1].Time));
-			TestHelper.AssertRecord(records[2].ToUniversalTime(config.TimeZone), series.Get(records[2].Time));
+			TestHelper.AssertRecords(
+				expectedRecords,
+				series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
+			TestHelper.AssertRecord(expectedRecords[1], series.Get(records[1].Time));
 		}
 	}
 
@@ -674,10 +642,15 @@ public class FileFixedTimeSeriesShould
 
 	[TestMethod]
 	[DataRow(TimeSeriesStorageType.Int16, 0.1, 22, 20)]
-	[DataRow(TimeSeriesStorageType.Int16, 10, 5.123456, 5.1)]
 	[DataRow(TimeSeriesStorageType.Int16, 100, 5.123456, 5.12)]
-	[DataRow(TimeSeriesStorageType.Int16, 1000, 5.123456, 5.123)]
+	[DataRow(TimeSeriesStorageType.Int16, 10, -5.123456, -5.1)]
 	[DataRow(TimeSeriesStorageType.Int32, 10000, 5.123456, 5.1235)]
+	// A midpoint is rounded to the even value
+	[DataRow(TimeSeriesStorageType.Int16, 1, 2.5, 2)]
+	[DataRow(TimeSeriesStorageType.Int16, 1, 3.5, 4)]
+	[DataRow(TimeSeriesStorageType.Int16, 1, -2.5, -2)]
+	// The nearest half-precision value, with a step of 1/256 between 4 and 8
+	[DataRow(TimeSeriesStorageType.Float16, 1, 5.123456, 5.125)]
 	[DataRow(TimeSeriesStorageType.Int8, 1, 100000, sbyte.MaxValue)]
 	[DataRow(TimeSeriesStorageType.Int8, 1, -100000, sbyte.MinValue)]
 	[DataRow(TimeSeriesStorageType.Int16, 1, 100000, short.MaxValue)]
@@ -706,57 +679,128 @@ public class FileFixedTimeSeriesShould
 	}
 
 	[TestMethod]
-	// Time zone with DST offset 1h
-	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Local)]
-	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Unspecified)]
-	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Utc)]
-	[DataRow("PT1H", "P1D", "Europe/Berlin", 7, DateTimeKind.Local)]
-	[DataRow("PT1H", "P1D", "Europe/Berlin", 7, DateTimeKind.Unspecified)]
-	[DataRow("PT1H", "P1D", "Europe/Berlin", 7, DateTimeKind.Utc)]
-	[DataRow("PT3H", "P1D", "Europe/Berlin", 6, DateTimeKind.Local)]
-	[DataRow("PT3H", "P1D", "Europe/Berlin", 6, DateTimeKind.Unspecified)]
-	[DataRow("PT3H", "P1D", "Europe/Berlin", 5, DateTimeKind.Utc)]
-	[DataRow("P1D", "P10D", "Europe/Berlin", 0, DateTimeKind.Local)]
-	[DataRow("P1D", "P10D", "Europe/Berlin", 0, DateTimeKind.Unspecified)]
-	[DataRow("P1D", "P10D", "Europe/Berlin", 23, DateTimeKind.Utc)]
-	// Time zone without DST
-	[DataRow("P1D", "P10D", "Asia/Singapore", 0, DateTimeKind.Local)]
-	[DataRow("P1D", "P10D", "Asia/Singapore", 0, DateTimeKind.Unspecified)]
-	[DataRow("P1D", "P10D", "Asia/Singapore", 16, DateTimeKind.Utc)]
-	// No local time zone
-	[DataRow("P1D", "P10D", "Etc/UTC", 0, DateTimeKind.Local)]
-	[DataRow("P1D", "P10D", "Etc/UTC", 0, DateTimeKind.Unspecified)]
-	[DataRow("P1D", "P10D", "Etc/UTC", 0, DateTimeKind.Utc)]
+	// A grid in universal time, up to the daylight saving delta of 1 hour
+	[DataRow("PT5M", "Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Unspecified, "2024-01-10T06:00")]
+	[DataRow("PT5M", "Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Utc, "2024-01-10T07:00")]
+	[DataRow("PT1H", "Europe/Berlin", "2024-07-10T07:00", DateTimeKind.Unspecified, "2024-07-10T05:00")]
+	// A grid in local time
+	[DataRow("PT3H", "Europe/Berlin", "2024-01-10T06:00", DateTimeKind.Unspecified, "2024-01-10T05:00")]
+	[DataRow("PT3H", "Europe/Berlin", "2024-01-10T05:00", DateTimeKind.Utc, "2024-01-10T05:00")]
+	[DataRow("P1D", "Europe/Berlin", "2024-01-10T00:00", DateTimeKind.Unspecified, "2024-01-09T23:00")]
+	[DataRow("P1D", "Europe/Berlin", "2024-07-10T00:00", DateTimeKind.Unspecified, "2024-07-09T22:00")]
+	[DataRow("P1D", "Europe/Berlin", "2024-01-09T23:00", DateTimeKind.Utc, "2024-01-09T23:00")]
+	// A local time is read in the series' time zone, not the machine's
+	[DataRow("P1D", "Europe/Berlin", "2024-01-10T00:00", DateTimeKind.Local, "2024-01-09T23:00")]
+	// Without daylight saving time, always a grid in local time
+	[DataRow("P1D", "Asia/Singapore", "2024-01-10T00:00", DateTimeKind.Unspecified, "2024-01-09T16:00")]
+	[DataRow("P1D", "Etc/UTC", "2024-01-10T00:00", DateTimeKind.Unspecified, "2024-01-10T00:00")]
 	public void WriteAndReadWithTimeZone(
 		string interval,
-		string length,
 		string timeZoneId,
-		int hour,
-		DateTimeKind kind)
+		string time,
+		DateTimeKind kind,
+		string expectedUtc)
 	{
 		using var tempDir = new TempDirectory();
-		var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
 		var config = new TimeSeriesConfig()
 		{
 			StorageType = TimeSeriesStorageType.Float64,
 			Interval = Duration.Parse(interval),
-			Length = Duration.Parse(length),
-			TimeZone = timeZone
+			Length = Duration.Parse("P10D"),
+			TimeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)
 		};
-		var time = new DateTime(2024, 1, 10, hour, 0, 0, kind);
-
+		var recordTime = DateTime.SpecifyKind(DateTime.Parse(time, CultureInfo.InvariantCulture), kind);
 		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
 
-		series.AddOrUpdate(new TimeValue(time, 123.45));
+		series.AddOrUpdate(new TimeValue(recordTime, 123.45));
 
-		var recordUtc = new TimeValue(time, 123.45).ToUniversalTime(timeZone);
-		var readRecord = series.Get(time);
-		TestHelper.AssertRecord(recordUtc, readRecord);
+		var readRecord = series.Get(recordTime);
+		TestHelper.AssertRecord(new TimeValue(ParseUtc(expectedUtc), 123.45), readRecord);
 		Assert.AreEqual(DateTimeKind.Utc, readRecord.Time.Kind);
 	}
 
 	[TestMethod]
-	public void ChangeLength()
+	// 23 hours from the spring change day to the next day
+	[DataRow("2024-03-30", "2024-03-29T23:00", "2024-03-30T23:00", "2024-03-31T22:00")]
+	// 25 hours from the autumn change day to the next day
+	[DataRow("2024-10-26", "2024-10-25T22:00", "2024-10-26T22:00", "2024-10-27T23:00")]
+	public void WriteAndReadDailyAcrossDaylightSavingChange(
+		string firstDay,
+		string expectedUtc1,
+		string expectedUtc2,
+		string expectedUtc3)
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = berlin
+		};
+		var day = DateTime.Parse(firstDay, CultureInfo.InvariantCulture);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+
+		series.AddOrUpdate(new TimeValue(day, 1));
+		series.AddOrUpdate(new TimeValue(day.AddDays(1), 2));
+		series.AddOrUpdate(new TimeValue(day.AddDays(2), 3));
+
+		TestHelper.AssertRecords(
+			[
+				new TimeValue(ParseUtc(expectedUtc1), 1),
+				new TimeValue(ParseUtc(expectedUtc2), 2),
+				new TimeValue(ParseUtc(expectedUtc3), 3),
+			],
+			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
+	}
+
+	[TestMethod]
+	public void WriteAndReadDailyAroundMissingMidnight()
+	{
+		using var tempDir = new TempDirectory();
+		// Daylight saving time starts at midnight, so 2024-03-31 00:00 does not exist
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = TestTimeZones.MidnightDaylightSaving
+		};
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+
+		series.AddOrUpdate(new TimeValue(new DateTime(2024, 3, 30), 1));
+		series.AddOrUpdate(new TimeValue(new DateTime(2024, 3, 31), 2));
+		series.AddOrUpdate(new TimeValue(new DateTime(2024, 4, 1), 3));
+
+		// The day of the change starts at the first valid time, 01:00 local
+		TestHelper.AssertRecords(
+			[
+				new TimeValue(new DateTime(2024, 3, 30, 0, 0, 0, DateTimeKind.Utc), 1),
+				new TimeValue(new DateTime(2024, 3, 31, 0, 0, 0, DateTimeKind.Utc), 2),
+				new TimeValue(new DateTime(2024, 3, 31, 23, 0, 0, DateTimeKind.Utc), 3),
+			],
+			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
+	}
+
+	[TestMethod]
+	public void WriteDailyRecordAtMomentOfMissingMidnight()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = TestTimeZones.MidnightDaylightSaving
+		};
+		var changeTime = new DateTime(2024, 3, 31, 0, 0, 0, DateTimeKind.Utc);
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+
+		// In universal time, like an aggregator writes its interval start
+		series.AddOrUpdate(new TimeValue(changeTime, 2));
+
+		TestHelper.AssertRecord(new TimeValue(changeTime, 2), series.Get(changeTime));
+	}
+
+	[TestMethod]
+	public void KeepRecordsWhenLengthGrows()
 	{
 		using var tempDir = new TempDirectory();
 		var config = new TimeSeriesConfig()
@@ -1030,4 +1074,60 @@ public class FileFixedTimeSeriesShould
 		Assert.IsTrue(series.Get(time).IsEmpty);
 		Assert.AreEqual(DateTime.MinValue, series.EndTime);
 	}
+
+	[TestMethod]
+	public void DropOldestRecordsWhenLengthShrinks()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H")
+		};
+		TimeValue[] records = [
+			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 11),
+			new TimeValue(new DateTime(2024, 1, 1, 6, 10, 0, DateTimeKind.Utc), 22),
+			new TimeValue(new DateTime(2024, 1, 1, 6, 15, 0, DateTimeKind.Utc), 33),
+			new TimeValue(new DateTime(2024, 1, 1, 6, 30, 0, DateTimeKind.Utc), 44),
+			new TimeValue(new DateTime(2024, 1, 1, 6, 40, 0, DateTimeKind.Utc), 55),
+		];
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+		foreach (var record in records)
+		{
+			series.AddOrUpdate(record);
+		}
+
+		series.ChangeLength(Duration.Parse("PT30M"));
+
+		// The window now ends at 6:40 and starts after 6:10
+		Assert.AreEqual(Duration.Parse("PT30M"), series.Config.Length);
+		TestHelper.AssertRecords(records[2..], series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
+	}
+
+	[TestMethod]
+	public void IgnoreRecordOlderThanLength()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT15M"),
+			Length = Duration.Parse("PT1H")
+		};
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", config);
+		series.AddOrUpdate(new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 11));
+		series.AddOrUpdate(new TimeValue(new DateTime(2024, 1, 1, 8, 0, 0, DateTimeKind.Utc), 22));
+		var captured = new List<TimeValue>();
+		series.RecordAdded += (sender, record) => captured.Add(record);
+		var oldTime = new DateTime(2024, 1, 1, 6, 30, 0, DateTimeKind.Utc);
+
+		series.AddOrUpdate(new TimeValue(oldTime, 33));
+
+		Assert.IsTrue(series.Get(oldTime).IsEmpty);
+		Assert.AreEqual(0, captured.Count);
+	}
+
+	private static DateTime ParseUtc(string time) =>
+		DateTime.SpecifyKind(DateTime.Parse(time, CultureInfo.InvariantCulture), DateTimeKind.Utc);
 }

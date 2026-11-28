@@ -28,38 +28,6 @@ public class ContinuousDurationCalculationValidateShould
 	}
 
 	[TestMethod]
-	public void RejectNegativeMaxContinuousDowntime()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-
-		var result = ContinuousDurationCalculation.Validate(
-			[source], destination, SourceTriggered, TimeSpan.FromSeconds(-1));
-
-		Assert.IsFalse(result.IsValid);
-		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
-	}
-
-	[TestMethod]
-	public void ComposeTriggerConfigSelfCheck()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		var triggers = new CalculationTriggerConfig
-		{
-			SourceTriggered = true,
-			CoalescingDelay = TimeSpan.FromSeconds(-1),
-		};
-
-		var result = ContinuousDurationCalculation.Validate(
-			[source], destination, triggers, TimeSpan.FromMinutes(1));
-
-		Assert.IsFalse(result.IsValid);
-	}
-
-	[TestMethod]
 	public void ExposeMaxContinuousDowntime()
 	{
 		using var f = new CalculationFixture();

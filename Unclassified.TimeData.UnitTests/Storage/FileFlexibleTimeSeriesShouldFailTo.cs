@@ -8,6 +8,14 @@ namespace Unclassified.TimeData.UnitTests.Storage;
 [TestClass]
 public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 {
+	private static readonly TimeSeriesConfig dailyConfig = new()
+	{
+		Interval = Duration.Parse("P1D"),
+		Length = Duration.Parse("P31D")
+	};
+
+	private static readonly DateTime recordTime = new(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+
 	private TempDirectory? seriesDirectory;
 
 	protected override FlexibleTimeSeries CreateSeries(string fileNamePrefix, TimeSeriesConfig config)
@@ -35,5 +43,53 @@ public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 		{
 			using var series = CreateSeries("test", config);
 		});
+	}
+
+	[TestMethod]
+	public void ReadFileWithWrongSignature()
+	{
+		using var tempDir = WriteFileAndCorruptHeader(offset: 0, [(byte)'X']);
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", dailyConfig);
+
+		Assert.ThrowsExactly<FormatException>(() => series.Get(recordTime));
+	}
+
+	[TestMethod]
+	public void ReadFileWithUnsupportedVersion()
+	{
+		// The version follows the 6-byte signature
+		using var tempDir = WriteFileAndCorruptHeader(offset: 6, [2]);
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", dailyConfig);
+
+		Assert.ThrowsExactly<NotSupportedException>(() => series.Get(recordTime));
+	}
+
+	[TestMethod]
+	public void ReadFileWithWrongStartTime()
+	{
+		// The start time follows signature, version, storage type and storage factor
+		var otherStartTime = new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+		using var tempDir = WriteFileAndCorruptHeader(offset: 16, BitConverter.GetBytes(otherStartTime.Ticks));
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", dailyConfig);
+
+		Assert.ThrowsExactly<InvalidOperationException>(() => series.Get(recordTime));
+	}
+
+	/// <summary>
+	/// Writes one record at <see cref="recordTime"/> into a new directory and overwrites part of the
+	/// header of its file.
+	/// </summary>
+	private static TempDirectory WriteFileAndCorruptHeader(int offset, byte[] bytes)
+	{
+		var tempDir = new TempDirectory();
+		using (var series = new FileFlexibleTimeSeries(tempDir.FullName, "", dailyConfig))
+		{
+			series.AddOrUpdate(new TimeValue(recordTime, 1));
+		}
+		string fileName = Path.Combine(tempDir.FullName, "2024-01-01.db");
+		using var file = File.Open(fileName, FileMode.Open, FileAccess.ReadWrite);
+		file.Position = offset;
+		file.Write(bytes);
+		return tempDir;
 	}
 }

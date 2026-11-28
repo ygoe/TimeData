@@ -76,60 +76,42 @@ public class ValueCalculationShould
 	}
 
 	[TestMethod]
-	public void WriteNothingAndLogWarningWhenInstructionThrows()
+	[DataRow("throw")]
+	[DataRow("NaN")]
+	[DataRow("Infinity")]
+	public void WriteNothingAndLogWarningWhenInstructionFails(string failure)
 	{
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
 		var logger = new CapturingLogger();
+		CalculationInstruction instruction = (t, s) =>
+			s[source].Value < 0 ? Fail(failure) : s[source].Value;
+		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered, logger);
+		calculation.Initialize();
+		source.AddOrUpdate(new TimeValue(f.At("5:00"), 10));
+
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), -1));
+
+		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
+		Assert.IsTrue(logger.HasWarning);
+	}
+
+	[TestMethod]
+	public void ProduceNextResultAfterInstructionFailure()
+	{
+		using var f = new CalculationFixture();
+		var source = f.Flexible("src");
+		var destination = f.Flexible("dst");
 		CalculationInstruction instruction = (t, s) =>
 			s[source].Value < 0 ? throw new InvalidOperationException("boom") : s[source].Value;
-		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered, logger);
+		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
 		calculation.Initialize();
-
-		source.AddOrUpdate(new TimeValue(f.At("5:00"), 10));
 		source.AddOrUpdate(new TimeValue(f.At("6:00"), -1));
 
-		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
-		Assert.IsTrue(logger.HasWarning);
-	}
+		source.AddOrUpdate(new TimeValue(f.At("7:00"), 30));
 
-	[TestMethod]
-	public void WriteNothingAndLogWarningWhenInstructionReturnsNaN()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		var logger = new CapturingLogger();
-		CalculationInstruction instruction = (t, s) =>
-			s[source].Value < 0 ? double.NaN : s[source].Value;
-		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered, logger);
-		calculation.Initialize();
-
-		source.AddOrUpdate(new TimeValue(f.At("5:00"), 10));
-		source.AddOrUpdate(new TimeValue(f.At("6:00"), -1));
-
-		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
-		Assert.IsTrue(logger.HasWarning);
-	}
-
-	[TestMethod]
-	public void WriteNothingAndLogWarningWhenInstructionReturnsInfinity()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		var logger = new CapturingLogger();
-		CalculationInstruction instruction = (t, s) =>
-			s[source].Value < 0 ? double.PositiveInfinity : s[source].Value;
-		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered, logger);
-		calculation.Initialize();
-
-		source.AddOrUpdate(new TimeValue(f.At("5:00"), 10));
-		source.AddOrUpdate(new TimeValue(f.At("6:00"), -1));
-
-		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
-		Assert.IsTrue(logger.HasWarning);
+		Assert.AreEqual(30, destination.Get(f.At("7:00")).Value);
 	}
 
 	/// <summary>
@@ -199,7 +181,10 @@ public class ValueCalculationShould
 	}
 
 	[TestMethod]
-	public void CarryProvisionalFlagFromSource()
+	[DataRow(TimeValueFlags.Provisional)]
+	[DataRow(TimeValueFlags.Incomplete)]
+	[DataRow(TimeValueFlags.Implausible)]
+	public void CarryFlagFromSource(TimeValueFlags flag)
 	{
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
@@ -208,40 +193,11 @@ public class ValueCalculationShould
 		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
 		calculation.Initialize();
 
-		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10, TimeValueFlags.Provisional));
+		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10, flag));
 
-		Assert.IsTrue(destination.Get(f.At("6:00")).IsProvisional);
-		Assert.AreEqual(10, destination.Get(f.At("6:00")).Value);
-	}
-
-	[TestMethod]
-	public void CarryIncompleteFlagFromSource()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		CalculationInstruction instruction = (t, s) => s[source].Value;
-		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
-		calculation.Initialize();
-
-		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10, TimeValueFlags.Incomplete));
-
-		Assert.IsTrue(destination.Get(f.At("6:00")).IsIncomplete);
-	}
-
-	[TestMethod]
-	public void CarryImplausibleFlagFromSource()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		CalculationInstruction instruction = (t, s) => s[source].Value;
-		using var calculation = new ValueCalculation([source], destination, instruction, SourceTriggered);
-		calculation.Initialize();
-
-		source.AddOrUpdate(new TimeValue(f.At("6:00"), 10, TimeValueFlags.Implausible));
-
-		Assert.IsTrue(destination.Get(f.At("6:00")).IsImplausible);
+		var record = destination.Get(f.At("6:00"));
+		Assert.AreEqual(10, record.Value);
+		Assert.AreEqual(flag, record.Flags);
 	}
 
 	[TestMethod]
@@ -357,4 +313,14 @@ public class ValueCalculationShould
 		Assert.AreEqual(99, destination.Get(f.At("7:00")).Value);  // a(100) - b(1, carried) = 99
 		Assert.AreEqual(98, destination.Get(f.At("8:00")).Value);  // a(100, carried) - b(2) = 98
 	}
+
+	/// <summary>
+	/// Fails the way an instruction can fail: by throwing, or by returning not-a-number or infinity.
+	/// </summary>
+	private static double Fail(string failure) => failure switch
+	{
+		"NaN" => double.NaN,
+		"Infinity" => double.PositiveInfinity,
+		_ => throw new InvalidOperationException("boom")
+	};
 }

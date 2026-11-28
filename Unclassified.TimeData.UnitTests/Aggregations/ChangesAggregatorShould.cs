@@ -599,13 +599,13 @@ public class ChangesAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new ChangesAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		foreach (var record in records)
+		using var aggregator = new ChangesAggregator(f.Source, f.Dest)
 		{
-			aggregator.Add(record);
-		}
+			// Counts the destination length back to the start of the test day
+			TimeProvider = new FixedTimeProvider(f.At("1.00:00")),
+		};
+
+		aggregator.Initialize();
 
 		// Changes does NOT forward-fill, so intervals with no source records (3 to 5, 11, 12)
 		// remain empty. Every consecutive value in this sequence differs, so each interval's change

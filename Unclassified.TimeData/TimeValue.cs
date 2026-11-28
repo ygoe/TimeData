@@ -298,11 +298,15 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	/// </summary>
 	/// <param name="timeZone">The time zone to convert from.</param>
 	/// <returns>A new <see cref="TimeValue"/> instance with the time converted to UTC.</returns>
+	/// <remarks>
+	/// A local time that a change to daylight saving time skips is converted at the first valid
+	/// local time after it.
+	/// </remarks>
 	public readonly TimeValue ToUniversalTime(TimeZoneInfo timeZone)
 	{
 		var time = Time;
 		if (time.Kind != DateTimeKind.Utc)
-			time = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(time, DateTimeKind.Unspecified), timeZone);
+			time = TimeZoneConversion.ToUniversalTime(time, timeZone);
 		return new TimeValue(time, Value, MinValue, MaxValue, Flags);
 	}
 
@@ -311,11 +315,15 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	/// </summary>
 	/// <param name="timeZone">The time zone to convert to.</param>
 	/// <returns>A new <see cref="TimeValue"/> instance with the time converted to local time.</returns>
+	/// <remarks>
+	/// The moment of a change to daylight saving time is converted to the start of the skipped
+	/// local times, so that a slot starting at a skipped time keeps its local slot time.
+	/// </remarks>
 	public readonly TimeValue ToLocalTime(TimeZoneInfo timeZone)
 	{
 		var time = Time;
 		if (time.Kind == DateTimeKind.Utc)
-			time = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(time, timeZone), DateTimeKind.Local);
+			time = DateTime.SpecifyKind(TimeZoneConversion.ToLocalTime(time, timeZone), DateTimeKind.Local);
 		return new TimeValue(time, Value, MinValue, MaxValue, Flags);
 	}
 

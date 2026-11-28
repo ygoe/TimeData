@@ -461,20 +461,15 @@ public abstract class TimeSeries : IDisposable
 			record = record.ToLocalTime(Config.TimeZone);
 	}
 
-	private static DateTime ConvertToUtc(DateTime time, TimeZoneInfo timeZone)
-	{
-		// Local is only allowed with the Local time zone, Unspecified is also for all other time zones
-		if (time.Kind == DateTimeKind.Local)
-			time = DateTime.SpecifyKind(time, DateTimeKind.Unspecified);
-		return TimeZoneInfo.ConvertTimeToUtc(time, timeZone);
-	}
+	private static DateTime ConvertToUtc(DateTime time, TimeZoneInfo timeZone) =>
+		TimeZoneConversion.ToUniversalTime(time, timeZone);
 
 	private static DateTime ConvertToLocal(DateTime time, TimeZoneInfo timeZone)
 	{
 		// Local is only allowed with the Local time zone, Unspecified is also for all other time zones
 		if (time.Kind == DateTimeKind.Local)
 			time = DateTime.SpecifyKind(time, DateTimeKind.Unspecified);
-		return TimeZoneInfo.ConvertTimeFromUtc(time, timeZone);
+		return TimeZoneConversion.ToLocalTime(time, timeZone);
 	}
 
 	#endregion Time handling

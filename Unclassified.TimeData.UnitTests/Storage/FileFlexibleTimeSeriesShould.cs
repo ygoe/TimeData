@@ -7,6 +7,9 @@ namespace Unclassified.TimeData.UnitTests.Storage;
 [TestClass]
 public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 {
+	// The time of the clock that the PurgeFiles tests count the length back from
+	private static readonly DateTime purgeTimeUtc = new(2024, 1, 31, 12, 0, 0, DateTimeKind.Utc);
+
 	private TempDirectory? seriesDirectory;
 
 	protected override FlexibleTimeSeries CreateSeries(string fileNamePrefix, TimeSeriesConfig config)
@@ -20,43 +23,6 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 	[TestCleanup]
 	public void DeleteSeriesDirectory() => seriesDirectory?.Dispose();
-
-	//[TestMethod]
-	public void Create()
-	{
-		using var tempDir = new TempDirectory();
-		using (var series = new FileFlexibleTimeSeries(
-			tempDir.FullName,
-			"test",
-			new()
-			{
-				StorageType = TimeSeriesStorageType.Float64,
-				Interval = Duration.Parse("PT15M"),
-				Length = Duration.Parse("P1D"),
-				HasMinMaxValues = false
-			}))
-		{
-		}
-
-		string fileName = Path.Combine(tempDir.FullName, "test.db");
-		byte[] bytes = File.ReadAllBytes(fileName);
-		// TODO: Compare to test sample
-	}
-
-	//[TestMethod]
-	public void Open()
-	{
-		using var tempDir = new TempDirectory();
-		string fileName = Path.Combine(tempDir.FullName, "test.db");
-		// TODO: Write from test sample
-		File.WriteAllBytes(fileName, []);
-
-		//using var series = new FileFlexibleTimeSeries(tempDir.FullName, "test");
-
-		//Assert.AreEqual(Duration.Parse("PT5M"), series.Config.Interval);
-		//Assert.AreEqual(Duration.Parse("P2D"), series.Config.Length);
-		//Assert.IsFalse(series.Config.HasMinMaxValues);
-	}
 
 	[TestMethod]
 	public void WriteAndReadSimple()
@@ -389,16 +355,16 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	[DataRow("PT0.0000001S", "yyyy-MM-dd'T'HH-mm-ss-fffffff")]
-	[DataRow("PT0.000001S", "yyyy-MM-dd'T'HH-mm-ss-ffffff")]
-	[DataRow("PT0.001S", "yyyy-MM-dd'T'HH-mm-ss-fff")]
-	[DataRow("PT1S", "yyyy-MM-dd'T'HH-mm-ss")]
-	[DataRow("PT1M", "yyyy-MM-dd'T'HH-mm")]
-	[DataRow("PT2M", "yyyy-MM-dd'T'HH-mm")]
-	[DataRow("PT1H", "yyyy-MM-dd'T'HH")]
-	[DataRow("P1D", "yyyy-MM-dd")]
-	[DataRow("P1M", "yyyy-MM")]
-	public void CreateFilesWithCorrectTimePattern(string intervalStr, string fileNameTimePattern)
+	[DataRow("PT0.0000001S", "2024-01-02T03-04-05-0060000")]
+	[DataRow("PT0.000001S", "2024-01-02T03-04-05-006000")]
+	[DataRow("PT0.001S", "2024-01-02T03-04-05-006")]
+	[DataRow("PT1S", "2024-01-02T03-04-05")]
+	[DataRow("PT1M", "2024-01-02T03-04")]
+	[DataRow("PT2M", "2024-01-02T03-04")]
+	[DataRow("PT1H", "2024-01-02T03")]
+	[DataRow("P1D", "2024-01-02")]
+	[DataRow("P1M", "2024-01")]
+	public void CreateFilesWithCorrectTimePattern(string intervalStr, string expectedFileName)
 	{
 		using var tempDir = new TempDirectory();
 		var config = new TimeSeriesConfig()
@@ -409,14 +375,13 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		};
 		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
 		var record = new TimeValue(new DateTime(2024, 1, 2, 3, 4, 5, 6, DateTimeKind.Utc), 1);
-		string fileName = record.Time.ToString(fileNameTimePattern);
-
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, fileName + ".db")));
 
 		series.AddOrUpdate(record);
 		series.Flush();
 
-		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, fileName + ".db")));
+		CollectionAssert.AreEqual(
+			new[] { expectedFileName + ".db" },
+			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)).ToArray());
 	}
 
 	[TestMethod]
@@ -453,10 +418,6 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	public void PurgeFiles()
 	{
 		using var tempDir = new TempDirectory();
-		// This test must not run around a day wrap or it might fail
-		if (DateTime.Now.TimeOfDay > TimeSpan.FromHours(24) - TimeSpan.FromSeconds(5))
-			Thread.Sleep(TimeSpan.FromSeconds(6));
-
 		var config = new TimeSeriesConfig()
 		{
 			StorageType = TimeSeriesStorageType.Int16,
@@ -464,16 +425,14 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			Length = Duration.Parse("P5D"),
 		};
 		TimeValue[] records = [
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-7).AddHours(5), 11),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-6).AddHours(7), 22),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-5).AddHours(5), 33),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-4).AddHours(5), 44),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-3).AddHours(5), 55),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-2).AddHours(5), 66),
+			new TimeValue(new DateTime(2024, 1, 24, 5, 0, 0, DateTimeKind.Utc), 11),
+			new TimeValue(new DateTime(2024, 1, 25, 7, 0, 0, DateTimeKind.Utc), 22),
+			new TimeValue(new DateTime(2024, 1, 26, 5, 0, 0, DateTimeKind.Utc), 33),
+			new TimeValue(new DateTime(2024, 1, 27, 5, 0, 0, DateTimeKind.Utc), 44),
+			new TimeValue(new DateTime(2024, 1, 28, 5, 0, 0, DateTimeKind.Utc), 55),
+			new TimeValue(new DateTime(2024, 1, 29, 5, 0, 0, DateTimeKind.Utc), 66),
 		];
-
-		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
-
+		using var series = CreateSeriesAt(tempDir, config, purgeTimeUtc);
 		foreach (var record in records)
 		{
 			series.AddOrUpdate(record);
@@ -481,14 +440,13 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.PurgeFiles();
 
-		Assert.AreEqual(4, Directory.GetFiles(tempDir.FullName).Length);
-
-		var readRecords = series.GetRange(
-			DateTime.UtcNow.Date.AddDays(-8),
-			DateTime.UtcNow).ToArray();
-
-		Assert.AreEqual(4, readRecords.Length);
-		TestHelper.AssertRecords(records[2..], readRecords);
+		// The length counts back to 2024-01-26 12:00, whose file is kept
+		CollectionAssert.AreEqual(
+			new[] { "2024-01-26.db", "2024-01-27.db", "2024-01-28.db", "2024-01-29.db" },
+			GetFileNames(tempDir));
+		TestHelper.AssertRecords(
+			records[2..],
+			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
 	}
 
 	[TestMethod]
@@ -503,12 +461,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		};
 		// All records are older than the length, so nothing would remain without keeping the latest
 		TimeValue[] records = [
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-20).AddHours(5), 11),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-10).AddHours(7), 22),
+			new TimeValue(new DateTime(2024, 1, 11, 5, 0, 0, DateTimeKind.Utc), 11),
+			new TimeValue(new DateTime(2024, 1, 21, 7, 0, 0, DateTimeKind.Utc), 22),
 		];
-
-		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
-
+		using var series = CreateSeriesAt(tempDir, config, purgeTimeUtc);
 		foreach (var record in records)
 		{
 			series.AddOrUpdate(record);
@@ -516,16 +472,8 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.PurgeFiles();
 
-		CollectionAssert.AreEqual(
-			new[]
-			{
-				DateTime.UtcNow.Date.AddDays(-10).ToString("yyyy-MM-dd") + ".db",
-			},
-			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)!).ToArray());
-
-		var readRecords = series.GetLatest(DateTime.UtcNow, 1).ToArray();
-
-		TestHelper.AssertRecords(records[1..], readRecords);
+		CollectionAssert.AreEqual(new[] { "2024-01-21.db" }, GetFileNames(tempDir));
+		TestHelper.AssertRecords(records[1..], series.GetLatest(DateTime.MaxValue, 1).ToArray());
 	}
 
 	[TestMethod]
@@ -538,14 +486,12 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P5D"),
 		};
-		var latestTime = DateTime.UtcNow.Date.AddDays(-10).AddHours(7);
+		var latestTime = new DateTime(2024, 1, 21, 7, 0, 0, DateTimeKind.Utc);
 		TimeValue[] records = [
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-20).AddHours(5), 11),
+			new TimeValue(new DateTime(2024, 1, 11, 5, 0, 0, DateTimeKind.Utc), 11),
 			new TimeValue(latestTime, 22),
 		];
-
-		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
-
+		using var series = CreateSeriesAt(tempDir, config, purgeTimeUtc);
 		foreach (var record in records)
 		{
 			series.AddOrUpdate(record);
@@ -555,16 +501,8 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.PurgeFiles();
 
-		CollectionAssert.AreEqual(
-			new[]
-			{
-				DateTime.UtcNow.Date.AddDays(-20).ToString("yyyy-MM-dd") + ".db",
-			},
-			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)!).ToArray());
-
-		var readRecords = series.GetLatest(DateTime.UtcNow, 1).ToArray();
-
-		TestHelper.AssertRecords(records[..1], readRecords);
+		CollectionAssert.AreEqual(new[] { "2024-01-11.db" }, GetFileNames(tempDir));
+		TestHelper.AssertRecords(records[..1], series.GetLatest(DateTime.MaxValue, 1).ToArray());
 	}
 
 	[TestMethod]
@@ -577,18 +515,15 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P5D"),
 		};
-		var nowUtc = DateTime.UtcNow.Date.AddDays(-30).AddHours(12);
-		using var series = new FileFlexibleTimeSeries(
-			tempDir.FullName,
-			"",
-			config,
-			timeProvider: new FixedTimeProvider(nowUtc));
-		series.AddOrUpdate(new TimeValue(nowUtc.AddDays(-3), 11));
-		series.AddOrUpdate(new TimeValue(nowUtc.AddDays(-1), 22));
+		using var series = CreateSeriesAt(tempDir, config, purgeTimeUtc);
+		series.AddOrUpdate(new TimeValue(purgeTimeUtc.AddDays(-10), 11));
+		series.AddOrUpdate(new TimeValue(purgeTimeUtc.AddDays(-3), 22));
+		series.AddOrUpdate(new TimeValue(purgeTimeUtc.AddDays(-1), 33));
 
 		series.PurgeFiles();
 
-		Assert.AreEqual(2, Directory.GetFiles(tempDir.FullName).Length);
+		// The system clock would count back from today and keep only the file of the latest record
+		CollectionAssert.AreEqual(new[] { "2024-01-28.db", "2024-01-30.db" }, GetFileNames(tempDir));
 	}
 
 	[TestMethod]
@@ -616,10 +551,6 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	public void PurgeFilesRemovesCachedFileNames()
 	{
 		using var tempDir = new TempDirectory();
-		// This test must not run around a day wrap or it might fail
-		if (DateTime.Now.TimeOfDay > TimeSpan.FromHours(24) - TimeSpan.FromSeconds(5))
-			Thread.Sleep(TimeSpan.FromSeconds(6));
-
 		var config = new TimeSeriesConfig()
 		{
 			StorageType = TimeSeriesStorageType.Int16,
@@ -627,38 +558,24 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			Length = Duration.Parse("P5D"),
 		};
 		TimeValue[] records = [
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-7).AddHours(5), 11),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-6).AddHours(7), 22),
-			new TimeValue(DateTime.UtcNow.Date.AddDays(-5).AddHours(5), 33),
+			new TimeValue(new DateTime(2024, 1, 24, 5, 0, 0, DateTimeKind.Utc), 11),
+			new TimeValue(new DateTime(2024, 1, 25, 7, 0, 0, DateTimeKind.Utc), 22),
+			new TimeValue(new DateTime(2024, 1, 26, 5, 0, 0, DateTimeKind.Utc), 33),
 		];
-
-		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
-
+		using var series = CreateSeriesAt(tempDir, config, purgeTimeUtc);
 		foreach (var record in records)
 		{
 			series.AddOrUpdate(record);
 		}
-
 		// Read beyond the oldest file so that the missing file fills the file name cache
-		_ = series.GetRange(DateTime.UtcNow.Date.AddDays(-9), DateTime.UtcNow).ToArray();
-
+		_ = series.GetRange(purgeTimeUtc.AddDays(-9), DateTime.MaxValue).ToArray();
 		CollectionAssert.AreEqual(
-			new[]
-			{
-				DateTime.UtcNow.Date.AddDays(-7).ToString("yyyy-MM-dd") + ".db",
-				DateTime.UtcNow.Date.AddDays(-6).ToString("yyyy-MM-dd") + ".db",
-				DateTime.UtcNow.Date.AddDays(-5).ToString("yyyy-MM-dd") + ".db",
-			},
+			new[] { "2024-01-24.db", "2024-01-25.db", "2024-01-26.db" },
 			series.cachedFileNames?.ToArray());
 
 		series.PurgeFiles();
 
-		CollectionAssert.AreEqual(
-			new[]
-			{
-				DateTime.UtcNow.Date.AddDays(-5).ToString("yyyy-MM-dd") + ".db",
-			},
-			series.cachedFileNames?.ToArray());
+		CollectionAssert.AreEqual(new[] { "2024-01-26.db" }, series.cachedFileNames?.ToArray());
 	}
 
 	[TestMethod]
@@ -696,7 +613,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void OptimizeSorted()
+	public void KeepSortedFileWithoutEmptyRecordsOnOptimize()
 	{
 		using var tempDir = new TempDirectory();
 		var config = new TimeSeriesConfig()
@@ -728,7 +645,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.Optimize();
 		long fileSizeAfterOptimize = new FileInfo(Path.Combine(tempDir.FullName, "test.2024-01-01.db")).Length;
 
-		Assert.IsTrue(fileSizeAfterOptimize == fileSizeBeforeOptimize);
+		Assert.AreEqual(fileSizeBeforeOptimize, fileSizeAfterOptimize);
 
 		var readRecords = series.GetRange(
 			new DateTime(2024, 1, 1, 5, 0, 0, DateTimeKind.Utc),
@@ -962,4 +879,88 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		Assert.AreEqual(0, Directory.GetFiles(tempDir.FullName).Length);
 	}
+
+	[TestMethod]
+	public void ReadLatestAcrossFilesWithRecordsLongerThanHeader()
+	{
+		using var tempDir = new TempDirectory();
+		// Float64 with min/max values makes a record longer than the file header
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P31D"),
+			HasMinMaxValues = true
+		};
+		TimeValue[] records = [
+			new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 1, 0, 2),
+			new TimeValue(new DateTime(2024, 1, 1, 7, 0, 0, DateTimeKind.Utc), 3, 2, 4),
+			new TimeValue(new DateTime(2024, 1, 2, 6, 0, 0, DateTimeKind.Utc), 5, 4, 6),
+			new TimeValue(new DateTime(2024, 1, 2, 7, 0, 0, DateTimeKind.Utc), 7, 6, 8),
+		];
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+		foreach (var record in records)
+		{
+			series.AddOrUpdate(record);
+		}
+
+		var beforeSecondFile = records[2].Time.AddHours(-1);
+		TestHelper.AssertRecordsWithMinMax(records, series.GetLatest(DateTime.MaxValue, 10).ToArray());
+		TestHelper.AssertRecordsWithMinMax(records[1..3], series.GetLatest(records[2].Time, 2).ToArray());
+		TestHelper.AssertRecordsWithMinMax(records[..2], series.GetLatest(beforeSecondFile, 10).ToArray());
+		TestHelper.AssertRecordsWithMinMax(records[..1], series.GetLatest(records[0].Time, 10).ToArray());
+	}
+
+	[TestMethod]
+	public async Task ReadWhileWritingFromOtherThreads()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int32,
+			Interval = Duration.Parse("PT1H"),
+			Length = Duration.Parse("P31D")
+		};
+		const int writerCount = 4;
+		const int recordsPerWriter = 200;
+		var baseTime = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+		var endTime = baseTime.AddMinutes(writerCount * recordsPerWriter);
+		using var series = new FileFlexibleTimeSeries(tempDir.FullName, "", config);
+
+		var writers = Enumerable.Range(0, writerCount)
+			.Select(writer => Task.Run(() =>
+			{
+				// The writers interleave in time, so files are written out of order
+				for (int i = 0; i < recordsPerWriter; i++)
+				{
+					series.AddOrUpdate(new TimeValue(baseTime.AddMinutes(i * writerCount + writer), i));
+				}
+			}))
+			.ToArray();
+		var reader = Task.Run(() =>
+		{
+			while (!writers.All(writer => writer.IsCompleted))
+			{
+				_ = series.GetRange(baseTime, endTime).ToList();
+				_ = series.GetLatest(endTime, 5).ToList();
+			}
+		});
+		await Task.WhenAll([.. writers, reader]);
+
+		var readRecords = series.GetRange(baseTime, endTime).ToArray();
+		Assert.AreEqual(writerCount * recordsPerWriter, readRecords.Length);
+		CollectionAssert.AllItemsAreUnique(readRecords.Select(r => r.Time).ToArray());
+	}
+
+	private static FileFlexibleTimeSeries CreateSeriesAt(
+		TempDirectory tempDir,
+		TimeSeriesConfig config,
+		DateTime nowUtc) =>
+		new(tempDir.FullName, "", config, timeProvider: new FixedTimeProvider(nowUtc));
+
+	private static string[] GetFileNames(TempDirectory tempDir) =>
+		Directory.GetFiles(tempDir.FullName)
+			.Select(fileName => Path.GetFileName(fileName))
+			.Order(StringComparer.Ordinal)
+			.ToArray();
 }

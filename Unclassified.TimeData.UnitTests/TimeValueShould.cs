@@ -89,7 +89,7 @@ public class TimeValueShould
 	}
 
 	[TestMethod]
-	public void Validate()
+	public void AcceptFiniteValuesAndAllowedFlags()
 	{
 		// Main value
 		var record = new TimeValue(3.14);
@@ -130,5 +130,80 @@ public class TimeValueShould
 		Assert.IsFalse(record1.Equals(new object()));
 		Assert.IsTrue(record1 == record2);
 		Assert.IsFalse(record1 != record2);
+		Assert.AreEqual(record1.GetHashCode(), record2.GetHashCode());
+	}
+
+	[TestMethod]
+	[DataRow(7, 3.14, 1.0, 5.0, TimeValueFlags.Good)]
+	[DataRow(6, 3.15, 1.0, 5.0, TimeValueFlags.Good)]
+	[DataRow(6, 3.14, 1.1, 5.0, TimeValueFlags.Good)]
+	[DataRow(6, 3.14, 1.0, 5.1, TimeValueFlags.Good)]
+	[DataRow(6, 3.14, 1.0, 5.0, TimeValueFlags.Warning)]
+	public void NotBeEqualWithAnyDifferentPart(
+		int otherHour,
+		double otherValue,
+		double otherMinValue,
+		double otherMaxValue,
+		TimeValueFlags otherFlags)
+	{
+		var time = new DateTime(2024, 1, 10, 6, 0, 0, DateTimeKind.Utc);
+		var record = new TimeValue(time, 3.14, 1, 5, TimeValueFlags.Good);
+		var otherTime = new DateTime(2024, 1, 10, otherHour, 0, 0, DateTimeKind.Utc);
+
+		var otherRecord = new TimeValue(otherTime, otherValue, otherMinValue, otherMaxValue, otherFlags);
+
+		Assert.AreNotEqual(record, otherRecord);
+		Assert.IsTrue(record != otherRecord);
+	}
+
+	[TestMethod]
+	public void BeEqualAsEmptyRecordsWithSameTime()
+	{
+		var time = new DateTime(2024, 1, 10, 7, 0, 0, DateTimeKind.Utc);
+		var record = TimeValue.EmptyFor(time);
+
+		// An empty record has no meaningful value
+		var otherRecord = new TimeValue(time, 42, TimeValueFlags.EmptyRecord);
+
+		Assert.AreEqual(record, otherRecord);
+		Assert.AreNotEqual(record, TimeValue.EmptyFor(time.AddHours(1)));
+	}
+
+	[TestMethod]
+	public void TruncateTimeToMilliseconds()
+	{
+		var time = new DateTime(2024, 1, 10, 7, 0, 0, 123, DateTimeKind.Utc);
+
+		var record = new TimeValue(time.AddTicks(9_999), 1);
+
+		Assert.AreEqual(time, record.Time);
+	}
+
+	[TestMethod]
+	public void ConvertToUniversalTime()
+	{
+		var plusFive = TimeZoneInfo.CreateCustomTimeZone("Test+5", TimeSpan.FromHours(5), "Test+5", "Test+5");
+		var localTime = new DateTime(2024, 1, 10, 7, 0, 0, DateTimeKind.Unspecified);
+		var record = new TimeValue(localTime, 1, TimeValueFlags.Good);
+
+		var converted = record.ToUniversalTime(plusFive);
+
+		Assert.AreEqual(new DateTime(2024, 1, 10, 2, 0, 0, DateTimeKind.Utc), converted.Time);
+		Assert.AreEqual(DateTimeKind.Utc, converted.Time.Kind);
+		Assert.AreEqual(TimeValueFlags.Good, converted.Flags);
+	}
+
+	[TestMethod]
+	public void ConvertToLocalTime()
+	{
+		var plusFive = TimeZoneInfo.CreateCustomTimeZone("Test+5", TimeSpan.FromHours(5), "Test+5", "Test+5");
+		var utcTime = new DateTime(2024, 1, 10, 2, 0, 0, DateTimeKind.Utc);
+		var record = new TimeValue(utcTime, 1, TimeValueFlags.Good);
+
+		var converted = record.ToLocalTime(plusFive);
+
+		Assert.AreEqual(new DateTime(2024, 1, 10, 7, 0, 0).Ticks, converted.Time.Ticks);
+		Assert.AreEqual(DateTimeKind.Local, converted.Time.Kind);
+		Assert.AreEqual(TimeValueFlags.Good | TimeValueFlags.Local, converted.Flags);
 	}
 }

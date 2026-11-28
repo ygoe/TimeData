@@ -56,4 +56,19 @@ public class MovingMinimumAggregatorShould
 		// The minimum is taken from the slots' own minimums, not their values
 		AssertRecordNoTime(new TimeValue(40, TimeValueFlags.Unrated), f.DestAt(2));
 	}
+
+	[TestMethod]
+	public void MarkResultIncompleteWithMissingSlot()
+	{
+		using var f = new MovingFixture(oneMinute, threeMinutes);
+		f.Add(0, 10);
+		f.Add(1, 0, TimeValueFlags.Missing);
+		f.Add(2, 30);
+		using var agg = new MovingMinimumAggregator(f.Source, f.Dest, threeMinutes);
+		agg.Initialize();
+
+		agg.Tick(f.At(3));
+
+		AssertRecordNoTime(new TimeValue(10, TimeValueFlags.Incomplete), f.DestAt(3));
+	}
 }

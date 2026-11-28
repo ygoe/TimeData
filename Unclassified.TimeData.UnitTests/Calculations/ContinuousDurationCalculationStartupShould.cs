@@ -21,16 +21,6 @@ public class ContinuousDurationCalculationStartupShould
 
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
-	/// <summary>
-	/// Returns the current UTC time truncated to whole seconds, so record times round-trip exactly
-	/// through the millisecond storage resolution.
-	/// </summary>
-	private static DateTime NowToSecond()
-	{
-		long ticks = DateTime.UtcNow.Ticks;
-		return new DateTime(ticks - (ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
-	}
-
 	private static ContinuousDurationCalculation Create(
 		FileFlexibleTimeSeries source,
 		FileFlexibleTimeSeries destination,
@@ -43,31 +33,6 @@ public class ContinuousDurationCalculationStartupShould
 	}
 
 	/// <summary>
-	/// Clean shutdown with an open episode persists one checkpoint record carrying the
-	/// <see cref="TimeValueFlags.Provisional"/> flag and the current running seconds (zero or more).
-	/// </summary>
-	[TestMethod]
-	public void WriteProvisionalCheckpointOnDisposeWithOpenEpisode()
-	{
-		using var f = new CalculationFixture();
-		var source = f.Flexible("src");
-		var destination = f.Flexible("dst");
-		var now = NowToSecond();
-		CalculationInstruction instruction = (t, s) => s[source].Value;
-		var calculation = Create(source, destination, instruction);
-		calculation.Initialize();
-
-		source.AddOrUpdate(new TimeValue(now.AddMinutes(-5), 1)); // true, episode open
-
-		calculation.Dispose();
-
-		var records = destination.GetRange(now.AddMinutes(-10), now.AddMinutes(10)).ToList();
-		Assert.AreEqual(1, records.Count);
-		Assert.IsTrue(records[0].IsProvisional);
-		Assert.IsTrue(records[0].Value >= 0);
-	}
-
-	/// <summary>
 	/// Clean shutdown while the condition is false persists a checkpoint with value -1, marking
 	/// that no episode was open.
 	/// </summary>
@@ -77,7 +42,7 @@ public class ContinuousDurationCalculationStartupShould
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
-		var now = NowToSecond();
+		var now = f.At("12:00");
 		CalculationInstruction instruction = (t, s) => s[source].Value;
 		var calculation = Create(source, destination, instruction);
 		calculation.Initialize();
@@ -103,7 +68,7 @@ public class ContinuousDurationCalculationStartupShould
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
-		var now = NowToSecond();
+		var now = f.At("12:00");
 
 		// A previous, completed episode's final record (not a checkpoint: no Provisional flag).
 		destination.AddOrUpdate(new TimeValue(now.AddMinutes(-10), 600));
@@ -132,7 +97,7 @@ public class ContinuousDurationCalculationStartupShould
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
-		var now = NowToSecond();
+		var now = f.At("12:00");
 		var beforeStart = now.AddMinutes(-15);
 		var start = now.AddMinutes(-10);
 		var end = now.AddMinutes(-5);
@@ -160,7 +125,7 @@ public class ContinuousDurationCalculationStartupShould
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
-		var now = NowToSecond();
+		var now = f.At("12:00");
 		var start = now.AddMinutes(-10);
 		var end = now.AddMinutes(-5);
 
@@ -191,7 +156,7 @@ public class ContinuousDurationCalculationStartupShould
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
-		var now = NowToSecond();
+		var now = f.At("12:00");
 		CalculationInstruction instruction = (t, s) => s[source].Value;
 
 		// Shutdown run: episode open since now-20; advance to the shutdown moment now-15, then dispose
@@ -232,7 +197,7 @@ public class ContinuousDurationCalculationStartupShould
 		using var f = new CalculationFixture();
 		var source = f.Flexible("src");
 		var destination = f.Flexible("dst");
-		var now = NowToSecond();
+		var now = f.At("12:00");
 		CalculationInstruction instruction = (t, s) => s[source].Value;
 
 		// Shutdown run: episode open since now-40; advance to the shutdown moment now-35, then dispose

@@ -676,8 +676,6 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateExistingData()
 	{
-		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
-		// so a local array beats inlining 18 records twice.
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
@@ -706,13 +704,13 @@ public class AverageAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		foreach (var record in records)
+		using var aggregator = new AverageAggregator(f.Source, f.Dest)
 		{
-			aggregator.Add(record);
-		}
+			// Counts the destination length back to the start of the test day
+			TimeProvider = new FixedTimeProvider(f.At("1.00:00")),
+		};
+
+		aggregator.Initialize();
 
 		f.AssertDestEmptyAt("1:00");
 		f.AssertDestAtWithMinMax("2:00", 18, 18, 18);
@@ -799,6 +797,10 @@ public class AverageAggregatorShould
 			}
 			prevRecord = record;
 		}
+
+		// Each finished value follows from its own inputs at the level below
+		AssertAggregatedFromInputs(sourceSeries, dest1Series, TimeSpan.FromMinutes(1), r => r.Average(x => x.Value));
+		AssertAggregatedFromInputs(dest1Series, dest2Series, TimeSpan.FromMinutes(5), r => r.Average(x => x.Value));
 	}
 
 	/// <summary>

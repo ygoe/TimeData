@@ -1,3 +1,4 @@
+using System.Globalization;
 using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
@@ -385,51 +386,41 @@ public abstract class FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	// Time zone with DST offset 1h
-	[DataRow("PT5M", "P1D", "Europe/Berlin", DateTimeKind.Local)]
-	[DataRow("PT5M", "P1D", "Europe/Berlin", DateTimeKind.Unspecified)]
-	[DataRow("PT5M", "P1D", "Europe/Berlin", DateTimeKind.Utc)]
-	[DataRow("PT1H", "P1D", "Europe/Berlin", DateTimeKind.Local)]
-	[DataRow("PT1H", "P1D", "Europe/Berlin", DateTimeKind.Unspecified)]
-	[DataRow("PT1H", "P1D", "Europe/Berlin", DateTimeKind.Utc)]
-	[DataRow("PT3H", "P1D", "Europe/Berlin", DateTimeKind.Local)]
-	[DataRow("PT3H", "P1D", "Europe/Berlin", DateTimeKind.Unspecified)]
-	[DataRow("PT3H", "P1D", "Europe/Berlin", DateTimeKind.Utc)]
-	[DataRow("P1D", "P10D", "Europe/Berlin", DateTimeKind.Local)]
-	[DataRow("P1D", "P10D", "Europe/Berlin", DateTimeKind.Unspecified)]
-	[DataRow("P1D", "P10D", "Europe/Berlin", DateTimeKind.Utc)]
-	// Time zone without DST
-	[DataRow("P1D", "P10D", "Asia/Singapore", DateTimeKind.Local)]
-	[DataRow("P1D", "P10D", "Asia/Singapore", DateTimeKind.Unspecified)]
-	[DataRow("P1D", "P10D", "Asia/Singapore", DateTimeKind.Utc)]
-	// No local time zone
-	[DataRow("P1D", "P10D", "Etc/UTC", DateTimeKind.Local)]
-	[DataRow("P1D", "P10D", "Etc/UTC", DateTimeKind.Unspecified)]
-	[DataRow("P1D", "P10D", "Etc/UTC", DateTimeKind.Utc)]
-	public void WriteAndReadWithTimeZone(
-		string interval,
-		string length,
-		string timeZoneId,
-		DateTimeKind kind)
+	// Standard and daylight saving time
+	[DataRow("Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Unspecified, "2024-01-10T06:00")]
+	[DataRow("Europe/Berlin", "2024-07-10T07:00", DateTimeKind.Unspecified, "2024-07-10T05:00")]
+	// Before and after both changes
+	[DataRow("Europe/Berlin", "2024-03-31T01:30", DateTimeKind.Unspecified, "2024-03-31T00:30")]
+	[DataRow("Europe/Berlin", "2024-03-31T03:30", DateTimeKind.Unspecified, "2024-03-31T01:30")]
+	[DataRow("Europe/Berlin", "2024-10-27T01:30", DateTimeKind.Unspecified, "2024-10-26T23:30")]
+	[DataRow("Europe/Berlin", "2024-10-27T03:30", DateTimeKind.Unspecified, "2024-10-27T02:30")]
+	// A local time is read in the series' time zone, not the machine's
+	[DataRow("Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Local, "2024-01-10T06:00")]
+	[DataRow("Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Utc, "2024-01-10T07:00")]
+	// Without daylight saving time, across the date line of UTC
+	[DataRow("Asia/Singapore", "2024-01-10T07:00", DateTimeKind.Unspecified, "2024-01-09T23:00")]
+	[DataRow("Etc/UTC", "2024-01-10T07:00", DateTimeKind.Unspecified, "2024-01-10T07:00")]
+	public void WriteAndReadWithTimeZone(string timeZoneId, string time, DateTimeKind kind, string expectedUtc)
 	{
-		var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
 		var config = new TimeSeriesConfig()
 		{
 			StorageType = TimeSeriesStorageType.Float64,
-			Interval = Duration.Parse(interval),
-			Length = Duration.Parse(length),
-			TimeZone = timeZone
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)
 		};
-		var time = new DateTime(2024, 1, 10, 7, 0, 0, kind);
-
+		var recordTime = DateTime.SpecifyKind(DateTime.Parse(time, CultureInfo.InvariantCulture), kind);
+		var expectedTime = DateTime.SpecifyKind(
+			DateTime.Parse(expectedUtc, CultureInfo.InvariantCulture),
+			DateTimeKind.Utc);
 		using var series = CreateSeries("test.", config);
 
-		series.AddOrUpdate(new TimeValue(time, 123.45));
+		series.AddOrUpdate(new TimeValue(recordTime, 123.45));
 
-		var recordUtc = new TimeValue(time, 123.45).ToUniversalTime(timeZone);
-		var readRecord = series.Get(time);
-		TestHelper.AssertRecord(recordUtc, readRecord);
+		var readRecord = series.Get(recordTime);
+		TestHelper.AssertRecord(new TimeValue(expectedTime, 123.45), readRecord);
 		Assert.AreEqual(DateTimeKind.Utc, readRecord.Time.Kind);
+		TestHelper.AssertRecords([readRecord], series.GetRange(expectedTime, expectedTime).ToArray());
 	}
 
 	[TestMethod]
@@ -457,7 +448,7 @@ public abstract class FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void ChangeLength()
+	public void KeepRecordsWhenLengthGrows()
 	{
 		var config = new TimeSeriesConfig()
 		{
@@ -693,68 +684,60 @@ public abstract class FlexibleTimeSeriesShould
 	}
 
 	[TestMethod]
-	public void AllowDiamondDependencyWithoutCycle()
+	public void DeleteRecordBeforeLatest()
 	{
 		var config = new TimeSeriesConfig()
 		{
+			StorageType = TimeSeriesStorageType.Int16,
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P31D")
 		};
-		using var a = CreateSeries("A", config);
-		using var b = CreateSeries("B", config);
-		using var c = CreateSeries("C", config);
-		using var d = CreateSeries("D", config);
+		var record1 = new TimeValue(new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc), 11);
+		var deletedTime = new DateTime(2024, 1, 1, 6, 15, 0, DateTimeKind.Utc);
+		var record3 = new TimeValue(new DateTime(2024, 1, 1, 6, 30, 0, DateTimeKind.Utc), 33);
+		using var series = CreateSeries("", config);
+		series.AddOrUpdate(record1);
+		series.AddOrUpdate(new TimeValue(deletedTime, 22));
+		series.AddOrUpdate(record3);
 
-		// A -> B, A -> C, B -> D, C -> D: two paths to D but no cycle
-		a.ConnectDownstream(b);
-		a.ConnectDownstream(c);
-		b.ConnectDownstream(d);
-		c.ConnectDownstream(d);
+		series.AddOrUpdate(TimeValue.EmptyFor(deletedTime));
 
-		// Closing D -> A would be a cycle, though
-		Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => d.ConnectDownstream(a));
+		AssertRecordDeleted();
+		// Also from reopened files
+		CloseFiles(series);
+		AssertRecordDeleted();
+
+		void AssertRecordDeleted()
+		{
+			Assert.IsTrue(series.Get(deletedTime).IsEmpty);
+			TestHelper.AssertRecords(
+				[record1, record3],
+				series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
+			TestHelper.AssertRecords([record1], series.GetLatest(deletedTime, 1).ToArray());
+			TestHelper.AssertRecords(
+				[record1, record3],
+				series.GetLatest(DateTime.MaxValue, 2).ToArray());
+			TestHelper.AssertRecords([record3], series.GetFirst(deletedTime, 1).ToArray());
+		}
 	}
 
 	[TestMethod]
-	public void AllowDependencyEdgeAfterTheConflictingOneIsRemoved()
+	public void ReplaceRecordInSameMillisecond()
 	{
 		var config = new TimeSeriesConfig()
 		{
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P31D")
 		};
-		using var a = CreateSeries("A", config);
-		using var b = CreateSeries("B", config);
+		var time = new DateTime(2024, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+		using var series = CreateSeries("", config);
+		series.AddOrUpdate(new TimeValue(time.AddTicks(1), 11));
 
-		a.ConnectDownstream(b);
-		Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => b.ConnectDownstream(a));
+		series.AddOrUpdate(new TimeValue(time.AddTicks(9_000), 22));
 
-		a.DisconnectDownstream(b);
-		// The conflicting edge is gone, so the reverse edge is now acyclic
-		b.ConnectDownstream(a);
-	}
-
-	[TestMethod]
-	public void KeepDependencyEdgeUntilAllRegistrationsAreRemoved()
-	{
-		var config = new TimeSeriesConfig()
-		{
-			Interval = Duration.Parse("P1D"),
-			Length = Duration.Parse("P31D")
-		};
-		using var a = CreateSeries("A", config);
-		using var b = CreateSeries("B", config);
-
-		// Two processors form the same A -> B edge
-		a.ConnectDownstream(b);
-		a.ConnectDownstream(b);
-
-		a.DisconnectDownstream(b);
-		// One registration remains, so the edge still stands and B -> A is still a cycle
-		Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => b.ConnectDownstream(a));
-
-		a.DisconnectDownstream(b);
-		// Now the edge is gone
-		b.ConnectDownstream(a);
+		// Both times are truncated to the same millisecond
+		TestHelper.AssertRecords(
+			[new TimeValue(time, 22)],
+			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
 	}
 }

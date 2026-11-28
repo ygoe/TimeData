@@ -509,13 +509,13 @@ public class CountAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new CountAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		foreach (var record in records)
+		using var aggregator = new CountAggregator(f.Source, f.Dest)
 		{
-			aggregator.Add(record);
-		}
+			// Counts the destination length back to the start of the test day
+			TimeProvider = new FixedTimeProvider(f.At("1.00:00")),
+		};
+
+		aggregator.Initialize();
 
 		// Count does NOT forward-fill, so intervals with no source records (3 to 5, 11, 12) remain
 		// empty. Each value counts the records in that interval after dedup (a replaced time counts

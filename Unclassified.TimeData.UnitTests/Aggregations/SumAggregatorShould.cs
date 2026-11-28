@@ -1,4 +1,6 @@
+using System.Globalization;
 using Unclassified.TimeData.Aggregations;
+using Unclassified.TimeData.Storage;
 using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
@@ -475,8 +477,6 @@ public class SumAggregatorShould
 	[TestMethod]
 	public void AggregateExistingData()
 	{
-		// Records iterated twice (once to seed source, once to feed aggregator post-Initialize),
-		// so a local array beats inlining 18 records twice.
 		using var f = new SeriesFixture();
 		TimeValue[] records =
 		[
@@ -505,13 +505,13 @@ public class SumAggregatorShould
 			f.Source.AddOrUpdate(record);
 		}
 
-		using var aggregator = new SumAggregator(f.Source, f.Dest);
-		aggregator.Initialize();
-
-		foreach (var record in records)
+		using var aggregator = new SumAggregator(f.Source, f.Dest)
 		{
-			aggregator.Add(record);
-		}
+			// Counts the destination length back to the start of the test day
+			TimeProvider = new FixedTimeProvider(f.At("1.00:00")),
+		};
+
+		aggregator.Initialize();
 
 		// SumAggregator does NOT forward-fill, so intervals with no source records (3 to 5, 11, 12)
 		// remain empty. Values reflect the actual sums per interval after both the Initialize
@@ -532,6 +532,71 @@ public class SumAggregatorShould
 		f.AssertDestAt("13:00", 13);
 		f.AssertDestAt("14:00", 14);
 		f.AssertDestAt("15:00", 16, TimeValueFlags.Provisional);
+	}
+
+	[TestMethod]
+	// The spring change day has 23 hours
+	[DataRow("2024-03-29T23:00", 72, "2024-03-30", 24, 23, 24)]
+	// The autumn change day has 25 hours
+	[DataRow("2024-10-25T22:00", 74, "2024-10-26", 24, 25, 24)]
+	public void SumLocalDaysAcrossDaylightSavingChange(
+		string firstRecordUtc,
+		int recordCount,
+		string firstDay,
+		int expectedSum1,
+		int expectedSum2,
+		int expectedSum3)
+	{
+		var destConfig = new TimeSeriesConfig
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")
+		};
+		using var f = new SeriesFixture(destConfig: destConfig);
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		var firstRecordTime = DateTime.SpecifyKind(
+			DateTime.Parse(firstRecordUtc, CultureInfo.InvariantCulture),
+			DateTimeKind.Utc);
+		var day = DateTime.Parse(firstDay, CultureInfo.InvariantCulture);
+
+		// One record per UTC hour from the start of the first local day to the start of the fourth
+		for (int i = 0; i < recordCount; i++)
+		{
+			f.Source.AddOrUpdate(new TimeValue(firstRecordTime.AddHours(i), 1));
+		}
+
+		Assert.AreEqual(expectedSum1, f.Dest.Get(day).Value);
+		Assert.AreEqual(expectedSum2, f.Dest.Get(day.AddDays(1)).Value);
+		Assert.AreEqual(expectedSum3, f.Dest.Get(day.AddDays(2)).Value);
+	}
+
+	[TestMethod]
+	public void SumLocalDayStartingAfterMissingMidnight()
+	{
+		var destConfig = new TimeSeriesConfig
+		{
+			StorageType = TimeSeriesStorageType.Float64,
+			Interval = Duration.Parse("P1D"),
+			Length = Duration.Parse("P10D"),
+			TimeZone = TestTimeZones.MidnightDaylightSaving
+		};
+		using var f = new SeriesFixture(destConfig: destConfig);
+		using var aggregator = new SumAggregator(f.Source, f.Dest);
+		aggregator.Initialize();
+		var firstRecordTime = new DateTime(2024, 3, 30, 0, 0, 0, DateTimeKind.Utc);
+
+		// One record per UTC hour from 2024-03-30 to the start of 2024-04-01 local, 23:00 UTC
+		for (int i = 0; i <= 47; i++)
+		{
+			f.Source.AddOrUpdate(new TimeValue(firstRecordTime.AddHours(i), 1));
+		}
+
+		// 2024-03-31 starts at 01:00 local, so it has 23 hours
+		Assert.AreEqual(24, f.Dest.Get(new DateTime(2024, 3, 30)).Value);
+		Assert.AreEqual(23, f.Dest.Get(new DateTime(2024, 3, 31)).Value);
 	}
 
 	[TestMethod]

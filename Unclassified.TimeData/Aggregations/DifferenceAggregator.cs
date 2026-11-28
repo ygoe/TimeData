@@ -106,7 +106,7 @@ public class DifferenceAggregator : IntervalAggregator
 		if (SkipMissingRecords)
 		{
 			// Baseline skips missing records, so seed from the last valid record before the interval
-			state.LastValidRecord = GetLastValidRecordBefore(IntervalStart);
+			state.LastValidRecord = GetLastValidRecordBefore(IntervalStartUtc);
 		}
 		int startIndex = 0;
 		if (records.Count >= 2 && records[1].Time == IntervalStartUtc)
@@ -220,8 +220,13 @@ public class DifferenceAggregator : IntervalAggregator
 			while (true)
 			{
 				var intervalEnd = intervalStart + destination.Config.Interval;
-				var records = source.GetRange(intervalStart, intervalEnd.AddTicks(-1)).ToList();
-				bool nextRecordExists = source.GetFirst(intervalEnd, 1).Any();
+				// In universal time, because the source reads a local time in its own time zone
+				var intervalStartUtc = intervalStart;
+				destination.AdaptTimeZone(ref intervalStartUtc, useUniversalTime: true);
+				var intervalEndUtc = intervalEnd;
+				destination.AdaptTimeZone(ref intervalEndUtc, useUniversalTime: true);
+				var records = source.GetRange(intervalStartUtc, intervalEndUtc.AddTicks(-1)).ToList();
+				bool nextRecordExists = source.GetFirst(intervalEndUtc, 1).Any();
 				if (records.Count == 0 && !nextRecordExists)
 				{
 					// The source has no record in or after this interval, so the following
@@ -232,10 +237,6 @@ public class DifferenceAggregator : IntervalAggregator
 					// Walking on would never find such an interval.
 					break;
 				}
-				var intervalStartUtc = intervalStart;
-				source.AdaptTimeZone(ref intervalStartUtc, useUniversalTime: true);
-				var intervalEndUtc = intervalEnd;
-				source.AdaptTimeZone(ref intervalEndUtc, useUniversalTime: true);
 				if (records.Count > 0)
 				{
 					for (int i = 0; i < records.Count; i++)
@@ -311,10 +312,10 @@ public class DifferenceAggregator : IntervalAggregator
 		SkipMissingRecords ? state.LastValidRecord : state.LastRecord;
 
 	// Scans back across missing records to find the last valid record before the interval, if any
-	private TimeValue GetLastValidRecordBefore(DateTime intervalStart)
+	private TimeValue GetLastValidRecordBefore(DateTime intervalStartUtc)
 	{
 		const int batchSize = 16;
-		DateTime upTo = intervalStart.AddTicks(-1);
+		DateTime upTo = intervalStartUtc.AddTicks(-1);
 		while (true)
 		{
 			var batch = source.GetLatest(upTo, batchSize).ToList();

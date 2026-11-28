@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Unclassified.TimeData.UnitTests;
 
 [TestClass]
@@ -49,39 +51,23 @@ public class DurationShould
 	}
 
 	[TestMethod]
-	public void InitializeFromSeconds()
+	[DataRow("seconds", 3, 30_000_000L)]
+	[DataRow("minutes", 4, 2_400_000_000L)]
+	[DataRow("hours", 5, 180_000_000_000L)]
+	[DataRow("days", 6, 5_184_000_000_000L)]
+	public void InitializeFromTimeUnit(string unit, int count, long expectedTicks)
 	{
-		var duration = Duration.FromSeconds(3);
+		var duration = unit switch
+		{
+			"seconds" => Duration.FromSeconds(count),
+			"minutes" => Duration.FromMinutes(count),
+			"hours" => Duration.FromHours(count),
+			"days" => Duration.FromDays(count),
+			_ => throw new ArgumentOutOfRangeException(nameof(unit))
+		};
 
 		Assert.AreEqual(0, duration.Months);
-		Assert.AreEqual(TimeSpan.FromSeconds(3).Ticks, duration.Ticks);
-	}
-
-	[TestMethod]
-	public void InitializeFromMinutes()
-	{
-		var duration = Duration.FromMinutes(4);
-
-		Assert.AreEqual(0, duration.Months);
-		Assert.AreEqual(TimeSpan.FromMinutes(4).Ticks, duration.Ticks);
-	}
-
-	[TestMethod]
-	public void InitializeFromHours()
-	{
-		var duration = Duration.FromHours(5);
-
-		Assert.AreEqual(0, duration.Months);
-		Assert.AreEqual(TimeSpan.FromHours(5).Ticks, duration.Ticks);
-	}
-
-	[TestMethod]
-	public void InitializeFromDays()
-	{
-		var duration = Duration.FromDays(6);
-
-		Assert.AreEqual(0, duration.Months);
-		Assert.AreEqual(TimeSpan.FromDays(6).Ticks, duration.Ticks);
+		Assert.AreEqual(expectedTicks, duration.Ticks);
 	}
 
 	[TestMethod]
@@ -438,58 +424,28 @@ public class DurationShould
 	#region Alignment
 
 	[TestMethod]
-	public void RoundDownWithTicks()
+	[DataRow("2020-01-01T09:03:25", "2020-01-01T09:00:00")]
+	[DataRow("2020-01-01T09:05:02", "2020-01-01T09:10:00")]
+	[DataRow("2020-01-01T09:10:00", "2020-01-01T09:10:00")]
+	public void RoundWithTicks(string time, string expected)
 	{
 		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 3, 25);
 
-		var roundedTime = duration.Round(time);
+		var roundedTime = duration.Round(ParseTime(time));
 
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 0, 0), roundedTime);
+		Assert.AreEqual(ParseTime(expected), roundedTime);
 	}
 
 	[TestMethod]
-	public void RoundDownAlignedWithTicks()
+	[DataRow("2020-01-01T09:07:25", "2020-01-01T09:00:00")]
+	[DataRow("2020-01-01T09:00:00", "2020-01-01T09:00:00")]
+	public void FloorWithTicks(string time, string expected)
 	{
 		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 10, 0);
 
-		var roundedTime = duration.Round(time);
+		var roundedTime = duration.Floor(ParseTime(time));
 
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 10, 0), roundedTime);
-	}
-
-	[TestMethod]
-	public void RoundUpWithTicks()
-	{
-		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 5, 2);
-
-		var roundedTime = duration.Round(time);
-
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 10, 0), roundedTime);
-	}
-
-	[TestMethod]
-	public void FloorWithTicks()
-	{
-		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 7, 25);
-
-		var roundedTime = duration.Floor(time);
-
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 0, 0), roundedTime);
-	}
-
-	[TestMethod]
-	public void FloorAlignedWithTicks()
-	{
-		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 0, 0);
-
-		var roundedTime = duration.Floor(time);
-
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 0, 0), roundedTime);
+		Assert.AreEqual(ParseTime(expected), roundedTime);
 	}
 
 	[TestMethod]
@@ -505,113 +461,53 @@ public class DurationShould
 	}
 
 	[TestMethod]
-	public void CeilingWithTicks()
+	[DataRow("2020-01-01T09:03:25", "2020-01-01T09:10:00")]
+	[DataRow("2020-01-01T09:10:00", "2020-01-01T09:10:00")]
+	public void CeilingWithTicks(string time, string expected)
 	{
 		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 3, 25);
 
-		var roundedTime = duration.Ceiling(time);
+		var roundedTime = duration.Ceiling(ParseTime(time));
 
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 10, 0), roundedTime);
+		Assert.AreEqual(ParseTime(expected), roundedTime);
 	}
 
 	[TestMethod]
-	public void CeilingAlignedWithTicks()
-	{
-		var duration = new Duration(TimeSpan.FromMinutes(10));
-		var time = new DateTime(2020, 1, 1, 9, 10, 0);
-
-		var roundedTime = duration.Ceiling(time);
-
-		Assert.AreEqual(new DateTime(2020, 1, 1, 9, 10, 0), roundedTime);
-	}
-
-	[TestMethod]
-	public void RoundDownWithMonths()
+	[DataRow("2020-01-01T09:03:25", "2020-01-01T00:00:00")]
+	[DataRow("2020-01-01T00:00:00", "2020-01-01T00:00:00")]
+	[DataRow("2020-02-20T00:00:00", "2020-04-01T00:00:00")]
+	[DataRow("2020-04-01T00:00:00", "2020-04-01T00:00:00")]
+	public void RoundWithMonths(string time, string expected)
 	{
 		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 1, 1, 9, 3, 25);
 
-		var roundedTime = duration.Round(time);
+		var roundedTime = duration.Round(ParseTime(time));
 
-		Assert.AreEqual(new DateTime(2020, 1, 1), roundedTime);
+		Assert.AreEqual(ParseTime(expected), roundedTime);
 	}
 
 	[TestMethod]
-	public void RoundDownAlignedWithMonths()
+	[DataRow("2020-03-01T09:07:25", "2020-01-01T00:00:00")]
+	[DataRow("2020-01-01T00:00:00", "2020-01-01T00:00:00")]
+	public void FloorWithMonths(string time, string expected)
 	{
 		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 1, 1);
 
-		var roundedTime = duration.Round(time);
+		var roundedTime = duration.Floor(ParseTime(time));
 
-		Assert.AreEqual(new DateTime(2020, 1, 1), roundedTime);
+		Assert.AreEqual(ParseTime(expected), roundedTime);
 	}
 
 	[TestMethod]
-	public void RoundUpWithMonths()
+	[DataRow("2020-01-01T09:03:25", "2020-04-01T00:00:00")]
+	[DataRow("2020-04-01T00:00:00", "2020-04-01T00:00:00")]
+	public void CeilingWithMonths(string time, string expected)
 	{
 		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 2, 20);
 
-		var roundedTime = duration.Round(time);
+		var roundedTime = duration.Ceiling(ParseTime(time));
 
-		Assert.AreEqual(new DateTime(2020, 4, 1), roundedTime);
-	}
-
-	[TestMethod]
-	public void RoundUpAlignedWithMonths()
-	{
-		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 4, 1);
-
-		var roundedTime = duration.Round(time);
-
-		Assert.AreEqual(new DateTime(2020, 4, 1), roundedTime);
-	}
-
-	[TestMethod]
-	public void FloorWithMonths()
-	{
-		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 3, 1, 9, 7, 25);
-
-		var roundedTime = duration.Floor(time);
-
-		Assert.AreEqual(new DateTime(2020, 1, 1), roundedTime);
-	}
-
-	[TestMethod]
-	public void FloorAlignedWithMonths()
-	{
-		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 1, 1);
-
-		var roundedTime = duration.Floor(time);
-
-		Assert.AreEqual(new DateTime(2020, 1, 1), roundedTime);
-	}
-
-	[TestMethod]
-	public void CeilingWithMonths()
-	{
-		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 1, 1, 9, 3, 25);
-
-		var roundedTime = duration.Ceiling(time);
-
-		Assert.AreEqual(new DateTime(2020, 4, 1), roundedTime);
-	}
-
-	[TestMethod]
-	public void CeilingAlignedWithMonths()
-	{
-		var duration = new Duration(0, 3);
-		var time = new DateTime(2020, 4, 1);
-
-		var roundedTime = duration.Ceiling(time);
-
-		Assert.AreEqual(new DateTime(2020, 4, 1), roundedTime);
+		Assert.AreEqual(ParseTime(expected), roundedTime);
 	}
 
 	[TestMethod]
@@ -718,34 +614,13 @@ public class DurationShould
 	}
 
 	[TestMethod]
-	public void NotBeEqualDifferentTicks()
+	[DataRow(124L, 45)]
+	[DataRow(123L, 44)]
+	[DataRow(0L, 0)]
+	public void NotBeEqualDifferentComponents(long otherTicks, int otherMonths)
 	{
 		var duration1 = new Duration(123, 45);
-		var duration2 = new Duration(124, 45);
-
-		Assert.IsFalse(duration1.Equals(duration2));
-		Assert.IsFalse(duration1.Equals((object)duration2));
-		Assert.IsFalse(duration1 == duration2);
-		Assert.IsTrue(duration1 != duration2);
-	}
-
-	[TestMethod]
-	public void NotBeEqualDifferentMonths()
-	{
-		var duration1 = new Duration(123, 45);
-		var duration2 = new Duration(123, 44);
-
-		Assert.IsFalse(duration1.Equals(duration2));
-		Assert.IsFalse(duration1.Equals((object)duration2));
-		Assert.IsFalse(duration1 == duration2);
-		Assert.IsTrue(duration1 != duration2);
-	}
-
-	[TestMethod]
-	public void NotBeEqualAllDifferent()
-	{
-		var duration1 = new Duration(123, 45);
-		var duration2 = new Duration(0, 0);
+		var duration2 = new Duration(otherTicks, otherMonths);
 
 		Assert.IsFalse(duration1.Equals(duration2));
 		Assert.IsFalse(duration1.Equals((object)duration2));
@@ -1015,4 +890,6 @@ public class DurationShould
 	}
 
 	#endregion Divisable
+
+	private static DateTime ParseTime(string time) => DateTime.Parse(time, CultureInfo.InvariantCulture);
 }
