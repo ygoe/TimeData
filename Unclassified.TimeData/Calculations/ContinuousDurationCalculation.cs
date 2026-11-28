@@ -12,7 +12,7 @@ namespace Unclassified.TimeData.Calculations;
 /// <remarks>
 /// <para>
 /// This is different from the <see cref="Aggregations.DurationAggregator"/>: the aggregator
-/// measures the fraction of each fixed interval spent in a value range, whereas this calculation
+/// measures the seconds of each fixed interval spent in a value range, whereas this calculation
 /// measures the uninterrupted, continuous length of a true stretch, independent of any interval
 /// grid. The destination must therefore be a flexible time series.
 /// </para>
@@ -504,11 +504,11 @@ public class ContinuousDurationCalculation : Calculation
 
 	/// <summary>
 	/// Goes live from the current condition without reconstructing history: if the condition is
-	/// already true as of <see cref="advancedTo"/>, opens an episode whose real start is unknown and
-	/// is therefore marked Incomplete (spec §5.7). Used both when the latest record is a final and
-	/// after a checkpoint resume that left no open episode (idle, or a too-long gap finalized as
-	/// Incomplete), so a currently-true condition is detected immediately rather than only on the next
-	/// source record.
+	/// already true as of <see cref="Calculation.advancedTo"/>, opens an episode whose real start
+	/// is unknown and is therefore marked Incomplete (spec §5.7). Used both when the latest record
+	/// is a final and after a checkpoint resume that left no open episode (idle, or a too-long gap
+	/// finalized as Incomplete), so a currently-true condition is detected immediately rather than
+	/// only on the next source record.
 	/// </summary>
 	private void GoLiveFromCurrentCondition()
 	{

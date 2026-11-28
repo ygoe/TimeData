@@ -58,6 +58,7 @@ public class AverageAggregator : CarryForwardAggregator
 	{
 	}
 
+	/// <inheritdoc/>
 	protected override void Start(TimeValue record)
 	{
 		// The last record before the current interval is used to fill the time before the first
@@ -78,6 +79,7 @@ public class AverageAggregator : CarryForwardAggregator
 			UpdateFollowingIntervals(record, state.LastRecord);
 	}
 
+	/// <inheritdoc/>
 	protected override void Update(TimeValue record)
 	{
 		state.CountRecord(record);
@@ -106,6 +108,7 @@ public class AverageAggregator : CarryForwardAggregator
 		UpdateFollowingIntervals(record, state.LastRecord);
 	}
 
+	/// <inheritdoc/>
 	protected override void Finish()
 	{
 		if (LastSourceRecordTime < IntervalEndUtc)
@@ -117,6 +120,7 @@ public class AverageAggregator : CarryForwardAggregator
 		// Ignore finishing non-last intervals, they were already complete
 	}
 
+	/// <inheritdoc/>
 	protected override void RecomputeInterval(
 		List<TimeValue> records,
 		DateTime intervalStartUtc,

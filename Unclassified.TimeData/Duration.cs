@@ -11,6 +11,18 @@ namespace Unclassified.TimeData;
 /// does not handle daylight saving time changes or time zones in general, just like
 /// <see cref="DateTime"/>. It should only be used with UTC times to provide accurate results.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Durations are usually written in their ISO 8601 form and parsed with <see cref="Parse"/>, e.g.
+/// <c>PT15S</c>, <c>PT5M</c>, <c>PT1H</c>, <c>P1D</c>, <c>P1M</c> or <c>P1Y</c>.
+/// <see cref="ToString"/> writes that form again.
+/// </para>
+/// <para>
+/// Applied to a local time, the calculations work on the clock time and ignore a change to
+/// daylight saving time in between, so adding <c>P1D</c> keeps the time of day. The fixed time
+/// series use this on purpose to align daily and monthly slots to local midnight.
+/// </para>
+/// </remarks>
 public partial struct Duration : IEquatable<Duration>
 {
 	#region Static members
@@ -427,6 +439,14 @@ public partial struct Duration : IEquatable<Duration>
 	/// </summary>
 	/// <param name="time">The time to round down.</param>
 	/// <returns>The rounded-down time.</returns>
+	/// <remarks>
+	/// The multiples are counted from <see cref="DateTime.MinValue"/> (1 January of the year 1,
+	/// midnight, a Monday), and for months from January of the year 1. So a duration that divides a
+	/// day evenly gives the same times every day, a duration of 7 days starts on Mondays, and
+	/// <c>P3M</c> gives calendar quarters. This applies to <see cref="Round"/>,
+	/// <see cref="Ceiling"/>, <see cref="IsAligned"/> and the time grid of a fixed time series as
+	/// well.
+	/// </remarks>
 	/// <exception cref="InvalidOperationException">The duration is zero, or it has both ticks and
 	///   months set.</exception>
 	public readonly DateTime Floor(DateTime time)

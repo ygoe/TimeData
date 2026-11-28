@@ -34,7 +34,7 @@ public abstract class IntervalAggregator : Aggregator
 	/// continues seamlessly after an application restart. Existing destination records are kept
 	/// as-is, including the completed carry-forward fill beyond the last source record; nothing is
 	/// trimmed here (changing the source while aggregators are disconnected is unsupported, use
-	/// <see cref="Recalculate"/> to repair).
+	/// <see cref="Aggregator.Recalculate"/> to repair).
 	/// </remarks>
 	public override void Initialize()
 	{
@@ -94,6 +94,12 @@ public abstract class IntervalAggregator : Aggregator
 	/// allowing it to write a provisional value for a carry-forward-only interval instead of
 	/// leaving it empty.
 	/// </summary>
+	/// <remarks>
+	/// Without it, the provisional value of a coarse level (e.g. 1 hour) only covers the time up to
+	/// the last record of its finer source level (e.g. 5 minutes), which lags behind the raw data.
+	/// Only <see cref="AverageAggregator"/> and <see cref="DurationAggregator"/> use it. Set it
+	/// before <see cref="Initialize"/>.
+	/// </remarks>
 	public IntervalAggregator? RawSourceAggregator { get; set; }
 
 	/// <summary>
@@ -101,6 +107,10 @@ public abstract class IntervalAggregator : Aggregator
 	/// the one aggregating directly from the raw source series. Such an aggregator is used as the
 	/// <see cref="RawSourceAggregator"/> of higher-level downsampling aggregators.
 	/// </summary>
+	/// <remarks>
+	/// The library does not read this property; it lets a host mark the aggregator when it wires
+	/// up a downsampling chain.
+	/// </remarks>
 	public bool IsRawSourceAggregator { get; set; }
 
 	#region Aggregator state data
@@ -200,8 +210,20 @@ public abstract class IntervalAggregator : Aggregator
 	/// have current records in the destination series. If not called, empty intervals will be
 	/// missing and only generated as the next record comes in.
 	/// </summary>
-	/// <param name="currentTime">The time of the interval to start. If this time is still within
-	///   the current interval or earlier, this method does nothing.</param>
+	/// <param name="currentTime">The time of the interval to start, in UTC. If this time is still
+	///   within the current interval or earlier, this method does nothing.</param>
+	/// <remarks>
+	/// <para>
+	/// Call it regularly with the current time, e.g. from a timer shortly after each interval
+	/// boundary, also for the coarser levels of a downsampling chain. A finished interval loses its
+	/// <see cref="TimeValueFlags.Provisional"/> flag, and a carry-forward aggregator fills the
+	/// intervals since the last source record with the last value.
+	/// </para>
+	/// <para>
+	/// Data that arrives late for an already finished interval is still processed, and the
+	/// interval is corrected; so the timer does not need to wait for late data.
+	/// </para>
+	/// </remarks>
 	public void FinishInterval(DateTime currentTime)
 	{
 		lock (locker)
@@ -283,6 +305,12 @@ public abstract class IntervalAggregator : Aggregator
 	/// Adds a new source record to the aggregation.
 	/// </summary>
 	/// <param name="record">The source record to aggregate.</param>
+	/// <remarks>
+	/// The aggregator calls this itself for every record that its source raises through
+	/// <see cref="TimeSeries.RecordAdded"/>, so a host normally writes records into the source
+	/// instead. The record must already be stored in the source, because the aggregator reads the
+	/// interval's records from there.
+	/// </remarks>
 	public void Add(TimeValue record)
 	{
 		//Log($"Add -> Add");

@@ -8,6 +8,20 @@ namespace Unclassified.TimeData.Storage;
 /// <see cref="GetLatest"/>, <see cref="GetFirst"/>) are storage-independent and implemented here in
 /// terms of the abstract <see cref="TimeSeries.Get"/>.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The series holds <see cref="MaxRecordCount"/> slots that end at the latest record written
+/// (<see cref="EndTime"/>). A record later than that moves the window forward and clears the slots
+/// that it passes over, so older records drop out. A record at or before
+/// <see cref="TimeSeries.StartTime"/> is ignored without an error. Every record time must be
+/// aligned to <see cref="TimeSeriesConfig.Interval"/>; <see cref="TimeSeries.Get"/> returns an
+/// empty record for a time that is not.
+/// </para>
+/// <para>
+/// This is the destination type of all aggregators. An interval aggregator stamps each record at
+/// the start of its interval, a moving aggregator at the end of its window.
+/// </para>
+/// </remarks>
 public abstract class FixedTimeSeries : TimeSeries
 {
 	/// <summary>
@@ -25,11 +39,21 @@ public abstract class FixedTimeSeries : TimeSeries
 	/// Local time (non UTC) is used for intervals longer than the DST offset so that the records
 	/// are properly mapped to local clock times.
 	/// </summary>
+	/// <remarks>
+	/// A time zone without DST has an offset of zero, so its series store every interval in local
+	/// time. A series that stores local times must always be opened with the same
+	/// <see cref="TimeSeriesConfig.TimeZone"/>.
+	/// </remarks>
 	public abstract bool UseUniversalTime { get; }
 
 	/// <summary>
-	/// Gets the latest time that can be stored in this series.
+	/// Gets the time of the latest slot, which is the latest record time written so far, or
+	/// <see cref="DateTime.MinValue"/> while the series is empty.
 	/// </summary>
+	/// <remarks>
+	/// A later record can still be written; it moves the window forward. The time is in the time
+	/// zone that the series stores its records in (see <see cref="UseUniversalTime"/>).
+	/// </remarks>
 	public abstract DateTime EndTime { get; }
 
 	/// <summary>
@@ -78,14 +102,30 @@ public abstract class FixedTimeSeries : TimeSeries
 
 	#region Time handling
 
+	/// <summary>
+	/// Converts a time to the time zone that this series stores its records in (see
+	/// <see cref="UseUniversalTime"/>), e.g. to align it to the interval with
+	/// <see cref="Duration.Floor"/>.
+	/// </summary>
+	/// <param name="time">The time to convert. It is treated as UTC if its
+	///   <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Utc"/>, otherwise as local time in
+	///   the configured time zone.</param>
 	public void AdaptTimeZone(ref DateTime time) => AdaptTimeZone(ref time, UseUniversalTime);
 
+	/// <summary>
+	/// Converts the time of a record to the time zone that this series stores its records in (see
+	/// <see cref="UseUniversalTime"/>).
+	/// </summary>
+	/// <param name="record">The record to convert. Its time is treated as UTC if its
+	///   <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Utc"/>, otherwise as local time in
+	///   the configured time zone.</param>
 	public void AdaptTimeZone(ref TimeValue record) => AdaptTimeZone(ref record, UseUniversalTime);
 
 	#endregion Time handling
 
 	#region Data access
 
+	/// <inheritdoc/>
 	public override IEnumerable<TimeValue> GetRange(DateTime startTime, DateTime endTime)
 	{
 		ThrowIfDisposed();
@@ -112,6 +152,7 @@ public abstract class FixedTimeSeries : TimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override IEnumerable<TimeValue> GetLatest(DateTime upToTime, int count)
 	{
 		ThrowIfDisposed();
@@ -142,6 +183,7 @@ public abstract class FixedTimeSeries : TimeSeries
 		return ((IEnumerable<TimeValue>)result).Reverse();
 	}
 
+	/// <inheritdoc/>
 	public override IEnumerable<TimeValue> GetFirst(DateTime fromTime, int count)
 	{
 		ThrowIfDisposed();

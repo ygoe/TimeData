@@ -53,6 +53,17 @@ public class DurationAggregator : CarryForwardAggregator
 	/// </summary>
 	public required (double Min, double Max)[] ValueRanges { get; init; }
 
+	/// <summary>
+	/// Determines whether other value ranges cover the same values as <see cref="ValueRanges"/>,
+	/// regardless of their order and of how overlapping ranges are split.
+	/// </summary>
+	/// <param name="otherValueRanges">The value ranges to compare with.</param>
+	/// <returns><see langword="true"/> if both sets of ranges cover the same values; otherwise,
+	///   <see langword="false"/>.</returns>
+	/// <remarks>
+	/// A host can use this to decide whether a changed configuration needs a new aggregator and a
+	/// <see cref="Aggregator.Recalculate"/>.
+	/// </remarks>
 	public bool AreValueRangesEqual((double Min, double Max)[] otherValueRanges)
 	{
 		var ranges = NormalizeValueRanges(ValueRanges);
@@ -80,6 +91,7 @@ public class DurationAggregator : CarryForwardAggregator
 		return [.. newRanges];
 	}
 
+	/// <inheritdoc/>
 	protected override void Start(TimeValue record)
 	{
 		// The last record before the current interval is used to fill the time before the first
@@ -99,6 +111,7 @@ public class DurationAggregator : CarryForwardAggregator
 			UpdateFollowingIntervals(record, state.LastRecord);
 	}
 
+	/// <inheritdoc/>
 	protected override void Update(TimeValue record)
 	{
 		state.CountRecord(record);
@@ -125,6 +138,7 @@ public class DurationAggregator : CarryForwardAggregator
 		UpdateFollowingIntervals(record, state.LastRecord);
 	}
 
+	/// <inheritdoc/>
 	protected override void Finish()
 	{
 		if (LastSourceRecordTime < IntervalEndUtc)
@@ -135,6 +149,7 @@ public class DurationAggregator : CarryForwardAggregator
 		// Ignore finishing non-last intervals, they were already complete
 	}
 
+	/// <inheritdoc/>
 	protected override void RecomputeInterval(
 		List<TimeValue> records,
 		DateTime intervalStartUtc,

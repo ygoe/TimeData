@@ -93,9 +93,14 @@ public class DifferenceAggregator : IntervalAggregator
 	/// </summary>
 	public double? MaxNegativeChangeRate { get; init; }
 
-	// Needs two records to compute a difference, so an interval without its own records gets no record.
+	/// <inheritdoc/>
+	/// <remarks>
+	/// Needs two records to compute a difference, so an interval without its own records gets no
+	/// record.
+	/// </remarks>
 	protected override bool FillsEmptyIntervals => false;
 
+	/// <inheritdoc/>
 	protected override void Start(TimeValue record)
 	{
 		state = new();
@@ -157,6 +162,7 @@ public class DifferenceAggregator : IntervalAggregator
 			UpdateFollowingIntervals(record);
 	}
 
+	/// <inheritdoc/>
 	protected override void Update(TimeValue record)
 	{
 		// In skip mode a missing record is ignored for value and flags, but bookkeeping still advances
@@ -194,6 +200,7 @@ public class DifferenceAggregator : IntervalAggregator
 		UpdateFollowingIntervals(record);
 	}
 
+	/// <inheritdoc/>
 	protected override void Finish()
 	{
 		if (LastSourceRecordTime < IntervalEndUtc)

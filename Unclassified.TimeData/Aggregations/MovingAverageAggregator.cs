@@ -21,8 +21,10 @@ public class MovingAverageAggregator : MovingAggregator
 	{
 	}
 
+	/// <inheritdoc/>
 	protected override bool IncludeProvisionalSlot => false;
 
+	/// <inheritdoc/>
 	protected override bool TryReduce(IReadOnlyList<TimeValue> slots, out double value, out double minValue, out double maxValue, out bool hasMinMax)
 	{
 		double sum = 0;

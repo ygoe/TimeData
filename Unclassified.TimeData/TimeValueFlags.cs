@@ -5,6 +5,11 @@ namespace Unclassified.TimeData;
 /// <summary>
 /// Flags that can be set on a <see cref="TimeValue"/>.
 /// </summary>
+/// <remarks>
+/// The lowest three bits hold one rating, see <see cref="RatingMask"/>; ratings are compared by
+/// severity (Unrated &lt; Good &lt; Warning &lt; Error), not combined. The other flags can be
+/// combined freely with a rating, except with <see cref="Missing"/>.
+/// </remarks>
 [Flags]
 public enum TimeValueFlags : byte
 {
@@ -31,6 +36,13 @@ public enum TimeValueFlags : byte
 	/// <summary>
 	/// The value has been detected as missing.
 	/// </summary>
+	/// <remarks>
+	/// The record's value has no meaning. A missing record cannot also be
+	/// <see cref="Implausible"/> or <see cref="Incomplete"/>. Most aggregations leave missing
+	/// records out of their values and mark the result <see cref="Incomplete"/>, or
+	/// <see cref="Missing"/> if all source records are missing; each aggregator describes its own
+	/// handling.
+	/// </remarks>
 	Missing = 0b101,
 
 	/// <summary>
@@ -39,15 +51,24 @@ public enum TimeValueFlags : byte
 	RatingMask = 0b111,
 
 	/// <summary>
-	/// Indicates an empty and unused record slot in a <see cref="FileFixedTimeSeries"/> file. This is
-	/// not a rating indication even if it matches the <see cref="RatingMask"/>.
+	/// Indicates an empty record, i.e. the absence of a record: an unused slot in a
+	/// <see cref="FixedTimeSeries"/>, or a deletion written with <see cref="TimeValue.EmptyFor"/>.
+	/// This is not a rating indication even if it matches the <see cref="RatingMask"/>.
 	/// </summary>
+	/// <remarks>
+	/// Test for it with <see cref="TimeValue.IsEmpty"/>. The read methods never return empty
+	/// records, except <see cref="TimeSeries.Get"/> when no record exists.
+	/// </remarks>
 	EmptyRecord = RatingMask,
 
 	/// <summary>
 	/// The value has been considered implausible and should not be used in aggregations or other
 	/// derived series.
 	/// </summary>
+	/// <remarks>
+	/// The aggregations currently still include an implausible value; most of them mark their
+	/// result implausible as well.
+	/// </remarks>
 	Implausible = 0b1000,
 	// TODO: Change Aggregations to consider these values as Missing, add tests
 

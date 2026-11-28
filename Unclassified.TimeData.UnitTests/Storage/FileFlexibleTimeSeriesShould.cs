@@ -363,6 +363,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	[DataRow("PT2M", "2024-01-02T03-04")]
 	[DataRow("PT1H", "2024-01-02T03")]
 	[DataRow("P1D", "2024-01-02")]
+	[DataRow("P49D", "2023-12-18")]   // longest allowed interval in days
 	[DataRow("P1M", "2024-01")]
 	public void CreateFilesWithCorrectTimePattern(string intervalStr, string expectedFileName)
 	{

@@ -45,6 +45,7 @@ public class LastAggregator : CarryForwardAggregator
 	{
 	}
 
+	/// <inheritdoc/>
 	protected override void Start(TimeValue record)
 	{
 		// The last record before the current interval is used to fill the time before the first
@@ -65,6 +66,7 @@ public class LastAggregator : CarryForwardAggregator
 			UpdateFollowingIntervals(record, state.LastRecord);
 	}
 
+	/// <inheritdoc/>
 	protected override void Update(TimeValue record)
 	{
 		// Missing-rated records have no real value set, don't consider them
@@ -81,6 +83,7 @@ public class LastAggregator : CarryForwardAggregator
 		UpdateFollowingIntervals(record, state.LastRecord);
 	}
 
+	/// <inheritdoc/>
 	protected override void Finish()
 	{
 		if (LastSourceRecordTime < IntervalEndUtc)
@@ -92,6 +95,7 @@ public class LastAggregator : CarryForwardAggregator
 		// Ignore finishing non-last intervals, they were already complete
 	}
 
+	/// <inheritdoc/>
 	protected override void RecomputeInterval(
 		List<TimeValue> records,
 		DateTime intervalStartUtc,

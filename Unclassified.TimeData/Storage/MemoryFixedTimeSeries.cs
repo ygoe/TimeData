@@ -22,6 +22,16 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 
 	#region Constructors
 
+	/// <summary>
+	/// Initializes a new, empty instance of the <see cref="MemoryFixedTimeSeries"/> class.
+	/// </summary>
+	/// <param name="name">The name of the series, which is its
+	///   <see cref="TimeSeries.FileNamePrefix"/> and identifies it in exception messages.</param>
+	/// <param name="createConfig">The configuration of the series. The ring buffer is allocated for
+	///   <see cref="FixedTimeSeries.MaxRecordCount"/> records at once, so keep the
+	///   <see cref="TimeSeriesConfig.Length"/> as short as the use needs.</param>
+	/// <exception cref="ArgumentException"><paramref name="createConfig"/> is invalid (see
+	///   <see cref="TimeSeriesConfig.Validate"/>).</exception>
 	public MemoryFixedTimeSeries(string name, TimeSeriesConfig createConfig)
 		: base("", name)
 	{
@@ -53,6 +63,7 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 
 	#region Data access
 
+	/// <inheritdoc/>
 	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
@@ -85,6 +96,7 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 			RaiseRecordAdded(record);
 	}
 
+	/// <inheritdoc/>
 	public override TimeValue Get(DateTime time)
 	{
 		ThrowIfDisposed();
@@ -196,11 +208,13 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 		return index;
 	}
 
+	/// <inheritdoc/>
 	public override void Flush()
 	{
 		ThrowIfDisposed();
 	}
 
+	/// <inheritdoc/>
 	public override void ChangeLength(Duration newLength)
 	{
 		ThrowIfDisposed();
@@ -232,6 +246,7 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void Delete()
 	{
 		lock (locker)
@@ -242,10 +257,12 @@ public class MemoryFixedTimeSeries : FixedTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void ReleaseUnusedCachePages()
 	{
 	}
 
+	/// <inheritdoc/>
 	public override int UsedCachePages => 0;
 
 	#endregion Data access

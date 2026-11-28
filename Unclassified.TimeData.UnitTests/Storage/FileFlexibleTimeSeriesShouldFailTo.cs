@@ -29,8 +29,8 @@ public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 
 	[TestMethod]
 	[DataRow("P2M")]
-	[DataRow("P1M11D")]
-	[DataRow("P41D")]
+	[DataRow("P1M19D")]
+	[DataRow("P50D")]
 	public void CreateWithTooLongInterval(string interval)
 	{
 		var config = new TimeSeriesConfig()

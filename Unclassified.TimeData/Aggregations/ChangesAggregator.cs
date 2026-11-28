@@ -48,9 +48,14 @@ public class ChangesAggregator : IntervalAggregator
 	{
 	}
 
-	// Compares against the previous record, so an interval without its own records gets no record.
+	/// <inheritdoc/>
+	/// <remarks>
+	/// Compares against the previous record, so an interval without its own records gets no
+	/// record.
+	/// </remarks>
 	protected override bool FillsEmptyIntervals => false;
 
+	/// <inheritdoc/>
 	protected override void Start(TimeValue record)
 	{
 		state = new();
@@ -96,6 +101,7 @@ public class ChangesAggregator : IntervalAggregator
 			UpdateFollowingIntervals(record);
 	}
 
+	/// <inheritdoc/>
 	protected override void Update(TimeValue record)
 	{
 		state.CountRecord(record);
@@ -116,6 +122,7 @@ public class ChangesAggregator : IntervalAggregator
 		UpdateFollowingIntervals(record);
 	}
 
+	/// <inheritdoc/>
 	protected override void Finish()
 	{
 		if (LastSourceRecordTime < IntervalEndUtc)

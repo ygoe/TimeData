@@ -12,14 +12,30 @@ namespace Unclassified.TimeData.Aggregations;
 /// <see cref="MovingAggregator"/> for trailing sliding-window statistics.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The host creates an aggregator with its source and destination series and its options, sets
+/// <see cref="TimeProvider"/> if it does not use the system clock, and calls
+/// <see cref="Initialize"/> once. From then on the aggregator follows every change of the source
+/// through its <see cref="TimeSeries.RecordAdded"/> event. The host also drives it regularly from
+/// a timer, through <see cref="IntervalAggregator.FinishInterval"/> or
+/// <see cref="MovingAggregator.Tick"/>, so that results also appear while no new source records
+/// arrive. <see cref="Dispose"/> detaches the aggregator from its source again.
+/// </para>
+/// <para>
+/// An aggregator must stay attached whenever its source changes. A change made while it is not
+/// attached, e.g. by another program or before <see cref="Initialize"/>, is not reflected in the
+/// destination until <see cref="Recalculate"/> is called for the changed time range.
+/// </para>
+/// <para>
 /// <b>Thread safety:</b> <see cref="Initialize"/>, <see cref="Recalculate"/> and the derived
-/// aggregators' live entry points (<see cref="IntervalAggregator.Add"/>,
+/// aggregators' live entry points (<see cref="IntervalAggregator.Add(TimeValue)"/>,
 /// <see cref="IntervalAggregator.FinishInterval"/>, <see cref="MovingAggregator.Tick"/>) are safe to
 /// call concurrently; they all serialize on <see cref="locker"/>. This matters because a host
 /// typically drives the live path from its data-acquisition threads and the interval completion
 /// from a timer thread. Construction and <see cref="Dispose"/> must not overlap with anything else
 /// on the same instance. Derived aggregators must take <see cref="locker"/> for any new public
 /// entry point that touches aggregator state.
+/// </para>
 /// </remarks>
 public abstract class Aggregator : IDisposable
 {

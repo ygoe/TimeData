@@ -18,8 +18,10 @@ public class MovingMinimumAggregator : MovingAggregator
 	{
 	}
 
+	/// <inheritdoc/>
 	protected override bool IncludeProvisionalSlot => true;
 
+	/// <inheritdoc/>
 	protected override bool TryReduce(IReadOnlyList<TimeValue> slots, out double value, out double minValue, out double maxValue, out bool hasMinMax)
 	{
 		double min = double.PositiveInfinity;

@@ -17,8 +17,9 @@ namespace Unclassified.TimeData.Calculations;
 /// conventions on purpose: the host creates a calculation with the series instances and all options
 /// and then calls <see cref="Initialize"/>; the calculation subscribes to its sources' record
 /// notifications, participates in the same notification buffering, can re-run over past data via
-/// <see cref="Recalculate"/>, and owns no timer of its own but is driven by the host's clock
-/// through <see cref="Tick"/>.
+/// <see cref="Recalculate"/>, and is driven by the host's clock through <see cref="Tick"/>. The
+/// only timer it owns is the one that ends the quiet window of a
+/// <see cref="CalculationTriggerConfig.CoalescingDelay"/> on the real clock.
 /// </para>
 /// <para>
 /// A calculation is immutable after creation. Because the set of sources is implied by the chosen
@@ -169,8 +170,10 @@ public abstract class Calculation : IDisposable
 	public abstract void Initialize();
 
 	/// <summary>
-	/// Advances the calculation to <paramref name="currentTime"/> on the host's clock. The library
-	/// owns no timer; the host calls this whenever its own scheduler fires. The exact semantics
+	/// Advances the calculation to <paramref name="currentTime"/> on the host's clock.
+	/// Timer-triggered results are produced only here; the host calls this whenever its own
+	/// scheduler fires. It also evaluates a pending coalesced group of source records right away.
+	/// The exact semantics
 	/// depend on the calculation kind (timer-triggered results, or re-evaluating a time-dependent
 	/// condition and refreshing the live running value).
 	/// </summary>

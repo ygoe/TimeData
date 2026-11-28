@@ -9,6 +9,29 @@ namespace Unclassified.TimeData.Storage;
 /// A time series that stores records at arbitrary times in multiple files, each covering a specific
 /// time interval.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Each file covers one <see cref="TimeSeriesConfig.Interval"/> in UTC and is named after the
+/// prefix and its start time, e.g. <c>temp2026-11-28.db</c> for a daily interval. Each record
+/// takes five bytes for its flags and time plus the size of the
+/// <see cref="TimeSeriesConfig.StorageType"/>, three times with
+/// <see cref="TimeSeriesConfig.HasMinMaxValues"/>. Times are stored with millisecond resolution.
+/// </para>
+/// <para>
+/// Writing is optimized for few write operations: a record later than the last one in its file is
+/// appended, and a record at the time of the last one overwrites it. Any other change, i.e. an
+/// earlier record, a correction of an older record or a deletion, is appended too and makes the
+/// file grow; the reads then take the latest version of each time and skip deleted ones. Call
+/// <see cref="Optimize"/> from time to time to rewrite such files compactly, and
+/// <see cref="PurgeFiles"/> to delete the files beyond <see cref="TimeSeriesConfig.Length"/>.
+/// Neither happens automatically.
+/// </para>
+/// <para>
+/// Files are opened when they are accessed and closed again after 10 to 20 seconds without
+/// access, so a series with many files keeps few of them open. This instance must be the only one
+/// that writes the files of the series, because it caches the list of existing files.
+/// </para>
+/// </remarks>
 public class FileFlexibleTimeSeries : FlexibleTimeSeries
 {
 	#region Constants
@@ -49,15 +72,28 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	/// <summary>
 	/// Initializes a new instance of the <see cref="FileFlexibleTimeSeries"/> class.
 	/// </summary>
-	/// <param name="directory">The directory that holds the data files.</param>
+	/// <param name="directory">The directory that holds the data files. It must exist.</param>
 	/// <param name="fileNamePrefix">The prefix of the data file names.</param>
 	/// <param name="createConfig">The configuration of the series.</param>
 	/// <param name="autoConfig">Takes the storage type, storage factor and min/max setting from the first data file.</param>
 	/// <param name="timeProvider">The clock that the retention is counted from, by default the system clock.</param>
 	/// <remarks>
+	/// <para>
+	/// Each file stores its own storage type, storage factor and min/max setting, and existing
+	/// files are always read with them. New files are created with the values of
+	/// <paramref name="createConfig"/>, so a changed storage type applies to the files created from
+	/// then on. The interval must not change for existing files, because it determines their names.
+	/// </para>
+	/// <para>
 	/// The closing of idle files stays on the real clock, like the timer that drives it, because
 	/// it only releases file handles.
+	/// </para>
 	/// </remarks>
+	/// <exception cref="ArgumentException"><paramref name="createConfig"/> is invalid (see
+	///   <see cref="TimeSeriesConfig.Validate"/>), or its interval is too long for a
+	///   file.</exception>
+	/// <exception cref="FileNotFoundException"><paramref name="autoConfig"/> is set and no data
+	///   file exists.</exception>
 	public FileFlexibleTimeSeries(
 		string directory,
 		string fileNamePrefix,
@@ -70,9 +106,9 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		if (!autoConfig)
 			createConfig.Validate(isFlexible: true);
 		if (createConfig.Interval.Months > 1 ||
-			createConfig.Interval.Months == 1 && createConfig.Interval.Ticks > 10 * TimeSpan.TicksPerDay ||
-			createConfig.Interval.Ticks > 40 * TimeSpan.TicksPerDay)
-			throw new ArgumentException("The interval is too long.");
+			createConfig.Interval.Months == 1 && createConfig.Interval.Ticks > 18 * TimeSpan.TicksPerDay ||
+			createConfig.Interval.Ticks > 49 * TimeSpan.TicksPerDay)
+			throw new ArgumentException("The interval is too long. The flexible file format cannot represent times over more than 49 days.");
 		// The file name pattern depends on the configured interval
 		Config = createConfig;
 		if (autoConfig)
@@ -97,6 +133,15 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 
 	#region Properties
 
+	/// <inheritdoc/>
+	/// <summary>
+	/// Gets the start of the retention, which lies <see cref="TimeSeriesConfig.Length"/> before the
+	/// current time of the clock given to the constructor, in UTC.
+	/// </summary>
+	/// <remarks>
+	/// Records before it are still stored and read until <see cref="PurgeFiles"/> deletes their
+	/// files, but aggregators no longer process changes to them.
+	/// </remarks>
 	public override DateTime StartTime => timeProvider.GetUtcNow().UtcDateTime - Config.Length;
 
 	#endregion Properties
@@ -120,6 +165,13 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <summary>
+	/// Flushes and closes all open data files. They are opened again when they are accessed.
+	/// </summary>
+	/// <remarks>
+	/// Idle files are closed automatically. Call this when the files must not be held open, e.g.
+	/// before copying them for a backup.
+	/// </remarks>
 	public void CloseFiles()
 	{
 		lock (locker)
@@ -132,6 +184,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	protected override void Dispose(bool disposing)
 	{
 		if (disposing)
@@ -386,7 +439,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 
 	private string GetFileNameTimeFormat() => Config.Interval.SmallestUnit switch
 	{
-		// Intervals longer than 40 days are not allowed, so the longer units can be ignored here
+		// Intervals longer than 49 days are not allowed, so the longer units can be ignored here
 		DurationUnit.Centuries or
 		DurationUnit.Decades or
 		DurationUnit.Years or
@@ -404,6 +457,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 
 	#region Data access
 
+	/// <inheritdoc/>
 	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
@@ -477,6 +531,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		RaiseRecordAdded(record);
 	}
 
+	/// <inheritdoc/>
 	public override TimeValue Get(DateTime time)
 	{
 		ThrowIfDisposed();
@@ -521,6 +576,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override IEnumerable<TimeValue> GetRange(DateTime startTime, DateTime endTime)
 	{
 		ThrowIfDisposed();
@@ -622,11 +678,13 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		while (fileTime <= endTime);
 	}
 
+	/// <inheritdoc/>
 	public override IEnumerable<TimeValue> GetLatest(DateTime upToTime, int count)
 	{
 		return GetFirstOrLatest(upToTime, count, false).Reverse();
 	}
 
+	/// <inheritdoc/>
 	public override IEnumerable<TimeValue> GetFirst(DateTime fromTime, int count)
 	{
 		return GetFirstOrLatest(fromTime, count, true);
@@ -841,6 +899,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		return new TimeValue(time, value, minValue, maxValue, flags);
 	}
 
+	/// <inheritdoc/>
 	public override void Flush()
 	{
 		ThrowIfDisposed();
@@ -856,6 +915,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void ChangeLength(Duration newLength)
 	{
 		var newConfig = new TimeSeriesConfig(Config)
@@ -867,6 +927,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		Config = newConfig;
 	}
 
+	/// <inheritdoc/>
 	public override void Delete()
 	{
 		foreach (string fileName in System.IO.Directory.GetFiles(Directory, FileNamePrefix + "*" + FileNameExtension))
@@ -937,6 +998,16 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <summary>
+	/// Rewrites each data file that is unsorted or contains deletions, so that it holds each record
+	/// once, sorted by time, without the deleted ones.
+	/// </summary>
+	/// <remarks>
+	/// A sorted file without deletions is read with a binary search instead of a full scan, and
+	/// takes no space for superseded records. Rewriting costs write operations, so schedule this
+	/// when a file is unlikely to change any more, e.g. once a day for the files whose interval has
+	/// ended. Files that are already compact are only read.
+	/// </remarks>
 	public void Optimize()
 	{
 		ThrowIfDisposed();
@@ -1010,6 +1081,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void ReleaseUnusedCachePages()
 	{
 		lock (locker)
@@ -1022,6 +1094,7 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override int UsedCachePages
 	{
 		get
@@ -1033,6 +1106,17 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 		}
 	}
 
+	/// <summary>
+	/// Acquires the internal lock of the series and returns a handle that releases it when it is
+	/// disposed, so that no other thread can access the series in between.
+	/// </summary>
+	/// <returns>The lock handle, to be disposed with a <c>using</c> statement.</returns>
+	/// <remarks>
+	/// The lock can be taken recursively, so the holding thread can still use the series. Keep the
+	/// locked section short and do not write records in it: the
+	/// <see cref="TimeSeries.RecordAdded"/> handlers would then run under the lock and could
+	/// deadlock with other threads.
+	/// </remarks>
 	public FlexibleTimeSeriesLock GetLock()
 	{
 		Monitor.Enter(locker);
@@ -1042,6 +1126,10 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	#endregion Data access
 }
 
+/// <summary>
+/// Holds the lock of a <see cref="FileFlexibleTimeSeries"/> that
+/// <see cref="FileFlexibleTimeSeries.GetLock"/> acquired, and releases it when disposed.
+/// </summary>
 [ExcludeFromCodeCoverage]
 public ref struct FlexibleTimeSeriesLock : IDisposable
 {
@@ -1053,6 +1141,9 @@ public ref struct FlexibleTimeSeriesLock : IDisposable
 		this.locker = locker;
 	}
 
+	/// <summary>
+	/// Releases the lock. Further calls do nothing.
+	/// </summary>
 	public void Dispose()
 	{
 		if (!isDisposed)

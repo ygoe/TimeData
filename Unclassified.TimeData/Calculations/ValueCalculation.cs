@@ -5,11 +5,16 @@ namespace Unclassified.TimeData.Calculations;
 
 /// <summary>
 /// A calculation that produces a new value for each result moment: it uses every source's value as
-/// of the target time, calls the instruction, and writes the returned number. If a source is
-/// missing or the instruction returns "nothing", no record is written; on a recompute an existing
-/// record at that time is deleted.
+/// of the target time, calls the instruction, and writes the returned number. If a source has no
+/// record yet at that time or the instruction returns "nothing", no record is written; on a
+/// recompute an existing record at that time is deleted.
 /// </summary>
 /// <remarks>
+/// <para>
+/// If a source value is rated <see cref="TimeValueFlags.Missing"/>, the instruction is not called
+/// and a Missing-rated record is written instead. Of consecutive missing results only the first is
+/// written, because a reader carries it forward until the next record anyway.
+/// </para>
 /// <para>
 /// A <see cref="FlexibleTimeSeries"/> is always a valid destination. A
 /// <see cref="FixedTimeSeries"/> is a permitted optimization, allowed only when every trigger

@@ -7,6 +7,25 @@ namespace Unclassified.TimeData;
 /// Represents a value at a specific time, along with optional minimum and maximum values and flags.
 /// This struct is the exchange format for time series records. It is immutable.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The time is kept with millisecond resolution; smaller parts of a given time are cut off. A
+/// time with <see cref="DateTimeKind.Utc"/> is kept as UTC, any other time as local time, which a
+/// time series interprets in its configured <see cref="Storage.TimeSeriesConfig.TimeZone"/>.
+/// </para>
+/// <para>
+/// The <see cref="Flags"/> combine a rating (<see cref="TimeValueFlags.Good"/>,
+/// <see cref="TimeValueFlags.Warning"/>, <see cref="TimeValueFlags.Error"/> or
+/// <see cref="TimeValueFlags.Missing"/>) with quality marks such as
+/// <see cref="TimeValueFlags.Implausible"/>, which aggregations and calculations pass on to their
+/// results. A record whose value could not be read is written with the Missing rating rather than
+/// left out, so that the gap is visible in the derived series.
+/// </para>
+/// <para>
+/// The default value of the struct is not an empty record; use <see cref="Empty"/> or
+/// <see cref="EmptyFor(DateTime)"/>, and test with <see cref="IsEmpty"/>.
+/// </para>
+/// </remarks>
 [DebuggerDisplay("{Time}, {Value}, {Flags}")]
 public readonly struct TimeValue : IEquatable<TimeValue>
 {
@@ -165,9 +184,12 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 	#region Data properties
 
 	/// <summary>
-	/// Gets the time of the record in milliseconds since Unix epoch and the flags of the record, in
-	/// the internal storage representation.
+	/// Gets the time and the flags of the record in the internal representation: the flags in the
+	/// highest byte, and the time in milliseconds since <see cref="DateTime.MinValue"/> below them.
 	/// </summary>
+	/// <remarks>
+	/// Use <see cref="Time"/> and <see cref="Flags"/> to read the parts.
+	/// </remarks>
 	public ulong TimeAndFlags { get; }
 
 	/// <summary>
@@ -371,10 +393,31 @@ public readonly struct TimeValue : IEquatable<TimeValue>
 		MinValue == other.MinValue &&
 		MaxValue == other.MaxValue;
 
+	/// <summary>
+	/// Determines whether the specified object is a <see cref="TimeValue"/> equal to the current
+	/// <see cref="TimeValue"/>, as defined by <see cref="Equals(TimeValue)"/>.
+	/// </summary>
+	/// <param name="obj">The object to compare with the current <see cref="TimeValue"/>.</param>
+	/// <returns><see langword="true"/> if <paramref name="obj"/> is an equal
+	///   <see cref="TimeValue"/>; otherwise, <see langword="false"/>.</returns>
 	public override readonly bool Equals(object? obj) => obj is TimeValue timeValue && Equals(timeValue);
 
+	/// <summary>
+	/// Determines whether two records are equal, as defined by <see cref="Equals(TimeValue)"/>.
+	/// </summary>
+	/// <param name="left">The first record.</param>
+	/// <param name="right">The second record.</param>
+	/// <returns><see langword="true"/> if both records are equal; otherwise,
+	///   <see langword="false"/>.</returns>
 	public static bool operator ==(TimeValue left, TimeValue right) => left.Equals(right);
 
+	/// <summary>
+	/// Determines whether two records are not equal, as defined by <see cref="Equals(TimeValue)"/>.
+	/// </summary>
+	/// <param name="left">The first record.</param>
+	/// <param name="right">The second record.</param>
+	/// <returns><see langword="true"/> if the records are not equal; otherwise,
+	///   <see langword="false"/>.</returns>
 	public static bool operator !=(TimeValue left, TimeValue right) => !(left == right);
 
 	/// <summary>

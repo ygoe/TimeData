@@ -5,6 +5,19 @@ namespace Unclassified.TimeData.Storage;
 /// <summary>
 /// A time series that stores records at a fixed time grid in a single file.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The file is named <c>{fileNamePrefix}.db</c> and works as a ring buffer of fixed size: the slot
+/// of a record follows from its time, so writing a record overwrites its slot in place and the file
+/// never grows beyond <see cref="FixedTimeSeries.MaxRecordCount"/> records. Each record takes one
+/// byte for its flags plus the size of the <see cref="TimeSeriesConfig.StorageType"/>, three times
+/// with <see cref="TimeSeriesConfig.HasMinMaxValues"/>.
+/// </para>
+/// <para>
+/// The file stays open until the series is disposed. Changes are written to the disk on
+/// <see cref="Flush"/> and <see cref="TimeSeries.Dispose()"/>.
+/// </para>
+/// </remarks>
 public class FileFixedTimeSeries : FixedTimeSeries
 {
 	#region Constants
@@ -32,6 +45,38 @@ public class FileFixedTimeSeries : FixedTimeSeries
 
 	#region Constructors
 
+	/// <summary>
+	/// Initializes a new instance of the <see cref="FileFixedTimeSeries"/> class, opening the
+	/// existing file or creating a new one.
+	/// </summary>
+	/// <param name="directory">The directory that holds the data file. It must exist.</param>
+	/// <param name="fileNamePrefix">The name of the data file, without the <c>.db</c>
+	///   extension.</param>
+	/// <param name="createConfig">The configuration of the series. It is used to create a new file
+	///   and to check an existing one. Its <see cref="TimeSeriesConfig.TimeZone"/> is always used,
+	///   because the file does not store it.</param>
+	/// <param name="allowRecreate">Allows a <see cref="TimeSeriesConfig.Length"/> that differs from
+	///   the existing file, by copying the records into a file of the new length (see
+	///   <see cref="ChangeLength"/>). Without it, a different length throws.</param>
+	/// <param name="autoConfig">Takes the whole configuration from the existing file, except for
+	///   the time zone, without checking <paramref name="createConfig"/>. The file must
+	///   exist.</param>
+	/// <remarks>
+	/// An existing file keeps its storage type, storage factor and min/max setting even if
+	/// <paramref name="createConfig"/> specifies others; <see cref="TimeSeries.Config"/> shows the
+	/// values in effect. A different <see cref="TimeSeriesConfig.Interval"/> is never accepted,
+	/// because the records could not be mapped to the new grid.
+	/// </remarks>
+	/// <exception cref="ArgumentException"><paramref name="createConfig"/> is invalid (see
+	///   <see cref="TimeSeriesConfig.Validate"/>).</exception>
+	/// <exception cref="InvalidOperationException">The existing file has a different interval, or
+	///   a different length without <paramref name="allowRecreate"/>.</exception>
+	/// <exception cref="FileNotFoundException"><paramref name="autoConfig"/> is set and the file
+	///   does not exist.</exception>
+	/// <exception cref="FormatException">The existing file is no fixed time series
+	///   file.</exception>
+	/// <exception cref="NotSupportedException">The existing file has an unsupported format
+	///   version.</exception>
 	public FileFixedTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig, bool allowRecreate = false, bool autoConfig = false)
 		: base(directory, fileNamePrefix)
 	{
@@ -96,6 +141,10 @@ public class FileFixedTimeSeries : FixedTimeSeries
 	/// <summary>
 	/// Gets the earliest time that can be stored in this series.
 	/// </summary>
+	/// <remarks>
+	/// It lies <see cref="TimeSeriesConfig.Length"/> before <see cref="EndTime"/>, in the stored
+	/// time zone, or is <see cref="DateTime.MinValue"/> while the file is empty.
+	/// </remarks>
 	public override DateTime StartTime =>
 		latestTime > DateTime.MinValue ? latestTime - Config.Length : DateTime.MinValue;
 
@@ -106,6 +155,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 
 	#region File management
 
+	/// <inheritdoc/>
 	protected override void Dispose(bool disposing)
 	{
 		if (disposing)
@@ -269,6 +319,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 
 	#region Data access
 
+	/// <inheritdoc/>
 	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
@@ -340,6 +391,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 			RaiseRecordAdded(record);
 	}
 
+	/// <inheritdoc/>
 	public override TimeValue Get(DateTime time)
 	{
 		ThrowIfDisposed();
@@ -446,6 +498,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		return new TimeValue(time, value, minValue, maxValue, flags);
 	}
 
+	/// <inheritdoc/>
 	public override void Flush()
 	{
 		ThrowIfDisposed();
@@ -458,6 +511,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void ChangeLength(Duration newLength)
 	{
 		ThrowIfDisposed();
@@ -494,6 +548,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void Delete()
 	{
 		lock (locker)
@@ -502,6 +557,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override void ReleaseUnusedCachePages()
 	{
 		lock (locker)
@@ -511,6 +567,7 @@ public class FileFixedTimeSeries : FixedTimeSeries
 		}
 	}
 
+	/// <inheritdoc/>
 	public override int UsedCachePages
 	{
 		get

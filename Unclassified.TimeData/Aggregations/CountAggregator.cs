@@ -44,9 +44,13 @@ public class CountAggregator : IntervalAggregator
 	{
 	}
 
-	// Writes no record for an interval that has no source records of its own (no carry-forward).
+	/// <inheritdoc/>
+	/// <remarks>
+	/// Writes no record for an interval that has no source records of its own (no carry-forward).
+	/// </remarks>
 	protected override bool FillsEmptyIntervals => false;
 
+	/// <inheritdoc/>
 	protected override void Start(TimeValue record)
 	{
 		state = new();
@@ -71,6 +75,7 @@ public class CountAggregator : IntervalAggregator
 		GenerateValue(state.Clone(), IntervalStartUtc);
 	}
 
+	/// <inheritdoc/>
 	protected override void Update(TimeValue record)
 	{
 		state.CountRecord(record);
@@ -87,6 +92,7 @@ public class CountAggregator : IntervalAggregator
 		GenerateValue(state.Clone(), IntervalStartUtc);
 	}
 
+	/// <inheritdoc/>
 	protected override void Finish()
 	{
 		if (LastSourceRecordTime < IntervalEndUtc)
