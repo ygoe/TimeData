@@ -5,6 +5,7 @@
 *.sln.docstates
 
 # Build results
+artifacts/
 [Dd]ebug/
 [Rr]elease/
 x64/

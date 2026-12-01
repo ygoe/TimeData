@@ -94,6 +94,10 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	///   file.</exception>
 	/// <exception cref="FileNotFoundException"><paramref name="autoConfig"/> is set and no data
 	///   file exists.</exception>
+	/// <exception cref="FormatException"><paramref name="autoConfig"/> is set and the first data
+	///   file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException"><paramref name="autoConfig"/> is set and the first
+	///   data file has an unsupported format version or storage type.</exception>
 	public FileFlexibleTimeSeries(
 		string directory,
 		string fileNamePrefix,
@@ -458,6 +462,13 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	#region Data access
 
 	/// <inheritdoc/>
+	/// <exception cref="InvalidOperationException">The record's value, minimum or maximum is NaN or
+	///   infinite, or a Missing-rated record is also marked implausible or incomplete (see
+	///   <see cref="TimeValue.Validate"/>), or the data file's start time does not match its
+	///   name.</exception>
+	/// <exception cref="FormatException">The data file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">The data file has an unsupported format version or
+	///   storage type.</exception>
 	public override void AddOrUpdate(TimeValue record, ProcessingFlags processingFlags = ProcessingFlags.None)
 	{
 		ThrowIfDisposed();
@@ -532,6 +543,11 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	}
 
 	/// <inheritdoc/>
+	/// <exception cref="FormatException">The data file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">The data file has an unsupported format version or
+	///   storage type.</exception>
+	/// <exception cref="InvalidOperationException">The data file's start time does not match its
+	///   name.</exception>
 	public override TimeValue Get(DateTime time)
 	{
 		ThrowIfDisposed();
@@ -577,6 +593,11 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	}
 
 	/// <inheritdoc/>
+	/// <exception cref="FormatException">A data file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">A data file has an unsupported format version or
+	///   storage type.</exception>
+	/// <exception cref="InvalidOperationException">A data file's start time does not match its
+	///   name.</exception>
 	public override IEnumerable<TimeValue> GetRange(DateTime startTime, DateTime endTime)
 	{
 		ThrowIfDisposed();
@@ -679,12 +700,22 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	}
 
 	/// <inheritdoc/>
+	/// <exception cref="FormatException">A data file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">A data file has an unsupported format version or
+	///   storage type.</exception>
+	/// <exception cref="InvalidOperationException">A data file's start time does not match its
+	///   name.</exception>
 	public override IEnumerable<TimeValue> GetLatest(DateTime upToTime, int count)
 	{
 		return GetFirstOrLatest(upToTime, count, false).Reverse();
 	}
 
 	/// <inheritdoc/>
+	/// <exception cref="FormatException">A data file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">A data file has an unsupported format version or
+	///   storage type.</exception>
+	/// <exception cref="InvalidOperationException">A data file's start time does not match its
+	///   name.</exception>
 	public override IEnumerable<TimeValue> GetFirst(DateTime fromTime, int count)
 	{
 		return GetFirstOrLatest(fromTime, count, true);
@@ -967,6 +998,12 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	/// written rarely (like a setting that stays unchanged for months) would otherwise lose its
 	/// current value and become empty.
 	/// </remarks>
+	/// <exception cref="FormatException">A data file that is read to find the latest record is no
+	///   flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">A data file that is read to find the latest record
+	///   has an unsupported format version or storage type.</exception>
+	/// <exception cref="InvalidOperationException">The start time of a data file that is read to
+	///   find the latest record does not match its name.</exception>
 	public void PurgeFiles()
 	{
 		ThrowIfDisposed();
@@ -1008,6 +1045,9 @@ public class FileFlexibleTimeSeries : FlexibleTimeSeries
 	/// when a file is unlikely to change any more, e.g. once a day for the files whose interval has
 	/// ended. Files that are already compact are only read.
 	/// </remarks>
+	/// <exception cref="FormatException">A data file is no flexible time series file.</exception>
+	/// <exception cref="NotSupportedException">A data file has an unsupported format version or
+	///   storage type.</exception>
 	public void Optimize()
 	{
 		ThrowIfDisposed();

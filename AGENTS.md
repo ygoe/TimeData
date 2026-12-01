@@ -28,7 +28,7 @@ dotnet run --project Playground
 ## Projects
 
 - **Unclassified.TimeData** (net9.0 and net10.0, AOT-compatible): the library, with the storage, aggregation and calculation layers described under Architecture. Its only package dependency is `Microsoft.Extensions.Logging.Abstractions`.
-- **Unclassified.TimeData.UnitTests** (net9.0): the MSTest tests; see Unit test guidelines.
+- **Unclassified.TimeData.UnitTests** (net9.0 and net10.0): the MSTest tests; see Unit test guidelines.
 - **TimeDataDump** (net9.0, `PublishAot=true`): a CLI demo that exercises the full pipeline against a temporary directory, and so also checks that the library works under Native AOT.
 - **Playground** (net9.0): a scratch entry point for experiments. It references `TimeDataDump`.
 
@@ -183,6 +183,7 @@ Two rules make this work and are easy to break by accident:
 
 ## General coding guidelines
 
+- Code symbols (classes, functions, variables etc.), log messages (`ILogger`) and exception messages in English only.
 - When adding new methods/functions, sections or similar to a set where existing entries are sorted in alphabetical order, also insert new elements in alphabetical order. When renaming elements, move them to maintain the sort order.
 - Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments; find other ways to phrase it, e.g. using colon, semicolon or a new sentence and use a regular hyphen for maths or exceptional cases.
 - Keep lines within 100 chars, counting a tab as 4 columns. Go past that only where a break would hurt readability or deviate from similar lines nearby, and rarely past 120. An auto-property declaration such as `public Type Name { get; set; }` stays on one line even when it is longer: once it is wrapped, the formatter requires the accessor braces on lines of their own, which is worse.
@@ -247,6 +248,8 @@ Two rules make this work and are easy to break by accident:
 - A type whose tests would make one class too large may have one test class per entry point or per partial file, named `<Type><Domain>Should` (`AggregatorInitializeShould`, `ValueCalculationTickShould`). This also avoids clashing method names where the parts have mirrored APIs.
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
 - Separate arrange, act and assert by blank lines.
+- Assert an expected exception with `Assert.ThrowsExactly<T>` (or `ThrowsExactlyAsync<T>`), which returns the exception for further checks of its message. The exact type is part of the behaviour that callers rely on (`CyclicSeriesDependencyException`). Use `Assert.Throws<T>` only where the code under test promises a base type and leaves the derived type open.
+- Use the most specific assertion method for the expectation (`IsFalse`, `IsNull`, `HasCount`, `IsEmpty`, `Contains`, `IsLessThan`, `EndsWith` etc.) rather than `Assert.AreEqual` or `Assert.IsTrue` with a computed value, so that a failure reports the actual value and the MSTest analyzers raise no suggestion.
 - Test methods need no XML doc comment, since the method name states the behaviour. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup, such as the series it creates or the files it expects in its directory.
 
 ### Where test knowledge goes
