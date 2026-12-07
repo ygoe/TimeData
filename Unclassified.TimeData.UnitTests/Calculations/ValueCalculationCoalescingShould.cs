@@ -29,6 +29,10 @@ public class ValueCalculationCoalescingShould
 		CoalescingDelay = TimeSpan.FromMinutes(10),
 	};
 
+	/// <summary>
+	/// Checks that the back-fill merges records whose recorded times lie within the delay into one
+	/// result at the latest of them.
+	/// </summary>
 	[TestMethod]
 	public void MergeRecordsWithinDelayDuringBackFill()
 	{
@@ -50,6 +54,10 @@ public class ValueCalculationCoalescingShould
 		Assert.HasCount(1, destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
+	/// <summary>
+	/// Checks that the back-fill keeps records whose recorded times lie farther apart than the delay
+	/// in separate results.
+	/// </summary>
 	[TestMethod]
 	public void SeparateRecordsBeyondDelayDuringBackFill()
 	{
@@ -136,6 +144,10 @@ public class ValueCalculationCoalescingShould
 		Assert.HasCount(2, destination.GetRange(tA, tB));
 	}
 
+	/// <summary>
+	/// Checks that each live record within the delay restarts the quiet window, so the merged result
+	/// appears only after the window has passed since the last record.
+	/// </summary>
 	[TestMethod]
 	public void RestartQuietWindowOnEachRecordLive()
 	{
@@ -168,6 +180,10 @@ public class ValueCalculationCoalescingShould
 		Assert.HasCount(1, destination.GetRange(t1, t3));
 	}
 
+	/// <summary>
+	/// Checks that records of different sources within the delay fold into one result with all
+	/// their values.
+	/// </summary>
 	[TestMethod]
 	public void FoldRecordsOfThreeSourcesIntoOneResult()
 	{

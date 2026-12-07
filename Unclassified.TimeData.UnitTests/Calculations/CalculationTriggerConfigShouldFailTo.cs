@@ -9,6 +9,9 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 [TestClass]
 public class CalculationTriggerConfigShouldFailTo
 {
+	/// <summary>
+	/// Checks that a negative timer delay is reported as invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateNegativeTimerDelay()
 	{
@@ -24,6 +27,9 @@ public class CalculationTriggerConfigShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that a timer delay without a timer interval is reported as invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateTimerDelayWithoutTimerInterval()
 	{
@@ -76,6 +82,9 @@ public class CalculationTriggerConfigShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that a negative coalescing delay is reported as invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateNegativeCoalescingDelay()
 	{
@@ -91,6 +100,9 @@ public class CalculationTriggerConfigShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that a negative timer interval is reported as invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateNegativeTimerInterval()
 	{

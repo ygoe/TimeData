@@ -8,6 +8,9 @@ namespace Unclassified.TimeData.UnitTests.Calculations;
 [TestClass]
 public class CalculationValidationResultShould
 {
+	/// <summary>
+	/// Checks that the success result is valid and has no message.
+	/// </summary>
 	[TestMethod]
 	public void ReportSuccessWithoutMessage()
 	{
@@ -17,6 +20,9 @@ public class CalculationValidationResultShould
 		Assert.IsNull(result.Message);
 	}
 
+	/// <summary>
+	/// Checks that a failure result is invalid and keeps the given message.
+	/// </summary>
 	[TestMethod]
 	public void ReportFailureWithMessage()
 	{

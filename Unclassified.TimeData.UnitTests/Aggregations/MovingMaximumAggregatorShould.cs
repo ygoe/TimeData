@@ -3,6 +3,9 @@ using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="MovingMaximumAggregator"/>.
+/// </summary>
 [TestClass]
 public class MovingMaximumAggregatorShould
 {
@@ -10,6 +13,9 @@ public class MovingMaximumAggregatorShould
 	private static readonly Duration twoMinutes = Duration.Parse("PT2M");
 	private static readonly Duration threeMinutes = Duration.Parse("PT3M");
 
+	/// <summary>
+	/// Checks that a tick writes the highest source value in the window.
+	/// </summary>
 	[TestMethod]
 	public void TakeMaximumOverWindow()
 	{
@@ -25,6 +31,9 @@ public class MovingMaximumAggregatorShould
 		AssertRecordNoTime(new TimeValue(30, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that the still-open slot at the window end is included in the maximum.
+	/// </summary>
 	[TestMethod]
 	public void IncludeProvisionalCurrentSlot()
 	{
@@ -42,6 +51,10 @@ public class MovingMaximumAggregatorShould
 		AssertRecordNoTime(new TimeValue(50, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that a source with min/max values contributes its slots' maximums instead of their
+	/// values.
+	/// </summary>
 	[TestMethod]
 	public void UseSourceMaximumWhenAvailable()
 	{
@@ -57,6 +70,10 @@ public class MovingMaximumAggregatorShould
 		AssertRecordNoTime(new TimeValue(65, TimeValueFlags.Unrated), f.DestAt(2));
 	}
 
+	/// <summary>
+	/// Checks that a source record added between ticks updates the result without waiting for the
+	/// next tick.
+	/// </summary>
 	[TestMethod]
 	public void UpdateResultForLiveRecordBetweenTicks()
 	{
@@ -73,6 +90,10 @@ public class MovingMaximumAggregatorShould
 		AssertRecordNoTime(new TimeValue(50, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that a missing slot in the window is left out of the maximum and marks the result
+	/// Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void MarkResultIncompleteWithMissingSlot()
 	{

@@ -114,6 +114,10 @@ public class ValueCalculationTimerDelayShould
 		Assert.IsTrue(destination.Get(f.At("9:00:10")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that a tick after several intervals writes a result for each delayed grid time it
+	/// passed.
+	/// </summary>
 	[TestMethod]
 	public void FillShiftedGridOverSeveralIntervals()
 	{
@@ -127,11 +131,15 @@ public class ValueCalculationTimerDelayShould
 		calculation.Tick(f.At("11:05"));
 
 		var records = destination.GetRange(f.At("8:00"), f.At("12:00")).ToList();
-		CollectionAssert.AreEqual(
-			new[] { f.At("9:00:10"), f.At("10:00:10"), f.At("11:00:10") },
-			records.Select(r => r.Time).ToArray());
+		Assert.AreSequenceEqual(
+			[f.At("9:00:10"), f.At("10:00:10"), f.At("11:00:10")],
+			records.Select(r => r.Time));
 	}
 
+	/// <summary>
+	/// Checks that a restarted calculation continues the delayed timer grid after the last result,
+	/// stamped at the delayed times in a flexible destination and on the grid in a fixed one.
+	/// </summary>
 	[TestMethod]
 	[DataRow(true)]
 	[DataRow(false)]
@@ -154,9 +162,7 @@ public class ValueCalculationTimerDelayShould
 			["9:00", "10:00", "11:00"] :
 			["9:00:10", "10:00:10", "11:00:10"];
 		var records = destination.GetRange(f.At("8:00"), f.At("12:00")).ToList();
-		CollectionAssert.AreEqual(
-			stamps.Select(f.At).ToArray(),
-			records.Select(r => r.Time).ToArray());
-		CollectionAssert.AreEqual(new[] { 9.0, 10, 11 }, records.Select(r => r.Value).ToArray());
+		Assert.AreSequenceEqual(stamps.Select(f.At), records.Select(r => r.Time));
+		Assert.AreSequenceEqual([9.0, 10, 11], records.Select(r => r.Value));
 	}
 }

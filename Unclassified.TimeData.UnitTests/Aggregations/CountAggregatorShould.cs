@@ -9,6 +9,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class CountAggregatorShould
 {
+	/// <summary>
+	/// Checks that unrated values give each interval its record count, Provisional until the
+	/// interval is finished.
+	/// </summary>
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
@@ -171,6 +175,10 @@ public class CountAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing record within an interval is not counted but marks the interval
+	/// Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
@@ -199,6 +207,9 @@ public class CountAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that an interval with only missing records is marked Missing.
+	/// </summary>
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
@@ -286,6 +297,9 @@ public class CountAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that intervals without records are not filled and stay empty.
+	/// </summary>
 	[TestMethod]
 	public void NotCarryForwardAcrossSkippedIntervals()
 	{
@@ -309,6 +323,10 @@ public class CountAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record added out of order or replaced within the current interval recomputes
+	/// the interval from all its records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
@@ -340,6 +358,10 @@ public class CountAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that FinishInterval finishes the current interval without a new record and writes no
+	/// record for the next interval.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
@@ -408,6 +430,10 @@ public class CountAggregatorShould
 		f.AssertDestAt("23:00", 1, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that a record older than the destination's length is ignored and leaves the current
+	/// interval unchanged.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -458,6 +484,9 @@ public class CountAggregatorShould
 		f.AssertDestAt("10:00", 1, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that deleting the only record of an interval removes the interval's result.
+	/// </summary>
 	[TestMethod]
 	public void DeleteResultWhenIntervalLosesItsRecords()
 	{

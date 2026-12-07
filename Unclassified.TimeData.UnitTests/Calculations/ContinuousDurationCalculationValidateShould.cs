@@ -14,6 +14,9 @@ public class ContinuousDurationCalculationValidateShould
 
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
+	/// <summary>
+	/// Checks that a flexible destination with a positive maximum continuous downtime is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptFlexibleDestinationWithDowntime()
 	{
@@ -27,6 +30,9 @@ public class ContinuousDurationCalculationValidateShould
 		Assert.IsTrue(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that the maximum continuous downtime set at construction can be read back.
+	/// </summary>
 	[TestMethod]
 	public void ExposeMaxContinuousDowntime()
 	{

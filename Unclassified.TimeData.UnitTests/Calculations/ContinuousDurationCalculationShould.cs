@@ -58,6 +58,10 @@ public class ContinuousDurationCalculationShould
 		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that an ending episode writes one final record with the elapsed seconds at the end
+	/// time, and nothing at its start time.
+	/// </summary>
 	[TestMethod]
 	public void WriteDurationRecordStampedAtEpisodeEnd()
 	{
@@ -80,6 +84,10 @@ public class ContinuousDurationCalculationShould
 		Assert.IsTrue(destination.Get(f.At("6:10")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that a <see cref="MemoryFlexibleTimeSeries"/> destination stores only the final
+	/// episode record, while the running value is emitted but not stored.
+	/// </summary>
 	[TestMethod]
 	public void WriteDurationRecordIntoInMemoryDestination()
 	{
@@ -112,6 +120,9 @@ public class ContinuousDurationCalculationShould
 			destination.GetRange(f.At("5:00"), f.At("7:00")).ToList());
 	}
 
+	/// <summary>
+	/// Checks that nothing is stored in the destination while the condition stays true.
+	/// </summary>
 	[TestMethod]
 	public void NotPersistWhileConditionStaysTrue()
 	{
@@ -128,6 +139,10 @@ public class ContinuousDurationCalculationShould
 		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
+	/// <summary>
+	/// Checks that another true record revokes the previous running value and emits a new one with
+	/// the grown elapsed seconds, without storing either.
+	/// </summary>
 	[TestMethod]
 	public void ReEmitAndRevokeRunningValueWhileTrue()
 	{
@@ -179,6 +194,10 @@ public class ContinuousDurationCalculationShould
 		Assert.AreEqual(600, destination.Get(f.At("6:20")).Value); // (6:20 - 6:10) = 600 seconds
 	}
 
+	/// <summary>
+	/// Checks that an instruction returning no value ends the open episode with an Incomplete record
+	/// of the measured seconds.
+	/// </summary>
 	[TestMethod]
 	public void FinalizeIncompleteWhenConditionBecomesUnknown()
 	{
@@ -199,6 +218,10 @@ public class ContinuousDurationCalculationShould
 		Assert.IsTrue(record.IsIncomplete);
 	}
 
+	/// <summary>
+	/// Checks that a missing source record makes the condition unknown and ends the open episode
+	/// with an Incomplete record.
+	/// </summary>
 	[TestMethod]
 	public void TreatMissingSourceAsUnknown()
 	{
@@ -218,6 +241,10 @@ public class ContinuousDurationCalculationShould
 		Assert.IsTrue(record.IsIncomplete);
 	}
 
+	/// <summary>
+	/// Checks that a false or unknown condition without an open episode neither stores nor emits a
+	/// record.
+	/// </summary>
 	[TestMethod]
 	public void DoNothingWhenNoEpisodeAndConditionNotTrue()
 	{
@@ -259,6 +286,10 @@ public class ContinuousDurationCalculationShould
 		Assert.IsFalse(record.IsImplausible);
 	}
 
+	/// <summary>
+	/// Checks that an instruction that throws logs a warning and ends the open episode with an
+	/// Incomplete record.
+	/// </summary>
 	[TestMethod]
 	public void LogWarningAndFinalizeIncompleteWhenInstructionFails()
 	{

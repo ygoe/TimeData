@@ -13,6 +13,9 @@ public class ContinuousDurationCalculationShouldFailTo
 
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
+	/// <summary>
+	/// Checks that a negative maximum continuous downtime is reported as invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateNegativeMaxContinuousDowntime()
 	{
@@ -27,6 +30,9 @@ public class ContinuousDurationCalculationShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that an inconsistent trigger config makes the validation fail.
+	/// </summary>
 	[TestMethod]
 	public void ValidateInconsistentTriggerConfig()
 	{
@@ -45,6 +51,10 @@ public class ContinuousDurationCalculationShouldFailTo
 		Assert.IsFalse(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that the constructor throws an <see cref="ArgumentException"/> for a trigger config
+	/// that fails validation.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWhenValidationFails()
 	{
@@ -64,6 +74,10 @@ public class ContinuousDurationCalculationShouldFailTo
 			});
 	}
 
+	/// <summary>
+	/// Checks that the constructor throws an <see cref="ArgumentNullException"/> for a null
+	/// instruction.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithNullInstruction()
 	{

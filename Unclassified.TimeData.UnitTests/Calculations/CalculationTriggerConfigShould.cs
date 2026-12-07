@@ -23,6 +23,9 @@ public class CalculationTriggerConfigShould
 		Assert.IsTrue(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that source triggering without a coalescing delay is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptSourceTriggeringWithoutDelay()
 	{
@@ -34,6 +37,9 @@ public class CalculationTriggerConfigShould
 		Assert.IsTrue(config.Validate().IsValid);
 	}
 
+	/// <summary>
+	/// Checks that source triggering with a positive coalescing delay is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptSourceTriggeringWithPositiveDelay()
 	{
@@ -46,6 +52,9 @@ public class CalculationTriggerConfigShould
 		Assert.IsTrue(config.Validate().IsValid);
 	}
 
+	/// <summary>
+	/// Checks that a timer interval without source triggering is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptTimerOnly()
 	{
@@ -57,6 +66,9 @@ public class CalculationTriggerConfigShould
 		Assert.IsTrue(config.Validate().IsValid);
 	}
 
+	/// <summary>
+	/// Checks that a timer delay shorter than the timer interval is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptTimerDelayShorterThanInterval()
 	{
@@ -69,6 +81,9 @@ public class CalculationTriggerConfigShould
 		Assert.IsTrue(config.Validate().IsValid);
 	}
 
+	/// <summary>
+	/// Checks that a timer interval with the default timer delay is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptDefaultTimerDelay()
 	{

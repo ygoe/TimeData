@@ -341,6 +341,10 @@ public class ValueCalculationTickShould
 		Assert.IsTrue(destination.Get(f.At("9:00")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that a timer shorter than the time between source records evaluates a time-dependent
+	/// instruction again at each grid time between them.
+	/// </summary>
 	[TestMethod]
 	public void ReEmitBetweenSourceChangesWithShorterTimer()
 	{

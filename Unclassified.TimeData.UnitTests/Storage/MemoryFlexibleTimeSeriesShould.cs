@@ -21,6 +21,9 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	protected override FlexibleTimeSeries CreateSeries(string fileNamePrefix, TimeSeriesConfig config) =>
 		new MemoryFlexibleTimeSeries(fileNamePrefix, config);
 
+	/// <summary>
+	/// Checks that the start time of an empty series is <see cref="DateTime.MinValue"/>.
+	/// </summary>
 	[TestMethod]
 	public void StartAtMinValueWhenEmpty()
 	{
@@ -29,6 +32,10 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.AreEqual(DateTime.MinValue, series.StartTime);
 	}
 
+	/// <summary>
+	/// Checks that the start time is the configured length before the latest record, whatever the
+	/// order the records were added in.
+	/// </summary>
 	[TestMethod]
 	public void StartOneLengthBeforeLatestRecord()
 	{
@@ -40,6 +47,9 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.AreEqual(At(6, 15), series.StartTime);
 	}
 
+	/// <summary>
+	/// Checks that a newer record moving the start time forward drops the records before it.
+	/// </summary>
 	[TestMethod]
 	public void DropRecordsBeforeStartTimeWhenNewerRecordIsAdded()
 	{
@@ -59,6 +69,9 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList());
 	}
 
+	/// <summary>
+	/// Checks that a record before the start time is neither stored nor raised.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordBeforeStartTime()
 	{
@@ -73,6 +86,10 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.IsTrue(series.Get(At(6, 0)).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that deleting the latest record moves the start time back to one length before the
+	/// remaining latest record.
+	/// </summary>
 	[TestMethod]
 	public void MoveStartTimeBackWhenLatestRecordIsDeleted()
 	{
@@ -85,6 +102,9 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.AreEqual(At(5, 30), series.StartTime);
 	}
 
+	/// <summary>
+	/// Checks that Delete removes all records and resets the start time.
+	/// </summary>
 	[TestMethod]
 	public void DeleteAllRecords()
 	{
@@ -98,6 +118,9 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.AreEqual(DateTime.MinValue, series.StartTime);
 	}
 
+	/// <summary>
+	/// Checks that a shorter length moves the start time forward and drops the records before it.
+	/// </summary>
 	[TestMethod]
 	public void DropRecordsOutsideShorterLength()
 	{
@@ -118,6 +141,10 @@ public class MemoryFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToList());
 	}
 
+	/// <summary>
+	/// Checks that the series reports no cache pages and keeps its records through Flush and
+	/// releasing cache pages.
+	/// </summary>
 	[TestMethod]
 	public void UseNoCachePages()
 	{

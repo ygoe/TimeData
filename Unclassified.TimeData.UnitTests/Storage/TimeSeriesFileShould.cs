@@ -2,9 +2,16 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 
+/// <summary>
+/// Tests the paged reading and writing of <see cref="TimeSeriesFile"/>.
+/// </summary>
 [TestClass]
 public class TimeSeriesFileShould
 {
+	/// <summary>
+	/// Checks that an integer written to a new file is stored in four bytes and read back after
+	/// reopening.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadInt32()
 	{
@@ -22,6 +29,9 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that writing at an offset extends the file and fills the gap before it with zeros.
+	/// </summary>
 	[TestMethod]
 	public void WriteAtOffset()
 	{
@@ -43,6 +53,10 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that values written to several pages are read back after reopening, with zeros
+	/// between them.
+	/// </summary>
 	[TestMethod]
 	public void WriteMultiplePages()
 	{
@@ -73,6 +87,10 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that values written to several pages are read back from the open file in random page
+	/// order.
+	/// </summary>
 	[TestMethod]
 	public void ReadMultiplePagesRandomAccess()
 	{
@@ -96,6 +114,9 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that unloading unused cache pages keeps only the pages used since the last reset.
+	/// </summary>
 	[TestMethod]
 	public void ReleaseUnusedPages()
 	{
@@ -124,6 +145,9 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that shortening the file discards the cache pages beyond its new end.
+	/// </summary>
 	[TestMethod]
 	public void DiscardPage()
 	{
@@ -146,6 +170,10 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that shortening the file cuts off the data beyond the new length, so a later write
+	/// there extends the file from that point.
+	/// </summary>
 	[TestMethod]
 	public void SetLength()
 	{
@@ -174,6 +202,10 @@ public class TimeSeriesFileShould
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that lengthening the file again after shortening it reads zeros where the cut-off
+	/// data was.
+	/// </summary>
 	[TestMethod]
 	public void SetLengthClearData()
 	{

@@ -23,6 +23,9 @@ public abstract class FlexibleTimeSeriesShould
 	{
 	}
 
+	/// <summary>
+	/// Checks that records with min/max values are read back unchanged for every storage type.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeSeriesStorageType.Int8)]
 	[DataRow(TimeSeriesStorageType.Int16)]
@@ -59,6 +62,9 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecordWithMinMax(records[1], series.Get(records[1].Time));
 	}
 
+	/// <summary>
+	/// Checks that a series without min/max values reads them back as zero.
+	/// </summary>
 	[TestMethod]
 	public void ReadZeroMinMaxValuesWithoutMinMaxConfig()
 	{
@@ -76,6 +82,9 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecordWithMinMax(new TimeValue(time, 12, 0, 0), series.Get(time));
 	}
 
+	/// <summary>
+	/// Checks that records are read back with their ratings and quality flags.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadWithFlags()
 	{
@@ -116,6 +125,9 @@ public abstract class FlexibleTimeSeriesShould
 			series.Get(records[2].Time));
 	}
 
+	/// <summary>
+	/// Checks that adding a record identical to the stored one raises no second RecordAdded event.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreIdenticalRecord()
 	{
@@ -139,6 +151,10 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecordWithMinMax(record, series.Get(record.Time));
 	}
 
+	/// <summary>
+	/// Checks that GetRange returns the latest value of a replaced record and leaves out a deleted
+	/// one.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadRangeWithOverwrite()
 	{
@@ -177,6 +193,10 @@ public abstract class FlexibleTimeSeriesShould
 		], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetRange returns the records within the given times, both included, for the
+	/// whole series, its start, its end and its middle.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadRange()
 	{
@@ -241,6 +261,10 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecords(records[2..5], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetLatest returns up to the given number of records at or before a time, in
+	/// ascending order.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadLatest()
 	{
@@ -314,6 +338,10 @@ public abstract class FlexibleTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetFirst returns up to the given number of records at or after a time, in
+	/// ascending order, also after the files were closed.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadFirst()
 	{
@@ -385,6 +413,10 @@ public abstract class FlexibleTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that a record added in local, unspecified or UTC time is stored and read back at the
+	/// matching UTC time in the series' time zone.
+	/// </summary>
 	[TestMethod]
 	// Standard and daylight saving time
 	[DataRow("Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Unspecified, "2024-01-10T06:00")]
@@ -423,6 +455,9 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecords([readRecord], series.GetRange(expectedTime, expectedTime).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that an empty record at a local time deletes the record at the matching UTC time.
+	/// </summary>
 	[TestMethod]
 	public void DeleteRecordByLocalTime()
 	{
@@ -447,6 +482,9 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecords([record2], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that a longer length is applied and keeps all records.
+	/// </summary>
 	[TestMethod]
 	public void KeepRecordsWhenLengthGrows()
 	{
@@ -480,6 +518,9 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
+	/// <summary>
+	/// Checks that a DoNotPersist record raises RecordAdded but is not stored.
+	/// </summary>
 	[TestMethod]
 	public void EmitButNotStoreWithDoNotPersist()
 	{
@@ -504,6 +545,10 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecord(TimeValue.Empty, series.Get(record.Time));
 	}
 
+	/// <summary>
+	/// Checks that a DoNotPersist value and its revoking empty record both raise RecordAdded and
+	/// neither is stored.
+	/// </summary>
 	[TestMethod]
 	public void EmitAndRevokeRunningValueWithoutPersisting()
 	{
@@ -531,6 +576,10 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecord(TimeValue.Empty, series.Get(time));
 	}
 
+	/// <summary>
+	/// Checks that a buffered DoNotPersist record is delivered with the other buffered records in
+	/// one batch but not stored.
+	/// </summary>
 	[TestMethod]
 	public void BufferDoNotPersistRecord()
 	{
@@ -570,6 +619,10 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecord(TimeValue.Empty, series.Get(transientTime));
 	}
 
+	/// <summary>
+	/// Checks that a buffered batch delivers one event per time with its last value, in the order
+	/// the times first appeared in that batch.
+	/// </summary>
 	[TestMethod]
 	public void DeduplicateBufferedRecordsByTime()
 	{
@@ -616,6 +669,10 @@ public abstract class FlexibleTimeSeriesShould
 		TestHelper.AssertRecord(new TimeValue(time1, 13), captured[1]);
 	}
 
+	/// <summary>
+	/// Checks that two handlers of one event writing the same downstream series one after the other
+	/// are not taken for a cycle.
+	/// </summary>
 	[TestMethod]
 	public void AllowSameSeriesWrittenTwiceSequentiallyInOnePropagation()
 	{
@@ -642,6 +699,9 @@ public abstract class FlexibleTimeSeriesShould
 		Assert.AreEqual(2, downstreamWrites);
 	}
 
+	/// <summary>
+	/// Checks that records buffered from several threads at once are all delivered once each.
+	/// </summary>
 	[TestMethod]
 	public async Task BufferRecordsAddedFromConcurrentThreads()
 	{
@@ -683,6 +743,10 @@ public abstract class FlexibleTimeSeriesShould
 		Assert.HasCount(threadCount * recordsPerThread, captured.Select(r => r.Time).Distinct());
 	}
 
+	/// <summary>
+	/// Checks that a deleted record before the latest one is left out of every read, also after the
+	/// files were closed.
+	/// </summary>
 	[TestMethod]
 	public void DeleteRecordBeforeLatest()
 	{
@@ -721,6 +785,9 @@ public abstract class FlexibleTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that a record in the same millisecond as a stored one replaces it.
+	/// </summary>
 	[TestMethod]
 	public void ReplaceRecordInSameMillisecond()
 	{

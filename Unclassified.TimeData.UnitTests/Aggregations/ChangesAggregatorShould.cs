@@ -9,6 +9,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class ChangesAggregatorShould
 {
+	/// <summary>
+	/// Checks that unrated values give each interval its number of value changes against the
+	/// previous record, Provisional until the interval is finished.
+	/// </summary>
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
@@ -186,6 +190,10 @@ public class ChangesAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing record within an interval is not counted as a change but marks the
+	/// interval Incomplete, and leaves the next record without a baseline.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
@@ -323,6 +331,10 @@ public class ChangesAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that intervals without records are not filled and stay empty, while the last record
+	/// before them stays the baseline for the next change.
+	/// </summary>
 	[TestMethod]
 	public void NotCarryForwardAcrossSkippedIntervals()
 	{
@@ -352,6 +364,10 @@ public class ChangesAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record added out of order or replaced within the current interval recomputes
+	/// the interval from all its records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
@@ -385,6 +401,10 @@ public class ChangesAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that FinishInterval finishes the current interval without a new record and writes no
+	/// record for the next interval.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
@@ -546,6 +566,10 @@ public class ChangesAggregatorShould
 		f.AssertDestAt("10:00", 2, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that deleting the only record of an interval removes the interval's result, and the
+	/// next record no longer counts as a change against it.
+	/// </summary>
 	[TestMethod]
 	public void DeleteResultWhenIntervalLosesItsRecords()
 	{

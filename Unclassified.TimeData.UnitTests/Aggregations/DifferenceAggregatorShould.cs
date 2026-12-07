@@ -9,6 +9,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class DifferenceAggregatorShould
 {
+	/// <summary>
+	/// Checks that unrated values give each interval the difference from the previous record to its
+	/// last record, Provisional until the interval is finished.
+	/// </summary>
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
@@ -168,6 +172,10 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing record within an interval contributes no difference but marks the
+	/// interval Incomplete, and leaves the next record without a baseline.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
@@ -199,6 +207,10 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing record before the first pair of valid records leaves the interval empty
+	/// until that pair, whose difference is then marked Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordBeforeFirstPair()
 	{
@@ -506,6 +518,10 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that intervals without records are not filled and stay empty, while the last record
+	/// before them stays the baseline for the next difference.
+	/// </summary>
 	[TestMethod]
 	public void NotCarryForwardAcrossSkippedIntervals()
 	{
@@ -535,6 +551,10 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record added out of order or replaced within the current interval recomputes
+	/// the interval from all its records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
@@ -567,6 +587,10 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that FinishInterval finishes the current interval without a new record and writes no
+	/// record for the next interval.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
@@ -699,6 +723,10 @@ public class DifferenceAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that with a MaxNegativeChangeRate of zero a falling value is left out of the
+	/// difference and marks the interval Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreNegativeChange()
 	{
@@ -816,6 +844,10 @@ public class DifferenceAggregatorShould
 		f.AssertDestAt("10:00", 55, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that deleting a record that leaves an interval with a single record removes the
+	/// interval's result, and the remaining record becomes the next interval's baseline.
+	/// </summary>
 	[TestMethod]
 	public void DeleteResultWhenIntervalLosesItsDifference()
 	{
@@ -896,6 +928,10 @@ public class DifferenceAggregatorShould
 		f.AssertDestAt("15:00", 2, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that a difference between rated records after a missing one in the same interval is
+	/// Incomplete but carries no rating.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRatingAfterMissingRecord()
 	{

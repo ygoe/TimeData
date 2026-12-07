@@ -21,6 +21,10 @@ public class ValueCalculationBufferingShould
 {
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
+	/// <summary>
+	/// Checks that the results of a buffered source batch are delivered in one destination batch
+	/// after the whole source batch.
+	/// </summary>
 	[TestMethod]
 	public void HoldDestinationNotificationsUntilSourceBatchEnds()
 	{
@@ -43,10 +47,14 @@ public class ValueCalculationBufferingShould
 		source.BufferRecordAddedEvent = false;
 
 		// Every result is processed but delivered only after the whole source batch
-		CollectionAssert.AreEqual(new[] { 3, 3, 3 }, sourceRecordsDeliveredPerResult);
+		Assert.AreSequenceEqual([3, 3, 3], sourceRecordsDeliveredPerResult);
 		Assert.AreEqual(1, recorder.BatchCount);
 	}
 
+	/// <summary>
+	/// Checks that a source batch ending within the batch of another source delivers no result until
+	/// the outer batch ends too.
+	/// </summary>
 	[TestMethod]
 	public void KeepDestinationBufferedUntilLastSourceBatchEnds()
 	{
@@ -88,6 +96,10 @@ public class ValueCalculationBufferingShould
 		Assert.AreEqual(3, resultsDelivered);
 	}
 
+	/// <summary>
+	/// Checks that a Recalculate during the delivery of a source batch leaves the destination
+	/// unbuffered, so a later result is delivered right away.
+	/// </summary>
 	[TestMethod]
 	public void NotLeaveDestinationBufferedAfterRecalculateDuringSourceBatch()
 	{
@@ -121,6 +133,10 @@ public class ValueCalculationBufferingShould
 		Assert.AreEqual(1, resultsDelivered);
 	}
 
+	/// <summary>
+	/// Checks that the back-fill in Initialize delivers all its results in a single destination
+	/// batch.
+	/// </summary>
 	[TestMethod]
 	public void FlushBackFillNotificationsOnce()
 	{
@@ -141,6 +157,9 @@ public class ValueCalculationBufferingShould
 		Assert.AreEqual(0, recorder.RecordsOutsideBatchCount);
 	}
 
+	/// <summary>
+	/// Checks that Recalculate delivers all its results in a single destination batch.
+	/// </summary>
 	[TestMethod]
 	public void FlushRecalculateNotificationsOnce()
 	{

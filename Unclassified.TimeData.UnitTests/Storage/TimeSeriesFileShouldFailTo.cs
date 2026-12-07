@@ -8,6 +8,10 @@ namespace Unclassified.TimeData.UnitTests.Storage;
 [TestClass]
 public class TimeSeriesFileShouldFailTo
 {
+	/// <summary>
+	/// Checks that reading past the end of the file's last page throws an
+	/// <see cref="EndOfStreamException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ReadPastEndOfLastPage()
 	{
@@ -26,6 +30,10 @@ public class TimeSeriesFileShouldFailTo
 		file.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that reading or writing a value of an unknown storage type throws a
+	/// <see cref="NotSupportedException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ReadOrWriteUnsupportedStorageType()
 	{

@@ -18,6 +18,9 @@ public class ValueCalculationValidateShould
 	private static readonly Duration oneHour = Duration.Parse("PT1H");
 	private static readonly Duration twoHours = Duration.Parse("PT2H");
 
+	/// <summary>
+	/// Checks that a flexible destination with source triggering is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptFlexibleDestinationWithSourceTriggering()
 	{
@@ -31,6 +34,9 @@ public class ValueCalculationValidateShould
 		Assert.IsTrue(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that a flexible destination with timer triggering is valid.
+	/// </summary>
 	[TestMethod]
 	public void AcceptFlexibleDestinationWithTimer()
 	{
@@ -43,6 +49,10 @@ public class ValueCalculationValidateShould
 		Assert.IsTrue(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that a fixed destination whose interval equals the timer interval is valid for timer
+	/// triggering.
+	/// </summary>
 	[TestMethod]
 	public void AcceptFixedDestinationForTimerOnlyOnMatchingGrid()
 	{
@@ -55,6 +65,10 @@ public class ValueCalculationValidateShould
 		Assert.IsTrue(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that a fixed destination on the finest interval of fixed sources with divisible
+	/// intervals is valid for source triggering.
+	/// </summary>
 	[TestMethod]
 	public void AcceptFixedDestinationForFixedSourcesOnFinestGrid()
 	{
@@ -70,6 +84,10 @@ public class ValueCalculationValidateShould
 		Assert.IsTrue(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that the sources, destination, instruction and triggers given to the constructor can
+	/// be read back from the properties.
+	/// </summary>
 	[TestMethod]
 	public void ExposeConstructorArgumentsAsProperties()
 	{

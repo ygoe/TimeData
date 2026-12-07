@@ -11,6 +11,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class SumAggregatorShould
 {
+	/// <summary>
+	/// Checks that unrated values give each interval its sum, Provisional until the interval is
+	/// finished.
+	/// </summary>
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
@@ -163,6 +167,10 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing record within an interval is left out of the value but marks the
+	/// interval Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
@@ -191,6 +199,9 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that an interval with only missing records is marked Missing.
+	/// </summary>
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
@@ -304,6 +315,10 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record added out of order or replaced within the current interval recomputes
+	/// the interval from all its records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
@@ -335,6 +350,10 @@ public class SumAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that FinishInterval finishes the current interval without a new record and writes no
+	/// record for the next interval.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
@@ -402,6 +421,10 @@ public class SumAggregatorShould
 		f.AssertDestAt("23:00", 5, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that a record older than the destination's length is ignored and leaves the current
+	/// interval unchanged.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -454,6 +477,9 @@ public class SumAggregatorShould
 		f.AssertDestAt("10:00", 5, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that deleting the only record of an interval removes the interval's result.
+	/// </summary>
 	[TestMethod]
 	public void DeleteResultWhenIntervalLosesItsRecords()
 	{
@@ -514,9 +540,9 @@ public class SumAggregatorShould
 		aggregator.Initialize();
 
 		// SumAggregator does NOT forward-fill, so intervals with no source records (3 to 5, 11, 12)
-		// remain empty. Values reflect the actual sums per interval after both the Initialize
-		// replay and the manual aggregator.Add loop. When a record is replaced for a time, only the
-		// new value will be counted, the replaced old value is forgotten.
+		// remain empty. Values reflect the actual sums per interval after the Initialize replay.
+		// When a record is replaced for a time, only the new value will be counted, the replaced old
+		// value is forgotten.
 		f.AssertDestEmptyAt("1:00");
 		f.AssertDestAt("2:00", 18);
 		f.AssertDestEmptyAt("3:00");
@@ -534,6 +560,10 @@ public class SumAggregatorShould
 		f.AssertDestAt("15:00", 16, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that a daily sum in local time covers the 23 or 25 hours of a day with a daylight
+	/// saving change.
+	/// </summary>
 	[TestMethod]
 	// The spring change day has 23 hours
 	[DataRow("2024-03-29T23:00", 72, "2024-03-30", 24, 23, 24)]
@@ -573,6 +603,10 @@ public class SumAggregatorShould
 		Assert.AreEqual(expectedSum3, f.Dest.Get(day.AddDays(2)).Value);
 	}
 
+	/// <summary>
+	/// Checks that a local day whose midnight is skipped by a daylight saving change starts at 01:00
+	/// and sums its 23 hours.
+	/// </summary>
 	[TestMethod]
 	public void SumLocalDayStartingAfterMissingMidnight()
 	{
@@ -599,6 +633,10 @@ public class SumAggregatorShould
 		Assert.AreEqual(23, f.Dest.Get(new DateTime(2024, 3, 31)).Value);
 	}
 
+	/// <summary>
+	/// Checks that a rated record after a missing one in the same interval gives a result that is
+	/// Incomplete but carries no rating.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRatingAfterMissingRecord()
 	{

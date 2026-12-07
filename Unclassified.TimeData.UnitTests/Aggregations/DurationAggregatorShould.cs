@@ -9,6 +9,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class DurationAggregatorShould
 {
+	/// <summary>
+	/// Checks that unrated values give each interval the time spent in the value range,
+	/// Provisional until the interval is finished.
+	/// </summary>
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
@@ -167,6 +171,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the time from a missing record to the next valid one is left out of the duration
+	/// and marks the interval Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
@@ -196,6 +204,9 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that an interval with only missing records is marked Missing.
+	/// </summary>
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
@@ -222,6 +233,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing last record of an interval marks the following intervals without
+	/// records Missing.
+	/// </summary>
 	[TestMethod]
 	public void CarryMissingForwardToFollowingIntervals()
 	{
@@ -249,6 +264,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the previous interval's last value is carried into the next interval and counts
+	/// towards its duration until the interval's first record.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
@@ -278,6 +297,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the last value is carried forward through the intervals without records into the
+	/// next interval with a record.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardAcrossSkippedIntervals()
 	{
@@ -302,6 +325,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record added out of order or replaced within the current interval recomputes
+	/// the interval from all its records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
@@ -333,6 +360,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that FinishInterval finishes the current interval without a new record and writes no
+	/// record for the next interval.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
@@ -382,6 +413,9 @@ public class DurationAggregatorShould
 		f.AssertDestEmptyAt("10:00");
 	}
 
+	/// <summary>
+	/// Checks that a range of a single value counts only the time spent at exactly that value.
+	/// </summary>
 	[TestMethod]
 	public void AggregateDurationForSingleValue()
 	{
@@ -398,6 +432,9 @@ public class DurationAggregatorShould
 		f.AssertDestAt("6:00", 40 * 60);
 	}
 
+	/// <summary>
+	/// Checks that a finite range counts the time spent within it, including both boundaries.
+	/// </summary>
 	[TestMethod]
 	public void AggregateDurationForFiniteRange()
 	{
@@ -415,6 +452,10 @@ public class DurationAggregatorShould
 		f.AssertDestAt("6:00", 30 * 60);
 	}
 
+	/// <summary>
+	/// Checks that a range open towards infinity counts the time spent at or above its lower
+	/// boundary.
+	/// </summary>
 	[TestMethod]
 	public void AggregateDurationForOpenRange()
 	{
@@ -431,6 +472,10 @@ public class DurationAggregatorShould
 		f.AssertDestAt("6:00", 40 * 60);
 	}
 
+	/// <summary>
+	/// Checks that with several ranges the time spent in any of them counts, but not the time
+	/// between them.
+	/// </summary>
 	[TestMethod]
 	public void AggregateDurationForMultipleRanges()
 	{
@@ -489,6 +534,10 @@ public class DurationAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record older than the destination's length is ignored and leaves the current
+	/// interval unchanged.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -595,6 +644,9 @@ public class DurationAggregatorShould
 		f.AssertDestAt("10:00", 30 * 60, TimeValueFlags.Provisional);
 	}
 
+	/// <summary>
+	/// Checks that identical value ranges are considered equal.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesEqualWhenIdentical()
 	{
@@ -647,6 +699,10 @@ public class DurationAggregatorShould
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 10)]));
 	}
 
+	/// <summary>
+	/// Checks that a range nested in another one is merged into it, so both together equal the
+	/// enclosing range.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderNestedValueRangeEqualToEnclosingRange()
 	{
@@ -656,6 +712,9 @@ public class DurationAggregatorShould
 		Assert.IsTrue(aggregator.AreValueRangesEqual([(1, 10)]));
 	}
 
+	/// <summary>
+	/// Checks that value ranges with a different boundary are considered unequal.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesUnequalWhenBoundariesDiffer()
 	{
@@ -678,6 +737,9 @@ public class DurationAggregatorShould
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 10)]));
 	}
 
+	/// <summary>
+	/// Checks that value ranges with an additional separate range are considered unequal.
+	/// </summary>
 	[TestMethod]
 	public void ConsiderValueRangesUnequalWhenCountDiffers()
 	{
@@ -687,6 +749,10 @@ public class DurationAggregatorShould
 		Assert.IsFalse(aggregator.AreValueRangesEqual([(1, 5)]));
 	}
 
+	/// <summary>
+	/// Checks that deleting the first source record removes its interval's result, as no earlier
+	/// value is left to carry forward into it.
+	/// </summary>
 	[TestMethod]
 	public void DeleteResultWhenNothingIsLeftToCarryForward()
 	{
@@ -705,6 +771,10 @@ public class DurationAggregatorShould
 		f.AssertDestAt("7:00", 0);
 	}
 
+	/// <summary>
+	/// Checks that deleting a source record carries the previous record's value forward over the
+	/// time the deleted record covered.
+	/// </summary>
 	[TestMethod]
 	public void CarryRemainingRecordForwardAfterDelete()
 	{
@@ -723,6 +793,10 @@ public class DurationAggregatorShould
 		f.AssertDestAt("9:00", 60 * 60);
 	}
 
+	/// <summary>
+	/// Checks that a late correction of the previous interval's last record to Missing marks the
+	/// following interval Missing when it has no valid value of its own.
+	/// </summary>
 	[TestMethod]
 	public void MarkFollowingIntervalMissingOnLateCorrection()
 	{

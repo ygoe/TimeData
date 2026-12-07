@@ -17,6 +17,10 @@ public class ContinuousDurationCalculationTickShould
 	private static readonly TimeSpan maxDowntime = TimeSpan.FromMinutes(1);
 	private static readonly Duration oneHour = Duration.Parse("PT1H");
 
+	/// <summary>
+	/// Checks that a tick while the condition stays true revokes the running value and emits a grown
+	/// one, without storing anything.
+	/// </summary>
 	[TestMethod]
 	public void RefreshRunningValueWhileStillTrueWithoutPersisting()
 	{
@@ -109,6 +113,10 @@ public class ContinuousDurationCalculationTickShould
 		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
+	/// <summary>
+	/// Checks that a tick at a threshold time computed by the host from the running value emits the
+	/// running value at that time, and a later tick stores the single final record.
+	/// </summary>
 	[TestMethod]
 	public void RefreshAndFinalizeThroughHostThresholdTimer()
 	{

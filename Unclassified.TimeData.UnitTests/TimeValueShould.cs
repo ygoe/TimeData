@@ -1,8 +1,15 @@
 namespace Unclassified.TimeData.UnitTests;
 
+/// <summary>
+/// Tests the construction, flags, equality and time conversion of <see cref="TimeValue"/>.
+/// </summary>
 [TestClass]
 public class TimeValueShould
 {
+	/// <summary>
+	/// Checks that the parameterless constructor creates an empty record with default time and zero
+	/// values.
+	/// </summary>
 	[TestMethod]
 	public void Construct()
 	{
@@ -17,6 +24,9 @@ public class TimeValueShould
 		Assert.AreEqual(TimeValueFlags.EmptyRecord, record.Flags);
 	}
 
+	/// <summary>
+	/// Checks that <see cref="TimeValue.Empty"/> is an empty record with a UTC time.
+	/// </summary>
 	[TestMethod]
 	public void KeepEmptyInUniversalTime()
 	{
@@ -26,6 +36,9 @@ public class TimeValueShould
 		Assert.AreEqual(TimeValueFlags.EmptyRecord, record.Flags);
 	}
 
+	/// <summary>
+	/// Checks that an empty record for a local or unspecified time keeps that time as a local time.
+	/// </summary>
 	[TestMethod]
 	[DataRow(DateTimeKind.Local)]
 	[DataRow(DateTimeKind.Unspecified)]
@@ -40,6 +53,10 @@ public class TimeValueShould
 		Assert.AreEqual(DateTimeKind.Local, record.Time.Kind);
 	}
 
+	/// <summary>
+	/// Checks that equal empty records with a different time kind or extra flags have the same hash
+	/// code.
+	/// </summary>
 	[TestMethod]
 	[DataRow(DateTimeKind.Utc, TimeValueFlags.Provisional)]
 	[DataRow(DateTimeKind.Unspecified, TimeValueFlags.Unrated)]
@@ -54,6 +71,9 @@ public class TimeValueShould
 		Assert.AreEqual(record.GetHashCode(), otherRecord.GetHashCode());
 	}
 
+	/// <summary>
+	/// Checks that the flag properties reflect the rating and quality flags of a record.
+	/// </summary>
 	[TestMethod]
 	public void GetFlagsProperties()
 	{
@@ -88,6 +108,10 @@ public class TimeValueShould
 		Assert.IsFalse(record.IsIncomplete);
 	}
 
+	/// <summary>
+	/// Checks that Validate accepts finite values and the allowed flag combinations without
+	/// throwing.
+	/// </summary>
 	[TestMethod]
 	public void AcceptFiniteValuesAndAllowedFlags()
 	{
@@ -119,6 +143,10 @@ public class TimeValueShould
 		record.Validate();
 	}
 
+	/// <summary>
+	/// Checks that records with the same parts are equal through every equality member and have the
+	/// same hash code.
+	/// </summary>
 	[TestMethod]
 	public void BeEqual()
 	{
@@ -133,6 +161,9 @@ public class TimeValueShould
 		Assert.AreEqual(record1.GetHashCode(), record2.GetHashCode());
 	}
 
+	/// <summary>
+	/// Checks that records differing in time, value, min, max or flags are not equal.
+	/// </summary>
 	[TestMethod]
 	[DataRow(7, 3.14, 1.0, 5.0, TimeValueFlags.Good)]
 	[DataRow(6, 3.15, 1.0, 5.0, TimeValueFlags.Good)]
@@ -156,6 +187,9 @@ public class TimeValueShould
 		Assert.IsTrue(record != otherRecord);
 	}
 
+	/// <summary>
+	/// Checks that empty records are equal when their times are equal, whatever their values.
+	/// </summary>
 	[TestMethod]
 	public void BeEqualAsEmptyRecordsWithSameTime()
 	{
@@ -169,6 +203,9 @@ public class TimeValueShould
 		Assert.AreNotEqual(record, TimeValue.EmptyFor(time.AddHours(1)));
 	}
 
+	/// <summary>
+	/// Checks that a record's time drops the ticks below whole milliseconds.
+	/// </summary>
 	[TestMethod]
 	public void TruncateTimeToMilliseconds()
 	{
@@ -179,6 +216,9 @@ public class TimeValueShould
 		Assert.AreEqual(time, record.Time);
 	}
 
+	/// <summary>
+	/// Checks that a local record converts to UTC in the given time zone and keeps its flags.
+	/// </summary>
 	[TestMethod]
 	public void ConvertToUniversalTime()
 	{
@@ -193,6 +233,10 @@ public class TimeValueShould
 		Assert.AreEqual(TimeValueFlags.Good, converted.Flags);
 	}
 
+	/// <summary>
+	/// Checks that a UTC record converts to local time in the given time zone and gets the Local
+	/// flag.
+	/// </summary>
 	[TestMethod]
 	public void ConvertToLocalTime()
 	{

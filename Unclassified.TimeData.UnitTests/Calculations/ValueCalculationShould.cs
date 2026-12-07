@@ -17,6 +17,9 @@ public class ValueCalculationShould
 {
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
+	/// <summary>
+	/// Checks that a source record produces the instruction's result at the record's time.
+	/// </summary>
 	[TestMethod]
 	public void ProduceResultStampedAtSourceRecordTime()
 	{
@@ -34,6 +37,9 @@ public class ValueCalculationShould
 		Assert.AreEqual(f.At("6:00"), record.Time); // should not be needed after a direct TimeSeries.Get
 	}
 
+	/// <summary>
+	/// Checks that an instruction returning null writes no record.
+	/// </summary>
 	[TestMethod]
 	public void WriteNothingWhenInstructionReturnsNull()
 	{
@@ -49,6 +55,10 @@ public class ValueCalculationShould
 		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that a missing source record produces a Missing result without calling the
+	/// instruction.
+	/// </summary>
 	[TestMethod]
 	public void MarkResultMissingWithoutCallingInstructionWhenSourceMissing()
 	{
@@ -75,6 +85,10 @@ public class ValueCalculationShould
 		Assert.AreEqual(callsBeforeMissing, callCount);
 	}
 
+	/// <summary>
+	/// Checks that an instruction that throws or returns NaN or infinity writes no record and logs a
+	/// warning.
+	/// </summary>
 	[TestMethod]
 	[DataRow("throw")]
 	[DataRow("NaN")]
@@ -97,6 +111,9 @@ public class ValueCalculationShould
 		Assert.IsTrue(logger.HasWarning);
 	}
 
+	/// <summary>
+	/// Checks that the next source record after an instruction failure produces its result.
+	/// </summary>
 	[TestMethod]
 	public void ProduceNextResultAfterInstructionFailure()
 	{
@@ -161,6 +178,9 @@ public class ValueCalculationShould
 		Assert.IsTrue(destination.Get(f.At("6:00")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that the result takes the worst rating of the sources.
+	/// </summary>
 	[TestMethod]
 	public void PropagateWorstRatingFromSources()
 	{
@@ -180,6 +200,10 @@ public class ValueCalculationShould
 		Assert.AreEqual(TimeValueFlags.Error, record.Rating);
 	}
 
+	/// <summary>
+	/// Checks that the Provisional, Incomplete or Implausible flag of a source record is passed on
+	/// to the result.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeValueFlags.Provisional)]
 	[DataRow(TimeValueFlags.Incomplete)]
@@ -200,6 +224,10 @@ public class ValueCalculationShould
 		Assert.AreEqual(flag, record.Flags);
 	}
 
+	/// <summary>
+	/// Checks that a final source record replacing a Provisional one at the same time recomputes
+	/// the result without the Provisional flag.
+	/// </summary>
 	[TestMethod]
 	public void DropProvisionalWhenSourceFinalizesSameMoment()
 	{
@@ -221,6 +249,10 @@ public class ValueCalculationShould
 		Assert.IsFalse(record.IsProvisional);
 	}
 
+	/// <summary>
+	/// Checks that a record of a coarser source carried forward to a finer source's moment
+	/// contributes its flags to the result together with the finer record's flags.
+	/// </summary>
 	[TestMethod]
 	public void CombineFlagsOfSourcesWithDifferentIntervals()
 	{
@@ -242,6 +274,9 @@ public class ValueCalculationShould
 		Assert.AreEqual(TimeValueFlags.Error | TimeValueFlags.Incomplete | TimeValueFlags.Provisional, record.Flags);
 	}
 
+	/// <summary>
+	/// Checks that a source record added after Dispose produces no result.
+	/// </summary>
 	[TestMethod]
 	public void StopProducingResultsAfterDispose()
 	{

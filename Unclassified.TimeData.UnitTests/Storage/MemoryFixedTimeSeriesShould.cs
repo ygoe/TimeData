@@ -25,6 +25,9 @@ public class MemoryFixedTimeSeriesShould
 		CultureInfo.InvariantCulture,
 		DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
+	/// <summary>
+	/// Checks that a stored record is read back with its value and flags.
+	/// </summary>
 	[TestMethod]
 	public void StoreAndReadRecord()
 	{
@@ -34,6 +37,9 @@ public class MemoryFixedTimeSeriesShould
 		TestHelper.AssertRecord(new TimeValue(Anchor, 10, TimeValueFlags.Good), series.Get(Anchor));
 	}
 
+	/// <summary>
+	/// Checks that reading a slot without a record returns an empty record.
+	/// </summary>
 	[TestMethod]
 	public void ReturnEmptyForMissingTime()
 	{
@@ -43,6 +49,9 @@ public class MemoryFixedTimeSeriesShould
 		Assert.IsTrue(series.Get(Anchor + Duration.Parse("PT1M")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that an empty series has no start time and returns no records.
+	/// </summary>
 	[TestMethod]
 	public void ReturnEmptyWhenNoData()
 	{
@@ -53,6 +62,9 @@ public class MemoryFixedTimeSeriesShould
 		Assert.IsEmpty(series.GetLatest(DateTime.MaxValue, 1));
 	}
 
+	/// <summary>
+	/// Checks that a record at the time of a stored one replaces it.
+	/// </summary>
 	[TestMethod]
 	public void OverwriteRecordAtSameTime()
 	{
@@ -63,6 +75,9 @@ public class MemoryFixedTimeSeriesShould
 		Assert.AreEqual(20, series.Get(Anchor).Value);
 	}
 
+	/// <summary>
+	/// Checks that a length that is no multiple of the interval keeps every record within it.
+	/// </summary>
 	[TestMethod]
 	public void KeepAllRecordsOfLengthNotMultipleOfInterval()
 	{
@@ -81,6 +96,10 @@ public class MemoryFixedTimeSeriesShould
 			records);
 	}
 
+	/// <summary>
+	/// Checks that GetFirst returns the oldest record when the length is no multiple of the
+	/// interval.
+	/// </summary>
 	[TestMethod]
 	public void ReturnFirstRecordOfLengthNotMultipleOfInterval()
 	{
@@ -94,6 +113,10 @@ public class MemoryFixedTimeSeriesShould
 		TestHelper.AssertRecords([new TimeValue(Anchor, 10)], records);
 	}
 
+	/// <summary>
+	/// Checks that the number of slots fits the length in the longest months, also when length and
+	/// interval are of different kinds.
+	/// </summary>
 	[TestMethod]
 	[DataRow("PT1H", "P1D", 24)]
 	[DataRow("PT1H", "P1M", 744)]
@@ -109,6 +132,10 @@ public class MemoryFixedTimeSeriesShould
 		Assert.AreEqual(expectedCount, series.MaxRecordCount);
 	}
 
+	/// <summary>
+	/// Checks that a length of another duration kind than the interval returns only the records
+	/// within the exact calendar length before the latest record.
+	/// </summary>
 	[TestMethod]
 	// A month has 31 days in March and 28 days in February 2025
 	[DataRow("P1D", "P1M", "2025-03-31", "2025-03-01")]
@@ -139,6 +166,10 @@ public class MemoryFixedTimeSeriesShould
 		TestHelper.AssertRecords(expected, records);
 	}
 
+	/// <summary>
+	/// Checks that GetRange returns the records in ascending time order, whatever the order they
+	/// were added in.
+	/// </summary>
 	[TestMethod]
 	public void ReturnRecordsInRangeAscending()
 	{
@@ -159,6 +190,9 @@ public class MemoryFixedTimeSeriesShould
 			records);
 	}
 
+	/// <summary>
+	/// Checks that GetLatest and GetFirst return the requested number of records in ascending order.
+	/// </summary>
 	[TestMethod]
 	public void ReturnLatestAndFirstRecords()
 	{
@@ -175,6 +209,9 @@ public class MemoryFixedTimeSeriesShould
 		TestHelper.AssertRecords([new TimeValue(Anchor, 10), new TimeValue(Anchor + step, 20)], first);
 	}
 
+	/// <summary>
+	/// Checks that a record past the end of the window erases the oldest slot.
+	/// </summary>
 	[TestMethod]
 	public void EraseOldSlotsWhenWindowShiftsForward()
 	{
@@ -191,6 +228,10 @@ public class MemoryFixedTimeSeriesShould
 		Assert.AreEqual(40, series.Get(Anchor + step * 3).Value);
 	}
 
+	/// <summary>
+	/// Checks that a DoNotPersist record raises RecordAdded but is not stored and does not move the
+	/// window.
+	/// </summary>
 	[TestMethod]
 	public void EmitButNotStoreWithDoNotPersist()
 	{
@@ -210,6 +251,10 @@ public class MemoryFixedTimeSeriesShould
 		Assert.AreEqual(DateTime.MinValue, series.EndTime);
 	}
 
+	/// <summary>
+	/// Checks that a record added in local, unspecified or UTC time reads back in UTC, for short and
+	/// long intervals and time zones with and without daylight saving time.
+	/// </summary>
 	[TestMethod]
 	// Time zone with DST offset 1h
 	[DataRow("PT5M", "P1D", "Europe/Berlin", 7, DateTimeKind.Local)]

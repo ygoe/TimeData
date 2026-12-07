@@ -19,6 +19,9 @@ public class TimeSeriesGraphShould
 		Length = Duration.Parse("P31D")
 	};
 
+	/// <summary>
+	/// Checks that two paths between the same series are accepted, as they form no cycle.
+	/// </summary>
 	[TestMethod]
 	public void AllowDiamondDependencyWithoutCycle()
 	{
@@ -34,6 +37,9 @@ public class TimeSeriesGraphShould
 		c.ConnectDownstream(d);
 	}
 
+	/// <summary>
+	/// Checks that an edge refused as a cycle is accepted once the conflicting edge is disconnected.
+	/// </summary>
 	[TestMethod]
 	public void AllowDependencyEdgeAfterTheConflictingOneIsRemoved()
 	{
@@ -48,6 +54,10 @@ public class TimeSeriesGraphShould
 		b.ConnectDownstream(a);
 	}
 
+	/// <summary>
+	/// Checks that an edge registered twice stays in the graph until both registrations are
+	/// disconnected.
+	/// </summary>
 	[TestMethod]
 	public void KeepDependencyEdgeUntilAllRegistrationsAreRemoved()
 	{

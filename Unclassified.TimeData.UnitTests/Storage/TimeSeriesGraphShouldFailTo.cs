@@ -18,6 +18,10 @@ public class TimeSeriesGraphShouldFailTo
 		Length = Duration.Parse("P31D")
 	};
 
+	/// <summary>
+	/// Checks that connecting a series downstream of itself throws a
+	/// <see cref="CyclicSeriesDependencyException"/> with the one-edge cycle.
+	/// </summary>
 	[TestMethod]
 	public void ConnectDownstreamToItself()
 	{
@@ -25,9 +29,13 @@ public class TimeSeriesGraphShouldFailTo
 
 		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => a.ConnectDownstream(a));
 
-		CollectionAssert.AreEqual(new[] { a, a }, ex.Cycle.ToArray());
+		Assert.AreSequenceEqual([a, a], ex.Cycle);
 	}
 
+	/// <summary>
+	/// Checks that an edge closing a cycle over several series throws a
+	/// <see cref="CyclicSeriesDependencyException"/> with the whole cycle, starting at the new edge.
+	/// </summary>
 	[TestMethod]
 	public void ConnectDownstreamEdgeThatClosesLongerCycle()
 	{
@@ -40,6 +48,6 @@ public class TimeSeriesGraphShouldFailTo
 		// C -> A closes A -> B -> C -> A
 		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => c.ConnectDownstream(a));
 
-		CollectionAssert.AreEqual(new[] { c, a, b, c }, ex.Cycle.ToArray());
+		Assert.AreSequenceEqual([c, a, b, c], ex.Cycle);
 	}
 }

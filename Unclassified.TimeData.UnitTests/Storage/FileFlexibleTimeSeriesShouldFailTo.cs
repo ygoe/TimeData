@@ -27,6 +27,10 @@ public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 	[TestCleanup]
 	public void DeleteSeriesDirectory() => seriesDirectory?.Dispose();
 
+	/// <summary>
+	/// Checks that creating a series with a file interval of more than one month throws an
+	/// <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow("P2M")]
 	[DataRow("P1M19D")]
@@ -45,6 +49,9 @@ public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 		});
 	}
 
+	/// <summary>
+	/// Checks that reading a file with a wrong signature throws a <see cref="FormatException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ReadFileWithWrongSignature()
 	{
@@ -54,6 +61,10 @@ public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 		Assert.ThrowsExactly<FormatException>(() => series.Get(recordTime));
 	}
 
+	/// <summary>
+	/// Checks that reading a file with an unknown format version throws a
+	/// <see cref="NotSupportedException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ReadFileWithUnsupportedVersion()
 	{
@@ -64,6 +75,10 @@ public class FileFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFailTo
 		Assert.ThrowsExactly<NotSupportedException>(() => series.Get(recordTime));
 	}
 
+	/// <summary>
+	/// Checks that reading a file whose header start time does not match its file name throws an
+	/// <see cref="InvalidOperationException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ReadFileWithWrongStartTime()
 	{

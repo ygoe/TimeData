@@ -82,6 +82,10 @@ public class ValueCalculationRecalculateShould
 		Assert.AreEqual(30, destination.Get(f.At("8:00")).Value);
 	}
 
+	/// <summary>
+	/// Checks that Recalculate leaves records more than the destination's length before the latest
+	/// source record unchanged.
+	/// </summary>
 	[TestMethod]
 	public void NotRewriteRecordsOlderThanDestinationLength()
 	{
@@ -103,6 +107,10 @@ public class ValueCalculationRecalculateShould
 		Assert.AreEqual(30, destination.Get(f.At("2.06:00")).Value);
 	}
 
+	/// <summary>
+	/// Checks that Recalculate does not recreate a record older than the destination's length that
+	/// the host has deleted.
+	/// </summary>
 	[TestMethod]
 	public void KeepOlderRecordsDeletedByHost()
 	{

@@ -21,6 +21,10 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 	protected abstract FlexibleTimeSeries CreateSeries(string fileNamePrefix, TimeSeriesConfig config);
 
 	// TODO: This is almost the same as in FileFixedTimeSeriesShouldFailTo
+	/// <summary>
+	/// Checks that creating a series without a storage type or with a negative interval or length
+	/// throws an <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeSeriesStorageType.None, "PT5M", "PT1H")]
 	[DataRow(TimeSeriesStorageType.Int16, "-PT5M", "PT1H")]
@@ -40,6 +44,10 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 		});
 	}
 
+	/// <summary>
+	/// Checks that creating a series with a storage factor of zero or below throws an
+	/// <see cref="ArgumentOutOfRangeException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow(0)]
 	[DataRow(-1)]
@@ -59,6 +67,10 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 		});
 	}
 
+	/// <summary>
+	/// Checks that adding a DoNotPersist record with a non-finite value throws an
+	/// <see cref="InvalidOperationException"/>.
+	/// </summary>
 	[TestMethod]
 	public void AddDoNotPersistRecordWithInvalidValue()
 	{
@@ -69,6 +81,10 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 			ProcessingFlags.DoNotPersist));
 	}
 
+	/// <summary>
+	/// Checks that a RecordAdded handler writing back into its own series throws a
+	/// <see cref="CyclicSeriesDependencyException"/> naming that series.
+	/// </summary>
 	[TestMethod]
 	public void PropagateRecordInDirectSelfCycle()
 	{
@@ -93,6 +109,10 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 		Assert.AreSame(series, ex.Cycle[^1]);
 	}
 
+	/// <summary>
+	/// Checks that RecordAdded handlers forming a cycle over two series throw a
+	/// <see cref="CyclicSeriesDependencyException"/> with that cycle.
+	/// </summary>
 	[TestMethod]
 	public void PropagateRecordInIndirectCycle()
 	{
@@ -109,9 +129,13 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(
 			() => seriesA.AddOrUpdate(new TimeValue(t, 1)));
 
-		CollectionAssert.AreEqual(new[] { seriesA, seriesB, seriesA }, ex.Cycle.ToArray());
+		Assert.AreSequenceEqual<TimeSeries>([seriesA, seriesB, seriesA], ex.Cycle);
 	}
 
+	/// <summary>
+	/// Checks that a cycle whose hops propagate through buffered flushes also throws a
+	/// <see cref="CyclicSeriesDependencyException"/> with that cycle.
+	/// </summary>
 	[TestMethod]
 	public void PropagateRecordInCycleThroughBufferedFlushes()
 	{
@@ -138,6 +162,6 @@ public abstract class FlexibleTimeSeriesShouldFailTo
 		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(
 			() => seriesA.AddOrUpdate(new TimeValue(t, 1)));
 
-		CollectionAssert.AreEqual(new[] { seriesA, seriesB, seriesA }, ex.Cycle.ToArray());
+		Assert.AreSequenceEqual<TimeSeries>([seriesA, seriesB, seriesA], ex.Cycle);
 	}
 }

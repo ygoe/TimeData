@@ -10,6 +10,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class FirstAggregatorShould
 {
+	/// <summary>
+	/// Checks that unrated values give each interval its first value, which later records of the
+	/// interval do not change.
+	/// </summary>
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
@@ -155,6 +159,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the Implausible and Incomplete flags of later records are not merged into the
+	/// interval result, which keeps only the first record's flags.
+	/// </summary>
 	[TestMethod]
 	public void AggregateValuesWithOtherFlags()
 	{
@@ -184,6 +192,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing record after the first value of an interval neither changes the value
+	/// nor marks the interval Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
@@ -212,6 +224,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that an interval with only missing records is marked Missing, Provisional until the
+	/// interval is finished.
+	/// </summary>
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
@@ -269,6 +285,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a missing last record of an interval marks the following intervals without
+	/// records Missing.
+	/// </summary>
 	[TestMethod]
 	public void CarryMissingForwardToFollowingIntervals()
 	{
@@ -298,6 +318,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the previous interval's last value is carried into the next interval and becomes
+	/// its first value, ahead of the interval's own records.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
@@ -326,6 +350,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the last value is carried forward through the intervals without records into the
+	/// next interval with a record.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardAcrossSkippedIntervals()
 	{
@@ -350,6 +378,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that the rating of a carried-forward record is kept in the intervals it is carried
+	/// into.
+	/// </summary>
 	[TestMethod]
 	public void CarryForwardPreservesRatingsAndFlags()
 	{
@@ -371,6 +403,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record added out of order or replaced within the current interval recomputes
+	/// the interval from all its records.
+	/// </summary>
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
@@ -403,6 +439,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that FinishInterval finishes the current interval without a new record and writes no
+	/// record for the next interval.
+	/// </summary>
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
@@ -452,6 +492,10 @@ public class FirstAggregatorShould
 		f.AssertDestEmptyAt("10:00");
 	}
 
+	/// <summary>
+	/// Checks that the previous interval's value is not carried into an interval whose first record
+	/// lies exactly at its start.
+	/// </summary>
 	[TestMethod]
 	public void SuppressCarryForwardForRecordAtIntervalStart()
 	{
@@ -475,6 +519,10 @@ public class FirstAggregatorShould
 		f.AssertAllStepsPassed();
 	}
 
+	/// <summary>
+	/// Checks that a record older than the destination's length is ignored and leaves the current
+	/// interval unchanged.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
@@ -777,6 +825,10 @@ public class FirstAggregatorShould
 		Assert.IsFalse(dest2Record.IsMissing);
 	}
 
+	/// <summary>
+	/// Checks that deleting the first source record removes its interval's result, as no earlier
+	/// value is left to carry forward into it.
+	/// </summary>
 	[TestMethod]
 	public void DeleteResultWhenNothingIsLeftToCarryForward()
 	{
@@ -795,6 +847,10 @@ public class FirstAggregatorShould
 		f.AssertDestAt("7:00", 20);
 	}
 
+	/// <summary>
+	/// Checks that deleting a source record carries the previous record's value forward over the
+	/// time the deleted record covered.
+	/// </summary>
 	[TestMethod]
 	public void CarryRemainingRecordForwardAfterDelete()
 	{
@@ -813,6 +869,10 @@ public class FirstAggregatorShould
 		f.AssertDestAt("9:00", 10);
 	}
 
+	/// <summary>
+	/// Checks that a late correction of the previous interval's last record to Missing marks the
+	/// following interval Missing when it has no valid value of its own.
+	/// </summary>
 	[TestMethod]
 	public void MarkFollowingIntervalMissingOnLateCorrection()
 	{

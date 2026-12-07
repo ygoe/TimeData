@@ -22,6 +22,9 @@ public class ValueCalculationTimeZoneShould
 
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
+	/// <summary>
+	/// Checks that a source record at a local time produces its result at the matching UTC time.
+	/// </summary>
 	[TestMethod]
 	public void AcceptLocalSourceRecordTimes()
 	{
@@ -37,6 +40,10 @@ public class ValueCalculationTimeZoneShould
 		Assert.AreEqual(10, destination.Get(f.At("6:00")).Value);
 	}
 
+	/// <summary>
+	/// Checks that a tick at a local time evaluates and stamps the timer result at the matching UTC
+	/// grid time.
+	/// </summary>
 	[TestMethod]
 	public void AcceptLocalTickTime()
 	{
@@ -53,6 +60,10 @@ public class ValueCalculationTimeZoneShould
 		Assert.AreEqual(6, destination.Get(f.At("6:00")).Value);
 	}
 
+	/// <summary>
+	/// Checks that Recalculate from a local time rewrites only the records from the matching UTC
+	/// time on.
+	/// </summary>
 	[TestMethod]
 	public void AcceptLocalRecalculateTime()
 	{

@@ -231,6 +231,10 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.IsTrue(reopened.IsIncomplete);
 	}
 
+	/// <summary>
+	/// Checks that clean shutdown during an open episode stores one Provisional checkpoint with the
+	/// running seconds at the latest evaluated time.
+	/// </summary>
 	[TestMethod]
 	public void StoreRunningSecondsInCheckpoint()
 	{
@@ -252,6 +256,10 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.AreEqual(TimeValueFlags.Provisional, records[0].Flags);
 	}
 
+	/// <summary>
+	/// Checks that a restart deletes an idle checkpoint while the condition stays false, whether the
+	/// downtime is within the threshold or exceeds it.
+	/// </summary>
 	[TestMethod]
 	[DataRow(5)]
 	[DataRow(25)]
@@ -273,6 +281,11 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.IsEmpty(destination.GetRange(f.At("5:00"), f.At("7:00")));
 	}
 
+	/// <summary>
+	/// Checks that a restart after an idle checkpoint with the condition already true opens an
+	/// Incomplete episode at the restart time and deletes the checkpoint, for a downtime within or
+	/// beyond the threshold.
+	/// </summary>
 	[TestMethod]
 	[DataRow(5)]
 	[DataRow(25)]
@@ -301,6 +314,10 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.IsTrue(destination.Get(f.At("6:10")).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that reconstruction from an empty destination writes a final record for each
+	/// completed episode and emits the running value of the episode still open at the end.
+	/// </summary>
 	[TestMethod]
 	public void ReconstructSeveralEpisodesAndTrailingOpenEpisode()
 	{
@@ -321,8 +338,8 @@ public class ContinuousDurationCalculationStartupShould
 		calculation.Initialize();
 
 		var finals = destination.GetRange(f.At("5:00"), f.At("8:00")).ToList();
-		CollectionAssert.AreEqual(new[] { f.At("6:20"), f.At("6:45") }, finals.Select(r => r.Time).ToArray());
-		CollectionAssert.AreEqual(new[] { 600.0, 900 }, finals.Select(r => r.Value).ToArray());
+		Assert.AreSequenceEqual([f.At("6:20"), f.At("6:45")], finals.Select(r => r.Time));
+		Assert.AreSequenceEqual([600.0, 900], finals.Select(r => r.Value));
 		Assert.IsTrue(finals.All(r => r.Flags == TimeValueFlags.Unrated));
 		// The episode open since 7:00 is published as the running value at the latest record
 		var running = f.Emitted.Last(r => !r.IsEmpty);
@@ -331,6 +348,10 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.AreEqual(TimeValueFlags.Provisional, running.Flags);
 	}
 
+	/// <summary>
+	/// Checks that reconstruction skips episodes that end more than the destination's length before
+	/// the latest source record.
+	/// </summary>
 	[TestMethod]
 	public void NotReconstructBeyondDestinationLength()
 	{
@@ -355,6 +376,10 @@ public class ContinuousDurationCalculationStartupShould
 		Assert.IsFalse(finals[0].IsIncomplete);
 	}
 
+	/// <summary>
+	/// Checks that reconstruction evaluates the timer ticks shifted by the timer delay, so an
+	/// episode seen only by the ticks starts and ends at the delayed tick times.
+	/// </summary>
 	[TestMethod]
 	public void ShiftReconstructedTimerTicksByDelay()
 	{

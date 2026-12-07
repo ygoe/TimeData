@@ -4,6 +4,10 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 
+/// <summary>
+/// Tests for <see cref="FileFlexibleTimeSeries"/>: the shared flexible series behaviour on files,
+/// plus persistence, file layout, sorting, optimizing, purging and idle closing.
+/// </summary>
 [TestClass]
 public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 {
@@ -24,6 +28,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 	[TestCleanup]
 	public void DeleteSeriesDirectory() => seriesDirectory?.Dispose();
 
+	/// <summary>
+	/// Checks that records are read back by a new instance, and times without a record or file read
+	/// as empty.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadSimple()
 	{
@@ -60,6 +68,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that autoConfig takes the storage settings from the existing files and the length and
+	/// time zone from the given config.
+	/// </summary>
 	[TestMethod]
 	public void CombineStoredAndGivenConfigWithAutoConfig()
 	{
@@ -94,6 +106,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.AreSame(timeZone, reopened.Config.TimeZone);
 	}
 
+	/// <summary>
+	/// Checks that an existing file keeps its record layout when reopened with a different config,
+	/// so min/max values are kept only where both the file and the config have them.
+	/// </summary>
 	[TestMethod]
 	[DataRow(false, true)]
 	[DataRow(true, false)]
@@ -137,6 +153,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecordsWithMinMax(expected, reopened.GetRange(time1, time3.AddMinutes(1)));
 	}
 
+	/// <summary>
+	/// Checks that a deleted record stays deleted for a new instance, while the other records
+	/// remain.
+	/// </summary>
 	[TestMethod]
 	public void DeleteRecord()
 	{
@@ -171,6 +191,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that records added out of order are read back singly and in ascending order by
+	/// GetRange.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadUnsorted()
 	{
@@ -210,6 +234,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecords([.. records.OrderBy(r => r.Time)], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that records go into one file per interval, created only when a record is written,
+	/// and that Delete removes all files.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadMultiFile()
 	{
@@ -292,6 +320,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "2024-01-05.db")));
 	}
 
+	/// <summary>
+	/// Checks that GetRange reads the records across several files, also after the files were
+	/// closed.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadRangeMultiFile()
 	{
@@ -354,6 +386,9 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecords(records[2..5], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that a file is named after its interval start in the precision of the interval.
+	/// </summary>
 	[TestMethod]
 	[DataRow("PT0.0000001S", "2024-01-02T03-04-05-0060000")]
 	[DataRow("PT0.000001S", "2024-01-02T03-04-05-006000")]
@@ -380,11 +415,14 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.AddOrUpdate(record);
 		series.Flush();
 
-		CollectionAssert.AreEqual(
-			new[] { expectedFileName + ".db" },
-			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)).ToArray());
+		Assert.AreSequenceEqual(
+			[expectedFileName + ".db"],
+			Directory.GetFiles(tempDir.FullName).Select(f => Path.GetFileName(f)));
 	}
 
+	/// <summary>
+	/// Checks that GetFirst returns no record from a file without records.
+	/// </summary>
 	[TestMethod]
 	public void GetFirstFromEmptyFile()
 	{
@@ -415,6 +453,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that PurgeFiles deletes the files before the length counted back from the clock and
+	/// keeps the file that contains that time.
+	/// </summary>
 	[TestMethod]
 	public void PurgeFiles()
 	{
@@ -442,14 +484,18 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.PurgeFiles();
 
 		// The length counts back to 2024-01-26 12:00, whose file is kept
-		CollectionAssert.AreEqual(
-			new[] { "2024-01-26.db", "2024-01-27.db", "2024-01-28.db", "2024-01-29.db" },
+		Assert.AreSequenceEqual(
+			["2024-01-26.db", "2024-01-27.db", "2024-01-28.db", "2024-01-29.db"],
 			GetFileNames(tempDir));
 		TestHelper.AssertRecords(
 			records[2..],
 			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that PurgeFiles keeps the file with the latest record even when all records are older
+	/// than the length.
+	/// </summary>
 	[TestMethod]
 	public void PurgeFilesKeepsFileWithLatestRecord()
 	{
@@ -473,10 +519,14 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.PurgeFiles();
 
-		CollectionAssert.AreEqual(new[] { "2024-01-21.db" }, GetFileNames(tempDir));
+		Assert.AreSequenceEqual(["2024-01-21.db"], GetFileNames(tempDir));
 		TestHelper.AssertRecords(records[1..], series.GetLatest(DateTime.MaxValue, 1).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that PurgeFiles deletes a newer file that holds only a deleted record and keeps the
+	/// older file with the latest remaining record.
+	/// </summary>
 	[TestMethod]
 	public void PurgeFilesDeletesFileWithOnlyDeletedRecords()
 	{
@@ -502,10 +552,14 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		series.PurgeFiles();
 
-		CollectionAssert.AreEqual(new[] { "2024-01-11.db" }, GetFileNames(tempDir));
+		Assert.AreSequenceEqual(["2024-01-11.db"], GetFileNames(tempDir));
 		TestHelper.AssertRecords(records[..1], series.GetLatest(DateTime.MaxValue, 1).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that PurgeFiles counts the length back from the time provider's clock and keeps the
+	/// files within it.
+	/// </summary>
 	[TestMethod]
 	public void PurgeFilesKeepsFilesWithinLengthOfTimeProvider()
 	{
@@ -524,9 +578,12 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.PurgeFiles();
 
 		// The system clock would count back from today and keep only the file of the latest record
-		CollectionAssert.AreEqual(new[] { "2024-01-28.db", "2024-01-30.db" }, GetFileNames(tempDir));
+		Assert.AreSequenceEqual(["2024-01-28.db", "2024-01-30.db"], GetFileNames(tempDir));
 	}
 
+	/// <summary>
+	/// Checks that the start time is the length before the time provider's clock.
+	/// </summary>
 	[TestMethod]
 	public void CountStartTimeBackFromTimeProvider()
 	{
@@ -537,17 +594,19 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 			Interval = Duration.Parse("P1D"),
 			Length = Duration.Parse("P5D"),
 		};
-		var nowUtc = DateTime.UtcNow.Date.AddDays(-30).AddHours(12);
 
 		using var series = new FileFlexibleTimeSeries(
 			tempDir.FullName,
 			"",
 			config,
-			timeProvider: new FixedTimeProvider(nowUtc));
+			timeProvider: new FixedTimeProvider(purgeTimeUtc));
 
-		Assert.AreEqual(nowUtc.AddDays(-5), series.StartTime);
+		Assert.AreEqual(purgeTimeUtc.AddDays(-5), series.StartTime);
 	}
 
+	/// <summary>
+	/// Checks that PurgeFiles also removes the purged files from the cached file names.
+	/// </summary>
 	[TestMethod]
 	public void PurgeFilesRemovesCachedFileNames()
 	{
@@ -570,15 +629,19 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		}
 		// Read beyond the oldest file so that the missing file fills the file name cache
 		_ = series.GetRange(purgeTimeUtc.AddDays(-9), DateTime.MaxValue).ToArray();
-		CollectionAssert.AreEqual(
-			new[] { "2024-01-24.db", "2024-01-25.db", "2024-01-26.db" },
-			series.cachedFileNames?.ToArray());
+		Assert.IsNotNull(series.cachedFileNames);
+		Assert.AreSequenceEqual(
+			["2024-01-24.db", "2024-01-25.db", "2024-01-26.db"],
+			series.cachedFileNames);
 
 		series.PurgeFiles();
 
-		CollectionAssert.AreEqual(new[] { "2024-01-26.db" }, series.cachedFileNames?.ToArray());
+		Assert.AreSequenceEqual(["2024-01-26.db"], series.cachedFileNames);
 	}
 
+	/// <summary>
+	/// Checks that GetRange and GetLatest find a file created after the file names were cached.
+	/// </summary>
 	[TestMethod]
 	public void FindFileCreatedAfterCachingFileNames()
 	{
@@ -597,7 +660,8 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		// Read from the still empty series to fill the file name cache
 		Assert.IsEmpty(series.GetRange(startTime, endTime));
-		Assert.AreEqual(0, series.cachedFileNames?.Count);
+		Assert.IsNotNull(series.cachedFileNames);
+		Assert.IsEmpty(series.cachedFileNames);
 
 		series.AddOrUpdate(record);
 
@@ -613,6 +677,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecords([record], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that Optimize leaves the size of a sorted file without empty records unchanged and
+	/// keeps its records.
+	/// </summary>
 	[TestMethod]
 	public void KeepSortedFileWithoutEmptyRecordsOnOptimize()
 	{
@@ -659,6 +727,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
+	/// <summary>
+	/// Checks that Optimize shrinks an unsorted file with a replaced record and keeps the latest
+	/// values in ascending order.
+	/// </summary>
 	[TestMethod]
 	public void OptimizeUnsorted()
 	{
@@ -704,6 +776,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecords([.. records.OrderBy(r => r.Time)], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that Optimize removes empty records from a file, shrinking it, and keeps the other
+	/// records.
+	/// </summary>
 	[TestMethod]
 	public void OptimizeEmptyRecords()
 	{
@@ -750,6 +826,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
+	/// <summary>
+	/// Checks that a file with a truncated last record is read without that record and is cut back
+	/// to its last complete record.
+	/// </summary>
 	[TestMethod]
 	public void ReadIncompleteFile()
 	{
@@ -800,6 +880,9 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		series.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that the files idle longer than the idle time span are closed.
+	/// </summary>
 	[TestMethod]
 	public void CloseUnusedFiles()
 	{
@@ -832,6 +915,10 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.IsEmpty(series.openFiles);
 	}
 
+	/// <summary>
+	/// Checks that ReleaseUnusedCachePages keeps the pages used since the previous call and releases
+	/// them on the next call.
+	/// </summary>
 	[TestMethod]
 	public void ReleaseUnusedCachePages()
 	{
@@ -863,6 +950,9 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.AreEqual(0, series.UsedCachePages);
 	}
 
+	/// <summary>
+	/// Checks that DoNotPersist records create no file.
+	/// </summary>
 	[TestMethod]
 	public void CreateNoFileForDoNotPersistRecords()
 	{
@@ -881,6 +971,9 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		Assert.IsEmpty(Directory.GetFiles(tempDir.FullName));
 	}
 
+	/// <summary>
+	/// Checks that GetLatest reads across files whose records are longer than the file header.
+	/// </summary>
 	[TestMethod]
 	public void ReadLatestAcrossFilesWithRecordsLongerThanHeader()
 	{
@@ -912,6 +1005,9 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 		TestHelper.AssertRecordsWithMinMax(records[..1], series.GetLatest(records[0].Time, 10).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that reading while several threads write leaves every written record stored once.
+	/// </summary>
 	[TestMethod]
 	public async Task ReadWhileWritingFromOtherThreads()
 	{
@@ -950,7 +1046,7 @@ public class FileFlexibleTimeSeriesShould : FlexibleTimeSeriesShould
 
 		var readRecords = series.GetRange(baseTime, endTime).ToArray();
 		Assert.HasCount(writerCount * recordsPerWriter, readRecords);
-		CollectionAssert.AllItemsAreUnique(readRecords.Select(r => r.Time).ToArray());
+		Assert.HasCount(readRecords.Length, readRecords.Select(r => r.Time).Distinct());
 	}
 
 	private static FileFlexibleTimeSeries CreateSeriesAt(

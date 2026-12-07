@@ -29,6 +29,6 @@ public class AggregatorShouldFailTo
 		// A -> B goes live cleanly; B -> A closes the cycle and is refused
 		aggAB.Initialize();
 		var ex = Assert.ThrowsExactly<CyclicSeriesDependencyException>(() => aggBA.Initialize());
-		CollectionAssert.AreEqual(new[] { seriesB, seriesA, seriesB }, ex.Cycle.ToArray());
+		Assert.AreSequenceEqual([seriesB, seriesA, seriesB], ex.Cycle);
 	}
 }

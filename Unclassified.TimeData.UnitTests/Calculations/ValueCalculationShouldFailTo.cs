@@ -14,6 +14,10 @@ public class ValueCalculationShouldFailTo
 	private static readonly Duration twoHours = Duration.Parse("PT2H");
 	private static readonly Duration threeHours = Duration.Parse("PT3H");
 
+	/// <summary>
+	/// Checks that a fixed destination for a flexible source with source triggering is reported as
+	/// invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateFixedDestinationForFlexibleSourceTriggering()
 	{
@@ -28,6 +32,10 @@ public class ValueCalculationShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that a fixed destination with a longer interval than the timer is reported as invalid
+	/// with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateFixedDestinationCoarserThanFinestInterval()
 	{
@@ -43,6 +51,10 @@ public class ValueCalculationShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that a fixed destination with a shorter interval than the timer is reported as invalid
+	/// with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateFixedDestinationFinerThanFinestInterval()
 	{
@@ -57,6 +69,10 @@ public class ValueCalculationShouldFailTo
 		Assert.IsFalse(string.IsNullOrEmpty(result.Message));
 	}
 
+	/// <summary>
+	/// Checks that a fixed destination for sources whose intervals do not divide each other is
+	/// reported as invalid with a message.
+	/// </summary>
 	[TestMethod]
 	public void ValidateFixedDestinationForNonDivisibleIntervals()
 	{
@@ -93,6 +109,10 @@ public class ValueCalculationShouldFailTo
 		Assert.IsFalse(result.IsValid);
 	}
 
+	/// <summary>
+	/// Checks that the constructor throws an <see cref="ArgumentException"/> for a wiring that fails
+	/// validation.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWhenValidationFails()
 	{
@@ -105,6 +125,10 @@ public class ValueCalculationShouldFailTo
 			new ValueCalculation([source], destination, instruction, triggers));
 	}
 
+	/// <summary>
+	/// Checks that the constructor throws an <see cref="ArgumentNullException"/> for a null
+	/// instruction.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithNullInstruction()
 	{

@@ -4,14 +4,18 @@ using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
 /// <summary>
-/// Tests for the non-virtual <see cref="Aggregator.FinishInterval"/> method on the abstract
-/// <see cref="Aggregator"/> base class. A single concrete implementation is enough to exercise it;
-/// <see cref="AverageAggregator"/> is used because it is the most common downsampling case and the
-/// only one that emits distinct min/max values, which makes the assertions richer.
+/// Tests for the non-virtual <see cref="IntervalAggregator.FinishInterval"/> method on the abstract
+/// <see cref="IntervalAggregator"/> base class. A single concrete implementation is enough to
+/// exercise it; <see cref="AverageAggregator"/> is used because it is the most common downsampling
+/// case and the only one that emits distinct min/max values, which makes the assertions richer.
 /// </summary>
 [TestClass]
-public class AggregatorFinishIntervalShould
+public class IntervalAggregatorFinishIntervalShould
 {
+	/// <summary>
+	/// Checks that FinishInterval running on another thread while records are added leaves the same
+	/// destination records as a recalculation afterwards.
+	/// </summary>
 	[TestMethod]
 	public async Task StayConsistentWhenFinishIntervalRunsConcurrentlyWithAdd()
 	{

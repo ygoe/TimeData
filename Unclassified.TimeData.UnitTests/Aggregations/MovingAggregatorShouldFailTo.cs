@@ -10,6 +10,10 @@ namespace Unclassified.TimeData.UnitTests.Aggregations;
 [TestClass]
 public class MovingAggregatorShouldFailTo
 {
+	/// <summary>
+	/// Checks that a window that is no multiple of the source interval throws an
+	/// <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithWindowNotDivisibleByInterval()
 	{
@@ -20,6 +24,10 @@ public class MovingAggregatorShouldFailTo
 			new MovingSumAggregator(f.Source, f.Dest, fiveMinutes));
 	}
 
+	/// <summary>
+	/// Checks that a destination whose interval differs from the source interval throws an
+	/// <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow("PT5M")]
 	[DataRow("PT30S")]

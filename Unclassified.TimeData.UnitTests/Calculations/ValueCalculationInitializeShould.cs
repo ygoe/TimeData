@@ -17,6 +17,10 @@ public class ValueCalculationInitializeShould
 {
 	private static CalculationTriggerConfig SourceTriggered => new() { SourceTriggered = true };
 
+	/// <summary>
+	/// Checks that Initialize writes a result for each source record that existed before the
+	/// calculation was attached.
+	/// </summary>
 	[TestMethod]
 	public void BackFillEmptyDestinationFromExistingSourceData()
 	{
@@ -127,6 +131,10 @@ public class ValueCalculationInitializeShould
 		Assert.AreEqual(999, destination.Get(f.At("6:00")).Value);
 	}
 
+	/// <summary>
+	/// Checks that the back-fill skips source records more than the destination's length before the
+	/// latest source record.
+	/// </summary>
 	[TestMethod]
 	public void NotBackFillBeyondDestinationLength()
 	{
@@ -147,6 +155,10 @@ public class ValueCalculationInitializeShould
 		Assert.AreEqual(30, destination.Get(f.At("2.06:00")).Value);
 	}
 
+	/// <summary>
+	/// Checks that the back-fill into a fixed destination writes the source-triggered and the timer
+	/// results on the destination's grid, carrying source values forward to the timer ticks.
+	/// </summary>
 	[TestMethod]
 	public void BackFillFixedDestinationOnGrid()
 	{
@@ -168,11 +180,9 @@ public class ValueCalculationInitializeShould
 
 		// Source records on the hour, past timer ticks carry them forward onto the half hours
 		var records = destination.GetRange(f.At("5:00"), f.At("9:00")).ToList();
-		CollectionAssert.AreEqual(
-			new[] { f.At("6:00"), f.At("6:30"), f.At("7:00"), f.At("7:30"), f.At("8:00") },
-			records.Select(r => r.Time).ToArray());
-		CollectionAssert.AreEqual(
-			new[] { 10.0, 10, 20, 20, 30 },
-			records.Select(r => r.Value).ToArray());
+		Assert.AreSequenceEqual(
+			[f.At("6:00"), f.At("6:30"), f.At("7:00"), f.At("7:30"), f.At("8:00")],
+			records.Select(r => r.Time));
+		Assert.AreSequenceEqual([10.0, 10, 20, 20, 30], records.Select(r => r.Value));
 	}
 }

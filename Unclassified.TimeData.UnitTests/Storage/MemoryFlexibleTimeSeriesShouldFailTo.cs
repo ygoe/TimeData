@@ -20,6 +20,9 @@ public class MemoryFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFail
 	protected override FlexibleTimeSeries CreateSeries(string fileNamePrefix, TimeSeriesConfig config) =>
 		new MemoryFlexibleTimeSeries(fileNamePrefix, config);
 
+	/// <summary>
+	/// Checks that changing the length to zero throws an <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	public void ChangeLengthToZero()
 	{
@@ -28,6 +31,10 @@ public class MemoryFlexibleTimeSeriesShouldFailTo : FlexibleTimeSeriesShouldFail
 		Assert.ThrowsExactly<ArgumentException>(() => series.ChangeLength(Duration.Zero));
 	}
 
+	/// <summary>
+	/// Checks that writing or reading after Dispose throws an
+	/// <see cref="ObjectDisposedException"/>.
+	/// </summary>
 	[TestMethod]
 	public void AccessAfterDispose()
 	{

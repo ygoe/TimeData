@@ -3,12 +3,18 @@ using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="MovingAverageAggregator"/>.
+/// </summary>
 [TestClass]
 public class MovingAverageAggregatorShould
 {
 	private static readonly Duration oneMinute = Duration.Parse("PT1M");
 	private static readonly Duration threeMinutes = Duration.Parse("PT3M");
 
+	/// <summary>
+	/// Checks that a tick writes the mean of the source values in the window.
+	/// </summary>
 	[TestMethod]
 	public void AverageValuesOverWindow()
 	{
@@ -24,6 +30,10 @@ public class MovingAverageAggregatorShould
 		AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that the result carries the lowest minimum and highest maximum of the window's slots
+	/// alongside the mean.
+	/// </summary>
 	[TestMethod]
 	public void CarryDistinctMinMaxRange()
 	{
@@ -40,6 +50,9 @@ public class MovingAverageAggregatorShould
 		AssertRecordWithMinMaxNoTime(new TimeValue(30, 10, 50, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that the still-open slot at the window end is left out of the mean.
+	/// </summary>
 	[TestMethod]
 	public void ExcludeProvisionalCurrentSlot()
 	{
@@ -57,6 +70,10 @@ public class MovingAverageAggregatorShould
 		AssertRecordNoTime(new TimeValue(20, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that a missing slot in the window is left out of the mean and marks the result
+	/// Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void MarkResultIncompleteWithMissingSlot()
 	{

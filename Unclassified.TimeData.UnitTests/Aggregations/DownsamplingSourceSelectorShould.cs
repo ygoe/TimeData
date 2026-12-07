@@ -2,9 +2,16 @@ using Unclassified.TimeData.Aggregations;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests the source selection of <see cref="DownsamplingSourceSelector"/>.
+/// </summary>
 [TestClass]
 public class DownsamplingSourceSelectorShould
 {
+	/// <summary>
+	/// Checks that the longest source duration that evenly divides the target and is shorter than it
+	/// is selected.
+	/// </summary>
 	[TestMethod]
 	public void FindBestSource()
 	{
@@ -30,6 +37,10 @@ public class DownsamplingSourceSelectorShould
 		Assert.AreEqual(Duration.Parse("PT15M"), bestInterval);
 	}
 
+	/// <summary>
+	/// Checks that <see cref="Duration.Zero"/> is returned when no source duration is shorter than
+	/// the target and evenly divides it.
+	/// </summary>
 	[TestMethod]
 	public void NotFindBestSource()
 	{

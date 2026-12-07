@@ -15,6 +15,11 @@ public class FileFixedTimeSeriesShouldFailTo
 		Length = Duration.Parse("P1D")
 	};
 
+	/// <summary>
+	/// Checks that creating a series without a storage type, with a negative interval or length, or
+	/// with an interval that can be longer than the length throws an
+	/// <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeSeriesStorageType.None, "PT5M", "PT1H")]
 	[DataRow(TimeSeriesStorageType.Int16, "-PT5M", "PT1H")]
@@ -43,6 +48,10 @@ public class FileFixedTimeSeriesShouldFailTo
 		});
 	}
 
+	/// <summary>
+	/// Checks that creating a series with a storage factor of zero or below throws an
+	/// <see cref="ArgumentOutOfRangeException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow(0)]
 	[DataRow(-1)]
@@ -63,6 +72,10 @@ public class FileFixedTimeSeriesShouldFailTo
 		});
 	}
 
+	/// <summary>
+	/// Checks that adding a record at a time off the interval grid throws an
+	/// <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow(0, 2)]
 	[DataRow(1, 0)]
@@ -76,6 +89,10 @@ public class FileFixedTimeSeriesShouldFailTo
 			new TimeValue(new DateTime(2024, 1, 1, 6, minute, second, DateTimeKind.Utc), 12)));
 	}
 
+	/// <summary>
+	/// Checks that adding a DoNotPersist record off the interval grid also throws an
+	/// <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	public void AddUnalignedDoNotPersistRecord()
 	{
@@ -87,6 +104,10 @@ public class FileFixedTimeSeriesShouldFailTo
 			ProcessingFlags.DoNotPersist));
 	}
 
+	/// <summary>
+	/// Checks that writing or reading after Dispose throws an
+	/// <see cref="ObjectDisposedException"/>.
+	/// </summary>
 	[TestMethod]
 	public void AccessAfterDispose()
 	{
@@ -104,6 +125,10 @@ public class FileFixedTimeSeriesShouldFailTo
 			new DateTime(2024, 1, 2, 0, 0, 0, DateTimeKind.Utc)).ToList());
 	}
 
+	/// <summary>
+	/// Checks that reopening a file with a different interval throws an
+	/// <see cref="InvalidOperationException"/>, also with allowRecreate, and releases the file.
+	/// </summary>
 	[TestMethod]
 	public void ReopenWithDifferentInterval()
 	{

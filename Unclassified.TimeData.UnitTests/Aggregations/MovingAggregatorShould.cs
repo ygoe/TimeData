@@ -15,6 +15,9 @@ public class MovingAggregatorShould
 	private static readonly Duration threeMinutes = Duration.Parse("PT3M");
 	private static readonly Duration fiveMinutes = Duration.Parse("PT5M");
 
+	/// <summary>
+	/// Checks that a tick writes one result over the preceding window, stamped at the window end.
+	/// </summary>
 	[TestMethod]
 	public void EndStampResultAtWindowEnd()
 	{
@@ -32,6 +35,10 @@ public class MovingAggregatorShould
 		Assert.IsTrue(f.DestAt(2).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that the next tick moves the window by one slot, so the oldest slot drops out of the
+	/// result.
+	/// </summary>
 	[TestMethod]
 	public void SlideWindowAndDropOldestSlot()
 	{
@@ -51,6 +58,10 @@ public class MovingAggregatorShould
 		TestHelper.AssertRecordNoTime(new TimeValue(70, TimeValueFlags.Unrated), f.DestAt(4));
 	}
 
+	/// <summary>
+	/// Checks that a result is marked Provisional while the source data does not cover the whole
+	/// window yet.
+	/// </summary>
 	[TestMethod]
 	public void MarkProvisionalUntilWindowFull()
 	{
@@ -66,6 +77,9 @@ public class MovingAggregatorShould
 		TestHelper.AssertRecordNoTime(new TimeValue(30, TimeValueFlags.Provisional), f.DestAt(5));
 	}
 
+	/// <summary>
+	/// Checks that a result over a window fully covered by source data is not marked Provisional.
+	/// </summary>
 	[TestMethod]
 	public void NotMarkProvisionalWhenWindowFull()
 	{
@@ -81,6 +95,10 @@ public class MovingAggregatorShould
 		TestHelper.AssertRecordNoTime(new TimeValue(35, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that Recalculate rewrites the results from the given time and clears stale records
+	/// past the last source slot.
+	/// </summary>
 	[TestMethod]
 	public void RegenerateRangeOnRecalculate()
 	{
@@ -109,6 +127,9 @@ public class MovingAggregatorShould
 		Assert.IsTrue(f.DestAt(5).IsEmpty);
 	}
 
+	/// <summary>
+	/// Checks that a tick after several elapsed slots writes a result for each of them.
+	/// </summary>
 	[TestMethod]
 	public void FillElapsedSlotsOnTick()
 	{

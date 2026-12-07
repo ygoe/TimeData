@@ -13,6 +13,10 @@ public class TimeZoneConversionShould
 {
 	private static readonly TimeZoneInfo timeZone = TestTimeZones.MidnightDaylightSaving;
 
+	/// <summary>
+	/// Checks that a local time skipped by the daylight saving change converts to the UTC time of
+	/// the change.
+	/// </summary>
 	[TestMethod]
 	[DataRow(0, 0)]
 	[DataRow(0, 30)]
@@ -26,6 +30,10 @@ public class TimeZoneConversionShould
 		Assert.AreEqual(DateTimeKind.Utc, utcTime.Kind);
 	}
 
+	/// <summary>
+	/// Checks that the UTC moment of the daylight saving change converts to the first skipped local
+	/// time.
+	/// </summary>
 	[TestMethod]
 	public void ConvertMomentOfChangeToStartOfSkippedTimes()
 	{
@@ -36,6 +44,10 @@ public class TimeZoneConversionShould
 		Assert.AreEqual(new DateTime(2024, 3, 31, 0, 0, 0).Ticks, localTime.Ticks);
 	}
 
+	/// <summary>
+	/// Checks that times outside the skipped range convert like <see cref="TimeZoneInfo"/> does,
+	/// and back to the same UTC time.
+	/// </summary>
 	[TestMethod]
 	[DataRow(2024, 3, 30, 23, 59)]
 	[DataRow(2024, 3, 31, 0, 1)]

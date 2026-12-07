@@ -3,11 +3,18 @@ using Unclassified.TimeData.Storage;
 
 namespace Unclassified.TimeData.UnitTests.Storage;
 
+/// <summary>
+/// Tests the fixed-grid ring buffer file of <see cref="FileFixedTimeSeries"/>.
+/// </summary>
 [TestClass]
 public class FileFixedTimeSeriesShould
 {
 	private static readonly TimeZoneInfo berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
+	/// <summary>
+	/// Checks that records and the config are read back from the file by a new instance, and
+	/// aligned times without a record or unaligned times read as empty.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadSimple()
 	{
@@ -53,6 +60,10 @@ public class FileFixedTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that a monthly series stores its records at the local month starts of its time zone
+	/// and reads them back by a new instance.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadMonthInterval()
 	{
@@ -96,6 +107,10 @@ public class FileFixedTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that a length of one month with an hourly interval has slots for 31 days and returns
+	/// only the records within the calendar month before the latest one.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadLengthInMonthsWithIntervalInHours()
 	{
@@ -129,6 +144,10 @@ public class FileFixedTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that a deleted record stays deleted for a new instance, while the other records
+	/// remain.
+	/// </summary>
 	[TestMethod]
 	public void DeleteRecord()
 	{
@@ -165,6 +184,9 @@ public class FileFixedTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that records with min/max values are read back unchanged for every storage type.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeSeriesStorageType.Int8)]
 	[DataRow(TimeSeriesStorageType.Int16)]
@@ -204,6 +226,9 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecordWithMinMax(records[1], series.Get(records[1].Time));
 	}
 
+	/// <summary>
+	/// Checks that records are read back with their ratings and quality flags.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadWithFlags()
 	{
@@ -243,6 +268,10 @@ public class FileFixedTimeSeriesShould
 		Assert.AreNotEqual(new TimeValue(new DateTime(2024, 1, 1, 6, 20, 0), 56), series.Get(records[2].Time));
 	}
 
+	/// <summary>
+	/// Checks that GetRange returns the records within the given times, both included, for the
+	/// whole series, its start, its end and its middle.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadRange()
 	{
@@ -308,6 +337,10 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecords(records[2..5], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetRange returns the latest value of a replaced record and leaves out a deleted
+	/// one.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadRangeWithOverwrite()
 	{
@@ -346,6 +379,10 @@ public class FileFixedTimeSeriesShould
 		], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that a record past the end of the ring buffer moves the window forward and erases the
+	/// records that fall out of it, while an earlier record within the window does not move it.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadWithOverflow()
 	{
@@ -408,6 +445,9 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecord(records[4], series.Get(records[4].Time));
 	}
 
+	/// <summary>
+	/// Checks that a record added before the stored one is read back by GetRange in ascending order.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadReversed()
 	{
@@ -451,6 +491,10 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecord(records[1], readRecords[0]);
 	}
 
+	/// <summary>
+	/// Checks that GetRange returns the records that remain in the ring buffer after it wrapped
+	/// around, in ascending order.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadRangeWithOverflow()
 	{
@@ -484,6 +528,10 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecords([.. records[1..].OrderBy(r => r.Time)], readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetLatest returns up to the given number of records at or before a time, in
+	/// ascending order.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadLatest()
 	{
@@ -548,6 +596,9 @@ public class FileFixedTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetLatest returns no record from a file without records.
+	/// </summary>
 	[TestMethod]
 	public void GetLatestFromEmptyFile()
 	{
@@ -569,6 +620,10 @@ public class FileFixedTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetFirst returns up to the given number of records at or after a time, in
+	/// ascending order.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadFirst()
 	{
@@ -633,6 +688,9 @@ public class FileFixedTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that GetFirst returns no record from a file without records.
+	/// </summary>
 	[TestMethod]
 	public void GetFirstFromEmptyFile()
 	{
@@ -654,6 +712,9 @@ public class FileFixedTimeSeriesShould
 		Assert.IsEmpty(readRecords);
 	}
 
+	/// <summary>
+	/// Checks that IsDisposed is set only after Dispose.
+	/// </summary>
 	[TestMethod]
 	public void ReportDisposedState()
 	{
@@ -673,6 +734,10 @@ public class FileFixedTimeSeriesShould
 		Assert.IsTrue(series.IsDisposed);
 	}
 
+	/// <summary>
+	/// Checks that a value is stored rounded to the precision of the storage type and factor, and
+	/// clamped to the range of an integer type.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeSeriesStorageType.Int16, 0.1, 22, 20)]
 	[DataRow(TimeSeriesStorageType.Int16, 100, 5.123456, 5.12)]
@@ -711,6 +776,10 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecord(new TimeValue(time, expectedValue), series.Get(time));
 	}
 
+	/// <summary>
+	/// Checks that a record added in local, unspecified or UTC time is read back at the matching
+	/// UTC time, on a grid in universal or local time depending on the interval.
+	/// </summary>
 	[TestMethod]
 	// A grid in universal time, up to the daylight saving delta of 1 hour
 	[DataRow("PT5M", "Europe/Berlin", "2024-01-10T07:00", DateTimeKind.Unspecified, "2024-01-10T06:00")]
@@ -752,6 +821,10 @@ public class FileFixedTimeSeriesShould
 		Assert.AreEqual(DateTimeKind.Utc, readRecord.Time.Kind);
 	}
 
+	/// <summary>
+	/// Checks that daily records across a daylight saving change are stored at the local midnights,
+	/// 23 or 25 hours apart in UTC.
+	/// </summary>
 	[TestMethod]
 	// 23 hours from the spring change day to the next day
 	[DataRow("2024-03-30", "2024-03-29T23:00", "2024-03-30T23:00", "2024-03-31T22:00")]
@@ -786,6 +859,10 @@ public class FileFixedTimeSeriesShould
 			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that the daily record of a day whose midnight is skipped by a daylight saving change
+	/// is stored at the first valid local time of that day.
+	/// </summary>
 	[TestMethod]
 	public void WriteAndReadDailyAroundMissingMidnight()
 	{
@@ -813,6 +890,10 @@ public class FileFixedTimeSeriesShould
 			series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that a daily record written in UTC at the moment of a skipped local midnight is read
+	/// back at that time.
+	/// </summary>
 	[TestMethod]
 	public void WriteDailyRecordAtMomentOfMissingMidnight()
 	{
@@ -832,6 +913,9 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecord(new TimeValue(changeTime, 2), series.Get(changeTime));
 	}
 
+	/// <summary>
+	/// Checks that a longer length is applied and keeps all records.
+	/// </summary>
 	[TestMethod]
 	public void KeepRecordsWhenLengthGrows()
 	{
@@ -867,6 +951,10 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
+	/// <summary>
+	/// Checks that ChangeLength replaces a temporary file left by an interrupted change and keeps
+	/// the records.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreLeftoverTemporaryFileOnChangeLength()
 	{
@@ -900,6 +988,10 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecords(records, readRecords);
 	}
 
+	/// <summary>
+	/// Checks that reopening with a different length and allowRecreate copies the records into a
+	/// file with the new length.
+	/// </summary>
 	[TestMethod]
 	public void RecreateDifferentConfig()
 	{
@@ -943,6 +1035,9 @@ public class FileFixedTimeSeriesShould
 		}
 	}
 
+	/// <summary>
+	/// Checks that a reopened or recreated file takes the time zone from the given config.
+	/// </summary>
 	[TestMethod]
 	[DataRow("PT1H")]   // Same length, file is opened
 	[DataRow("PT2H")]   // Changed length, file is recreated
@@ -966,6 +1061,10 @@ public class FileFixedTimeSeriesShould
 		Assert.AreSame(timeZone, series.Config.TimeZone);
 	}
 
+	/// <summary>
+	/// Checks that a file with a truncated last record is read without that record and is cut back
+	/// to its last complete record.
+	/// </summary>
 	[TestMethod]
 	public void ReadIncompleteFile()
 	{
@@ -1015,6 +1114,9 @@ public class FileFixedTimeSeriesShould
 		series.Dispose();
 	}
 
+	/// <summary>
+	/// Checks that Delete removes the file of a disposed series.
+	/// </summary>
 	[TestMethod]
 	public void DeleteFile()
 	{
@@ -1034,6 +1136,10 @@ public class FileFixedTimeSeriesShould
 		Assert.IsFalse(File.Exists(series.fileName));
 	}
 
+	/// <summary>
+	/// Checks that ReleaseUnusedCachePages keeps the pages used since the previous call, releases
+	/// them on the next call, and does nothing after Dispose.
+	/// </summary>
 	[TestMethod]
 	public void ReleaseUnusedCachePages()
 	{
@@ -1081,6 +1187,10 @@ public class FileFixedTimeSeriesShould
 		Assert.AreEqual(0, series.UsedCachePages);
 	}
 
+	/// <summary>
+	/// Checks that a DoNotPersist record raises RecordAdded but is not stored and does not move the
+	/// window.
+	/// </summary>
 	[TestMethod]
 	public void EmitButNotStoreWithDoNotPersist()
 	{
@@ -1108,6 +1218,9 @@ public class FileFixedTimeSeriesShould
 		Assert.AreEqual(DateTime.MinValue, series.EndTime);
 	}
 
+	/// <summary>
+	/// Checks that a shorter length drops the oldest records outside the new window.
+	/// </summary>
 	[TestMethod]
 	public void DropOldestRecordsWhenLengthShrinks()
 	{
@@ -1138,6 +1251,9 @@ public class FileFixedTimeSeriesShould
 		TestHelper.AssertRecords(records[2..], series.GetRange(DateTime.MinValue, DateTime.MaxValue).ToArray());
 	}
 
+	/// <summary>
+	/// Checks that a record before the window is neither stored nor raised.
+	/// </summary>
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{

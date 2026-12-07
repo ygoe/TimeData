@@ -6,6 +6,9 @@ namespace Unclassified.TimeData.UnitTests;
 [TestClass]
 public class DurationShouldFailTo
 {
+	/// <summary>
+	/// Checks that parsing a malformed date part throws a <see cref="FormatException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow("P_Y2M3DT4H5M6.7S")]
 	[DataRow("PY2M3DT4H5M6.7S")]
@@ -15,6 +18,10 @@ public class DurationShouldFailTo
 		Assert.ThrowsExactly<FormatException>(() => Duration.Parse(value));
 	}
 
+	/// <summary>
+	/// Checks that parsing a malformed or unseparated time part throws a
+	/// <see cref="FormatException"/>.
+	/// </summary>
 	[TestMethod]
 	[DataRow("P1Y2M3D4H5M6.7S")]
 	[DataRow("P1Y2M3DTH5M6.7S")]
@@ -24,6 +31,10 @@ public class DurationShouldFailTo
 		Assert.ThrowsExactly<FormatException>(() => Duration.Parse(value));
 	}
 
+	/// <summary>
+	/// Checks that a component too large for the months or ticks makes Parse throw a
+	/// <see cref="FormatException"/> and TryParse return false.
+	/// </summary>
 	[TestMethod]
 	[DataRow("P200000000Y")]
 	[DataRow("P3000000000M")]
@@ -41,6 +52,10 @@ public class DurationShouldFailTo
 		Assert.IsFalse(Duration.TryParse(value, out _));
 	}
 
+	/// <summary>
+	/// Checks that rounding, flooring and the ceiling by a duration with both ticks and months
+	/// throw an <see cref="InvalidOperationException"/>.
+	/// </summary>
 	[TestMethod]
 	public void RoundWithTicksAndMonths()
 	{
@@ -52,6 +67,10 @@ public class DurationShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => duration.Ceiling(time));
 	}
 
+	/// <summary>
+	/// Checks that rounding, flooring and the ceiling by a zero duration throw an
+	/// <see cref="InvalidOperationException"/>.
+	/// </summary>
 	[TestMethod]
 	public void RoundWithEmptyDuration()
 	{
@@ -63,6 +82,10 @@ public class DurationShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => duration.Ceiling(time));
 	}
 
+	/// <summary>
+	/// Checks that counting the steps between times that are not a whole number of steps apart
+	/// throws an <see cref="ArgumentException"/>.
+	/// </summary>
 	[TestMethod]
 	public void CountStepsUnaligned()
 	{
@@ -79,6 +102,10 @@ public class DurationShouldFailTo
 		Assert.ThrowsExactly<ArgumentException>(() => duration.CountSteps(time1, time2));
 	}
 
+	/// <summary>
+	/// Checks that dividing durations that mix ticks and months throws an
+	/// <see cref="InvalidOperationException"/>.
+	/// </summary>
 	[TestMethod]
 	public void DivideMixed()
 	{

@@ -6,6 +6,10 @@ namespace Unclassified.TimeData.UnitTests;
 [TestClass]
 public class TimeValueShouldFailTo
 {
+	/// <summary>
+	/// Checks that Validate throws an <see cref="InvalidOperationException"/> for a non-finite
+	/// value.
+	/// </summary>
 	[TestMethod]
 	[DataRow(double.NaN)]
 	[DataRow(double.PositiveInfinity)]
@@ -17,6 +21,10 @@ public class TimeValueShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => record.Validate());
 	}
 
+	/// <summary>
+	/// Checks that Validate throws an <see cref="InvalidOperationException"/> for a non-finite
+	/// minimum value.
+	/// </summary>
 	[TestMethod]
 	[DataRow(double.NaN)]
 	[DataRow(double.PositiveInfinity)]
@@ -28,6 +36,10 @@ public class TimeValueShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => record.Validate());
 	}
 
+	/// <summary>
+	/// Checks that Validate throws an <see cref="InvalidOperationException"/> for a non-finite
+	/// maximum value.
+	/// </summary>
 	[TestMethod]
 	[DataRow(double.NaN)]
 	[DataRow(double.PositiveInfinity)]
@@ -39,6 +51,10 @@ public class TimeValueShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => record.Validate());
 	}
 
+	/// <summary>
+	/// Checks that Validate throws an <see cref="InvalidOperationException"/> for a Missing record
+	/// that is also Implausible or Incomplete.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TimeValueFlags.Implausible)]
 	[DataRow(TimeValueFlags.Incomplete)]

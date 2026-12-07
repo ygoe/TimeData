@@ -3,6 +3,9 @@ using static Unclassified.TimeData.UnitTests.TestSupport.TestHelper;
 
 namespace Unclassified.TimeData.UnitTests.Aggregations;
 
+/// <summary>
+/// Tests for behavior specific to <see cref="MovingMinimumAggregator"/>.
+/// </summary>
 [TestClass]
 public class MovingMinimumAggregatorShould
 {
@@ -10,6 +13,9 @@ public class MovingMinimumAggregatorShould
 	private static readonly Duration twoMinutes = Duration.Parse("PT2M");
 	private static readonly Duration threeMinutes = Duration.Parse("PT3M");
 
+	/// <summary>
+	/// Checks that a tick writes the lowest source value in the window.
+	/// </summary>
 	[TestMethod]
 	public void TakeMinimumOverWindow()
 	{
@@ -25,6 +31,9 @@ public class MovingMinimumAggregatorShould
 		AssertRecordNoTime(new TimeValue(10, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that the still-open slot at the window end is included in the minimum.
+	/// </summary>
 	[TestMethod]
 	public void IncludeProvisionalCurrentSlot()
 	{
@@ -42,6 +51,10 @@ public class MovingMinimumAggregatorShould
 		AssertRecordNoTime(new TimeValue(10, TimeValueFlags.Unrated), f.DestAt(3));
 	}
 
+	/// <summary>
+	/// Checks that a source with min/max values contributes its slots' minimums instead of their
+	/// values.
+	/// </summary>
 	[TestMethod]
 	public void UseSourceMinimumWhenAvailable()
 	{
@@ -57,6 +70,10 @@ public class MovingMinimumAggregatorShould
 		AssertRecordNoTime(new TimeValue(40, TimeValueFlags.Unrated), f.DestAt(2));
 	}
 
+	/// <summary>
+	/// Checks that a missing slot in the window is left out of the minimum and marks the result
+	/// Incomplete.
+	/// </summary>
 	[TestMethod]
 	public void MarkResultIncompleteWithMissingSlot()
 	{
