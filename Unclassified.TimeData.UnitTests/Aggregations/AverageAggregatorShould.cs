@@ -19,7 +19,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateUnratedValues()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 		f.CaptureDestEvents();
@@ -68,7 +69,9 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var f = new SeriesFixture(
+			SeriesFixture.DefaultHourlySourceConfigWithMinMax(),
+			SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -108,7 +111,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateRatedValues()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -149,7 +153,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateValuesWithOtherFlags()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -181,7 +186,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateWithMissingRecordInInterval()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -212,7 +218,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void MarkIntervalMissingWhenAllRecordsMissing()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -242,7 +249,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void CarryMissingForwardToFollowingIntervals()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -275,7 +283,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void CarryForwardFromPreviousInterval()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -307,7 +316,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void CarryForwardAcrossSkippedIntervals()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -334,7 +344,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void CarryForwardPreservesRatingsAndFlags()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -361,7 +372,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateOutOfOrderRecordsWithinInterval()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -395,7 +407,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void FinishIntervalForcesCompletion()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -423,7 +436,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void SuppressCarryForwardForRecordAtIntervalStart()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -452,7 +466,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void ResetIntervalWhenRecordArrivesAtIntervalStartAfterFinishInterval()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -482,7 +497,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void ResetMissingCarryForwardWhenRecordArrivesAtIntervalStartAfterFinishInterval()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -514,7 +530,9 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void WriteProvisionalCurrentIntervalWhenRawSourceExtendsIntoIt()
 	{
-		using var f = new SeriesFixture();   // the higher-level aggregator under test
+		// The higher-level aggregator under test
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var g = new SeriesFixture();   // a stand-in raw-source aggregator, only its LastSourceRecordTime matters
 		using var rawAggregator = new AverageAggregator(g.Source, g.Dest) { IsRawSourceAggregator = true };
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
@@ -549,7 +567,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void IgnoreRecordOlderThanLength()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -578,7 +597,8 @@ public class AverageAggregatorShould
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTime()
 	{
 		// Arrange
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -627,7 +647,8 @@ public class AverageAggregatorShould
 	public void UpdatePastIntervalsWhenOutOfOrderEarlierTimeWithMultipleRecordsInLastInterval()
 	{
 		// Arrange
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -662,22 +683,27 @@ public class AverageAggregatorShould
 	}
 
 	/// <summary>
-	/// A buffered source batch that rewrites an early record and deletes the later ones delivers the
-	/// rewritten record first, while the source storage already lacks everything after it. The
+	/// A buffered source batch that rewrites an early record and deletes the later ones delivers
+	/// the rewritten record first, while the source storage already lacks everything after it. The
 	/// forward fill of the following intervals must stop at the end of the source data instead of
 	/// trusting LastSourceRecordTime, which still names the deleted last record and so promises an
 	/// interval with own values that will never be reached.
 	/// </summary>
 	/// <remarks>
 	/// A regression of this walks intervals forever, so the timeout turns the hang into a failure
-	/// instead of stalling the whole test run.
+	/// instead of stalling the whole test run. The endless loop would be in library code that
+	/// observes no cancellation token, so only the non-cooperative timeout, which stops waiting for
+	/// the test method, can end the test.
 	/// </remarks>
 	[TestMethod]
+#pragma warning disable MSTEST0045   // Cooperative cancellation cannot stop a loop that observes no token
 	[Timeout(30000)]
+#pragma warning restore MSTEST0045
 	public void StopForwardFillWhenSourceEndsBeforeLastSourceRecordTime()
 	{
 		// Arrange
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -715,7 +741,8 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void AggregateExistingData()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		TimeValue[] records =
 		[
 			new TimeValue(f.At("6:00"),   1),
@@ -1056,7 +1083,9 @@ public class AverageAggregatorShould
 	[TestMethod]
 	public void CarrySourceRangeOnLateCorrection()
 	{
-		using var f = new SeriesFixture(sourceConfig: SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var f = new SeriesFixture(
+			sourceConfig: SeriesFixture.DefaultHourlySourceConfigWithMinMax(),
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 		f.Source.AddOrUpdate(new TimeValue(f.At("6:15"), 10, 5, 15));

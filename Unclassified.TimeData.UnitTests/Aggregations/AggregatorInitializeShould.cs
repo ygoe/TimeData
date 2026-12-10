@@ -26,7 +26,8 @@ public class AggregatorInitializeShould
 	{
 		var expected = BuildContinuous("6:15", "6:30", "6:45");
 
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using (var aggregator1 = new AverageAggregator(f.Source, f.Dest))
 		{
 			aggregator1.Initialize();
@@ -55,7 +56,8 @@ public class AggregatorInitializeShould
 	{
 		var expected = BuildContinuous("6:15", "6:30", "8:30");
 
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using (var aggregator1 = new AverageAggregator(f.Source, f.Dest))
 		{
 			aggregator1.Initialize();
@@ -81,7 +83,8 @@ public class AggregatorInitializeShould
 	{
 		var expected = BuildContinuous("6:15", "7:15", "8:15");
 
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		// Seed the source before any aggregator is attached, so the records are only picked up by
 		// the Initialize-time replay, not by live RecordAdded events.
 		f.AddSourceRecord("6:15", 10);
@@ -140,7 +143,8 @@ public class AggregatorInitializeShould
 	[TestMethod]
 	public void PreserveCompletedFillRecordsBeyondLastSourceRecordOnResume()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using (var aggregator1 = new AverageAggregator(f.Source, f.Dest))
 		{
 			aggregator1.Initialize();
@@ -175,7 +179,8 @@ public class AggregatorInitializeShould
 	/// </summary>
 	private static List<TimeValue> BuildContinuous(params string[] addTimes)
 	{
-		using var reference = new SeriesFixture();
+		using var reference = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(reference.Source, reference.Dest);
 		aggregator.Initialize();
 		double value = 10;

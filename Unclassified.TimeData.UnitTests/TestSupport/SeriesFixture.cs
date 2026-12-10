@@ -83,7 +83,8 @@ internal sealed class SeriesFixture : IDisposable
 	/// <param name="sourceConfig">The configuration for the source series. Defaults to
 	///   <see cref="DefaultHourlySourceConfig"/> if unset.</param>
 	/// <param name="destConfig">The configuration for the destination series. Defaults to
-	///   <see cref="DefaultHourlyDestConfigWithMinMax"/> if unset.</param>
+	///   <see cref="DefaultHourlyDestConfig"/> if unset. A test that checks the destination's
+	///   min/max values passes <see cref="DefaultHourlyDestConfigWithMinMax"/>.</param>
 	/// <param name="anchor">The anchor date for relative time calculations. Defaults to
 	///   <see cref="TestHelper.TestAnchorDate"/> if unset.</param>
 	/// <param name="sourceFactory">An optional factory to create the source series, called with the
@@ -102,7 +103,7 @@ internal sealed class SeriesFixture : IDisposable
 		Anchor = anchor ?? TestHelper.TestAnchorDate;
 		Clock = clock ?? new FixedTimeProvider(Anchor + TestHelper.TestClockOffset);
 		SourceConfig = sourceConfig ?? DefaultHourlySourceConfig();
-		DestConfig = destConfig ?? DefaultHourlyDestConfigWithMinMax();
+		DestConfig = destConfig ?? DefaultHourlyDestConfig();
 		TempDir = new TempDirectory();
 		Source = sourceFactory is not null ?
 			sourceFactory(TempDir.FullName, "src_", SourceConfig, Clock) :

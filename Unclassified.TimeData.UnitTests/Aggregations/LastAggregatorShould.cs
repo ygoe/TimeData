@@ -74,7 +74,9 @@ public class LastAggregatorShould
 	[TestMethod]
 	public void AggregateSourceWithMinMaxValues()
 	{
-		using var f = new SeriesFixture(SeriesFixture.DefaultHourlySourceConfigWithMinMax());
+		using var f = new SeriesFixture(
+			SeriesFixture.DefaultHourlySourceConfigWithMinMax(),
+			SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new LastAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 

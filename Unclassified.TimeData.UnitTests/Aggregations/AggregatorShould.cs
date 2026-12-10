@@ -21,7 +21,8 @@ public class AggregatorShould
 	[TestMethod]
 	public void TrimOrphanedDestinationRecordsWhenLastSourceRecordDeleted()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 

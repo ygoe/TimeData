@@ -19,7 +19,8 @@ public class IntervalAggregatorFinishIntervalShould
 	[TestMethod]
 	public async Task StayConsistentWhenFinishIntervalRunsConcurrentlyWithAdd()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 		const int recordCount = 600;
@@ -62,7 +63,8 @@ public class IntervalAggregatorFinishIntervalShould
 	[TestMethod]
 	public void ResumeFromLatestDestinationRecordForAbandonedSource()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 
 		// First run: one source record on an interval boundary, then fill the gap up to 10:00.
 		using (var aggregator = new AverageAggregator(f.Source, f.Dest))
@@ -109,7 +111,8 @@ public class IntervalAggregatorFinishIntervalShould
 	[TestMethod]
 	public void ReprocessProvisionalLatestDestinationRecordOnResume()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using (var aggregator = new AverageAggregator(f.Source, f.Dest))
 		{
 			aggregator.Initialize();

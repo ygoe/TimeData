@@ -19,7 +19,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void ReproduceIdenticalResultWhenRecalculatingFromStart()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -42,7 +43,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void RegenerateLaterIntervalsWithCarriedValue()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -66,7 +68,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void FloorFromTimeToIntervalStart()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -96,7 +99,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void RestoreCorruptedDestinationRecords()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -122,7 +126,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void RemoveOrphanedDestinationRecordsBeyondSource()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -173,7 +178,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void DoNothingWhenRecalculatingFromAfterAllData()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
@@ -212,7 +218,8 @@ public class AggregatorRecalculateShould
 	[TestMethod]
 	public void FillSkippedCarryForwardIntervalsOnPartialRecalculate()
 	{
-		using var f = new SeriesFixture();
+		using var f = new SeriesFixture(
+			destConfig: SeriesFixture.DefaultHourlyDestConfigWithMinMax());
 		using var aggregator = new AverageAggregator(f.Source, f.Dest);
 		aggregator.Initialize();
 
