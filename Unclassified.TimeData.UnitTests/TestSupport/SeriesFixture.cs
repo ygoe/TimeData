@@ -311,25 +311,6 @@ internal sealed class SeriesFixture : IDisposable
 	}
 
 	/// <summary>
-	/// Debug helper: write the current dest contents at every hourly slot in the range as readable
-	/// C# expectation literals to the console. Intended for fixing expectations on a failing test.
-	/// Call once, copy the output into the test, then remove the call.
-	/// </summary>
-	public void DumpDestExpectations(int daysOffset, int hourStart, int hourEndInclusive)
-	{
-		for (int h = hourStart; h <= hourEndInclusive; h++)
-		{
-			string timeStr = daysOffset == 0 ? $"{h}:00" : $"{daysOffset}.{h:00}:00";
-			TimeValue v = GetDestAt(timeStr);
-			string label = $"{(daysOffset >= 0 ? "+" : "")}{daysOffset}d {h:00}:00";
-			if (v.IsEmpty)
-				Console.WriteLine($"// {label}: empty");
-			else
-				Console.WriteLine($"// {label}: value={v.Value} min={v.MinValue} max={v.MaxValue} flags={v.Flags}");
-		}
-	}
-
-	/// <summary>
 	/// Disposes the destination and source series and the temporary directory. If <see cref="Step"/>
 	/// (or <see cref="StepNoAdd"/>) was used but <see cref="AssertAllStepsPassed"/> was never called,
 	/// throws to surface the otherwise silently swallowed step failures, unless an exception is
