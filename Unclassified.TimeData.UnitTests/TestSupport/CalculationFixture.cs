@@ -40,6 +40,13 @@ internal sealed class CalculationFixture : IDisposable
 	public DateTime Anchor { get; } = TestHelper.TestAnchorDate;
 
 	/// <summary>
+	/// Gets the clock of the series that <see cref="Flexible"/> creates, which stands still at
+	/// <see cref="TestHelper.TestClockOffset"/> after <see cref="Anchor"/>.
+	/// </summary>
+	public TimeProvider Clock { get; } =
+		new FixedTimeProvider(TestHelper.TestAnchorDate + TestHelper.TestClockOffset);
+
+	/// <summary>
 	/// Gets the records emitted through the captured destination (both persisted and
 	/// non-persisted), in order. See <see cref="Capture"/>.
 	/// </summary>
@@ -69,7 +76,7 @@ internal sealed class CalculationFixture : IDisposable
 			Interval = Duration.Parse("P1D"),
 			Length = length ?? Duration.Parse("P7D"),
 		};
-		var series = new FileFlexibleTimeSeries(TempDir.FullName, fileNamePrefix, config);
+		var series = new FileFlexibleTimeSeries(TempDir.FullName, fileNamePrefix, config, timeProvider: Clock);
 		disposables.Add(series);
 		return series;
 	}

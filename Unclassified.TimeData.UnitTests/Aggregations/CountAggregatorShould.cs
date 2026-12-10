@@ -399,7 +399,7 @@ public class CountAggregatorShould
 	{
 		using var f = new SeriesFixture(
 			destConfig: SeriesFixture.DefaultHourlyDestConfig(),
-			sourceFactory: (dir, prefix, cfg) => new CountingFlexibleTimeSeries(dir, prefix, cfg));
+			sourceFactory: (dir, prefix, cfg, clock) => new CountingFlexibleTimeSeries(dir, prefix, cfg, clock));
 		var spy = (CountingFlexibleTimeSeries)f.Source;
 		using var aggregator = new CountAggregator(f.Source, f.Dest);
 		aggregator.Initialize();

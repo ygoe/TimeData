@@ -31,6 +31,12 @@ internal sealed class SeriesFixture : IDisposable
 	public DateTime Anchor { get; }
 
 	/// <summary>
+	/// Gets the clock of the <see cref="Source"/> series, which an aggregator under test also uses
+	/// when its <see cref="Aggregations.Aggregator.Initialize"/> replays existing source records.
+	/// </summary>
+	public TimeProvider Clock { get; }
+
+	/// <summary>
 	/// Gets the configuration of the <see cref="Source"/> series.
 	/// </summary>
 	public TimeSeriesConfig SourceConfig { get; }
@@ -81,17 +87,26 @@ internal sealed class SeriesFixture : IDisposable
 	/// <param name="anchor">The anchor date for relative time calculations. Defaults to
 	///   <see cref="TestHelper.TestAnchorDate"/> if unset.</param>
 	/// <param name="sourceFactory">An optional factory to create the source series, called with the
-	///   temporary directory, the file name prefix, and the source config. Use it to inject a derived
-	///   source (e.g. a counting/spying one). Defaults to a plain <see cref="FileFlexibleTimeSeries"/>.</param>
-	public SeriesFixture(TimeSeriesConfig? sourceConfig = null, TimeSeriesConfig? destConfig = null, DateTime? anchor = null, Func<string, string, TimeSeriesConfig, FileFlexibleTimeSeries>? sourceFactory = null)
+	///   temporary directory, the file name prefix, the source config and the clock. Use it to inject
+	///   a derived source (e.g. a counting/spying one). Defaults to a plain
+	///   <see cref="FileFlexibleTimeSeries"/>.</param>
+	/// <param name="clock">The clock of the source series. Defaults to a clock that stands still at
+	///   <see cref="TestHelper.TestClockOffset"/> after the anchor if unset.</param>
+	public SeriesFixture(
+		TimeSeriesConfig? sourceConfig = null,
+		TimeSeriesConfig? destConfig = null,
+		DateTime? anchor = null,
+		Func<string, string, TimeSeriesConfig, TimeProvider, FileFlexibleTimeSeries>? sourceFactory = null,
+		TimeProvider? clock = null)
 	{
 		Anchor = anchor ?? TestHelper.TestAnchorDate;
+		Clock = clock ?? new FixedTimeProvider(Anchor + TestHelper.TestClockOffset);
 		SourceConfig = sourceConfig ?? DefaultHourlySourceConfig();
 		DestConfig = destConfig ?? DefaultHourlyDestConfigWithMinMax();
 		TempDir = new TempDirectory();
 		Source = sourceFactory is not null ?
-			sourceFactory(TempDir.FullName, "src_", SourceConfig) :
-			new FileFlexibleTimeSeries(TempDir.FullName, "src_", SourceConfig);
+			sourceFactory(TempDir.FullName, "src_", SourceConfig, Clock) :
+			new FileFlexibleTimeSeries(TempDir.FullName, "src_", SourceConfig, timeProvider: Clock);
 		Dest = new FileFixedTimeSeries(TempDir.FullName, DestConfig.Interval.ToString(), DestConfig);
 	}
 

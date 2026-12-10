@@ -5,13 +5,21 @@ namespace Unclassified.TimeData.UnitTests.TestSupport;
 internal static class TestHelper
 {
 	/// <summary>
-	/// UTC date used as the time anchor for tests. Resolves to today's UTC date. The aggregator
-	/// uses the current time of its <c>TimeProvider</c>, by default the system clock, minus
-	/// <c>destination.Config.Length</c> as the lower replay bound during <c>Initialize</c>, so a
-	/// hard-coded past anchor would fall outside the window of a test on the system clock and it
-	/// would silently see no replay.
+	/// UTC date used as the time anchor for tests.
 	/// </summary>
-	public static DateTime TestAnchorDate { get; } = DateTime.UtcNow.Date;
+	/// <remarks>
+	/// The date is fixed so that results do not change from one day to the next. A test whose
+	/// result depends on the current time therefore uses a <see cref="FixedTimeProvider"/> near
+	/// this date, usually at <see cref="TestClockOffset"/> after it: the system clock would put the
+	/// anchor outside the length of a series or an aggregator's <c>Initialize</c> replay.
+	/// </remarks>
+	public static DateTime TestAnchorDate { get; } = new(2024, 1, 10, 0, 0, 0, DateTimeKind.Utc);
+
+	/// <summary>
+	/// The time after <see cref="TestAnchorDate"/> at which the clocks of the test fixtures stand
+	/// still.
+	/// </summary>
+	public static TimeSpan TestClockOffset { get; } = TimeSpan.FromHours(12);
 
 	private static string? StepMessage(int index) => index >= 0 ? $"[step {index}]" : null;
 

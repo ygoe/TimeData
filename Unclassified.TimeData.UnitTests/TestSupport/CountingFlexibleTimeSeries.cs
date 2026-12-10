@@ -11,8 +11,12 @@ namespace Unclassified.TimeData.UnitTests.TestSupport;
 /// </summary>
 internal sealed class CountingFlexibleTimeSeries : FileFlexibleTimeSeries
 {
-	public CountingFlexibleTimeSeries(string directory, string fileNamePrefix, TimeSeriesConfig createConfig)
-		: base(directory, fileNamePrefix, createConfig)
+	public CountingFlexibleTimeSeries(
+		string directory,
+		string fileNamePrefix,
+		TimeSeriesConfig createConfig,
+		TimeProvider timeProvider)
+		: base(directory, fileNamePrefix, createConfig, timeProvider: timeProvider)
 	{
 	}
 

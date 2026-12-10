@@ -389,7 +389,8 @@ public class SumAggregatorShould
 	[TestMethod]
 	public void FinishIntervalSkipsEmptyGapForAbandonedSource()
 	{
-		using var f = new SeriesFixture(sourceFactory: (dir, prefix, cfg) => new CountingFlexibleTimeSeries(dir, prefix, cfg));
+		using var f = new SeriesFixture(
+			sourceFactory: (dir, prefix, cfg, clock) => new CountingFlexibleTimeSeries(dir, prefix, cfg, clock));
 		var spy = (CountingFlexibleTimeSeries)f.Source;
 		using var aggregator = new SumAggregator(f.Source, f.Dest);
 		aggregator.Initialize();

@@ -88,7 +88,7 @@ public class AggregatorInitializeShould
 		f.AddSourceRecord("7:15", 20);
 		f.AddSourceRecord("8:15", 30);
 
-		using var aggregator = new AverageAggregator(f.Source, f.Dest);
+		using var aggregator = new AverageAggregator(f.Source, f.Dest) { TimeProvider = f.Clock };
 		aggregator.Initialize();
 
 		AssertRecordsWithMinMax(expected, [.. f.Dest.GetRange(f.Anchor, DateTime.MaxValue)]);
@@ -103,7 +103,7 @@ public class AggregatorInitializeShould
 	{
 		var anchor = TestAnchorDate.AddYears(-1);
 		var clock = new FixedTimeProvider(anchor.AddHours(12));
-		using var f = CreateFixtureOnClock(clock, anchor);
+		using var f = new SeriesFixture(anchor: anchor, clock: clock);
 		f.AddSourceRecord("6:15", 10);
 
 		using var aggregator = new AverageAggregator(f.Source, f.Dest) { TimeProvider = clock };
@@ -120,7 +120,7 @@ public class AggregatorInitializeShould
 	public void SkipSourceDataBeforeLengthOfTimeProvider()
 	{
 		var clock = new FixedTimeProvider(TestAnchorDate.AddHours(30));
-		using var f = CreateFixtureOnClock(clock, TestAnchorDate);
+		using var f = new SeriesFixture(clock: clock);
 		f.AddSourceRecord("5:15", 10);
 		f.AddSourceRecord("6:00", 20);
 
@@ -167,12 +167,6 @@ public class AggregatorInitializeShould
 		f.AssertDestAtWithMinMax("7:00", 10, 10, 10);
 		f.AssertDestAtWithMinMax("9:00", 10, 10, 10);
 	}
-
-	private static SeriesFixture CreateFixtureOnClock(TimeProvider clock, DateTime anchor) =>
-		new(
-			anchor: anchor,
-			sourceFactory: (directory, prefix, config) =>
-				new FileFlexibleTimeSeries(directory, prefix, config, timeProvider: clock));
 
 	/// <summary>
 	/// Builds the destination produced by aggregating the given source times (each with a distinct
