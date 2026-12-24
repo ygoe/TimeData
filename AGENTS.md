@@ -15,6 +15,7 @@ dotnet run --project Playground
 ```
 
 - `Directory.Build.props` sends all build output to `artifacts/` (`artifacts/bin/<project>/debug`, `artifacts/obj/...`), not to per-project `bin/obj`.
+- `Directory.Packages.props` sets the versions of all NuGet packages (central package management). A `PackageReference` in a project file has no `Version` attribute.
 - Unit tests use MSTest on the Microsoft.Testing.Platform runner; see Unit test guidelines.
 - Every build of the library also packs it as a NuGet package (`GeneratePackageOnBuild`). The package metadata is in `Unclassified.TimeData.csproj`, and the root `README.md` is packed as the package readme, so it must exist and describe the current state of the library. `Unclassified.NetRevisionTask` sets the version from the git history at build time; don't add a `Version` property.
 
