@@ -225,6 +225,24 @@ public class DurationShould
 		Assert.AreEqual(10_000_000 * TimeSpan.TicksPerDay, duration.Ticks);
 	}
 
+	/// <summary>
+	/// Checks that a formatted duration, also a fractional or negative one, is parsed back unchanged.
+	/// </summary>
+	[TestMethod]
+	[DataRow(0L, 0)]
+	[DataRow(2 * TimeSpan.TicksPerDay + 3 * TimeSpan.TicksPerHour, 1)]
+	[DataRow(TimeSpan.TicksPerSecond / 2, 0)]
+	[DataRow(-TimeSpan.TicksPerHour, -2)]
+	[DataRow(-TimeSpan.TicksPerDay, 1)]
+	public void ParseFormattedDurationUnchanged(long ticks, int months)
+	{
+		var duration = new Duration(ticks, months);
+
+		var parsedDuration = Duration.Parse(duration.ToString());
+
+		Assert.AreEqual(duration, parsedDuration);
+	}
+
 	#endregion Parsing
 
 	#region Information properties

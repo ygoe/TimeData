@@ -7,6 +7,18 @@ namespace Unclassified.TimeData.UnitTests;
 public class DurationShouldFailTo
 {
 	/// <summary>
+	/// Checks that parsing an empty string or one without the leading "P" throws a
+	/// <see cref="FormatException"/>.
+	/// </summary>
+	[TestMethod]
+	[DataRow("")]
+	[DataRow("15min")]
+	public void ParseOtherFormat(string value)
+	{
+		Assert.ThrowsExactly<FormatException>(() => Duration.Parse(value));
+	}
+
+	/// <summary>
 	/// Checks that parsing a malformed date part throws a <see cref="FormatException"/>.
 	/// </summary>
 	[TestMethod]

@@ -1062,6 +1062,28 @@ public class FileFixedTimeSeriesShould
 	}
 
 	/// <summary>
+	/// Checks that a file reopened with a different storage type keeps its own one, also with
+	/// allowRecreate.
+	/// </summary>
+	[TestMethod]
+	public void KeepStorageTypeOfReopenedFile()
+	{
+		using var tempDir = new TempDirectory();
+		var config = new TimeSeriesConfig()
+		{
+			StorageType = TimeSeriesStorageType.Int16,
+			Interval = Duration.Parse("PT5M"),
+			Length = Duration.Parse("PT1H")
+		};
+		new FileFixedTimeSeries(tempDir.FullName, "test", config).Dispose();
+		var reopenConfig = new TimeSeriesConfig(config) { StorageType = TimeSeriesStorageType.Float64 };
+
+		using var series = new FileFixedTimeSeries(tempDir.FullName, "test", reopenConfig, allowRecreate: true);
+
+		Assert.AreEqual(TimeSeriesStorageType.Int16, series.Config.StorageType);
+	}
+
+	/// <summary>
 	/// Checks that a file with a truncated last record is read without that record and is cut back
 	/// to its last complete record.
 	/// </summary>
